@@ -1,0 +1,250 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf8;
+  --surface: #ffffff;
+  --surface-2: #f3f1ed;
+  --border: #e4e0d8;
+  --text: #1d1b18;
+  --text-2: #5d5850;
+  --text-3: #8a847a;
+  --accent: #2f5d50;
+  --accent-text: #ffffff;
+  --accent-soft: #e3eeea;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --ok: #1a7f4b;
+  --mark: #fff1b8;
+  --code-bg: #f4f2ee;
+  --radius: 10px;
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161514;
+    --surface: #1e1d1b;
+    --surface-2: #262522;
+    --border: #34322e;
+    --text: #edeae4;
+    --text-2: #b4aea4;
+    --text-3: #847e74;
+    --accent: #7fbfa9;
+    --accent-text: #0f1f1a;
+    --accent-soft: #233630;
+    --danger: #f08a80;
+    --danger-soft: #3a2220;
+    --ok: #6fcf97;
+    --mark: #5a4a12;
+    --code-bg: #232220;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+}
+
+.btn-danger {
+  color: var(--danger);
+}
+
+.btn-danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.faint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.badge-chatgpt {
+  background: #e7f3ee;
+  color: #10664a;
+}
+
+.badge-claude {
+  background: #f8ebe3;
+  color: #9a4a1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge-chatgpt {
+    background: #1d3329;
+    color: #86d4b2;
+  }
+  .badge-claude {
+    background: #3a271c;
+    color: #eeb08c;
+  }
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.notice-ok {
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+}
+
+.notice-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.logo img {
+  width: 22px;
+  height: 22px;
+}
+
+/* Message text */
+.message-body p {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-body pre {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+  font: 12.5px/1.55 var(--mono);
+}
+
+.code-lang {
+  display: block;
+  margin-bottom: 6px;
+  font: 11px var(--font);
+  color: var(--text-3);
+  text-transform: lowercase;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+}
+
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 20px;
+  max-width: 420px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.2);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+dialog h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
