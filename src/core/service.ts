@@ -10,7 +10,16 @@ import type {
   SaveTabResponse,
   SelectionResponse,
 } from './protocol';
-import { cleanTitle, conversationId, safeHttpsUrl, validateConversation, ValidationError, type Conversation } from './schema';
+import {
+  cleanTitle,
+  conversationId,
+  PROVIDERS,
+  safeHttpsUrl,
+  validateConversation,
+  ValidationError,
+  type Conversation,
+  type Provider,
+} from './schema';
 
 /**
  * Background logic, kept free of extension APIs so it can be tested directly.
@@ -28,31 +37,50 @@ export interface ServiceDeps {
 
 const RELOAD_MESSAGE = 'Reload the page and try again. Pages that were open before Threadkeep was installed need a reload.';
 
-async function supportedTab(deps: ServiceDeps, tabId: number): Promise<URL | null> {
+type TabCheck =
+  | { ok: true; provider: Provider; url?: URL }
+  | { ok: false; reason: 'unsupported' }
+  | { ok: false; reason: 'reload'; provider: Provider; url: URL };
+
+/**
+ * Works out whether a tab is a supported page with a working content script. The tab's
+ * URL is used when the browser shares it; otherwise the content script's own answer
+ * decides, since it only ever runs on supported sites.
+ */
+async function checkTab(deps: ServiceDeps, tabId: number): Promise<TabCheck & { probe?: NonNullable<ProbeResponse> }> {
   const raw = await deps.tabUrl(tabId).catch(() => undefined);
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    return providerForUrl(url) ? url : null;
-  } catch {
-    return null;
+  let url: URL | undefined;
+  if (raw) {
+    try {
+      url = new URL(raw);
+    } catch {
+      return { ok: false, reason: 'unsupported' };
+    }
+    if (!providerForUrl(url)) return { ok: false, reason: 'unsupported' };
   }
+  let probe: ProbeResponse;
+  try {
+    probe = await deps.sendToTab<ProbeResponse>(tabId, { type: 'tk:probe' });
+  } catch {
+    return url ? { ok: false, reason: 'reload', provider: providerForUrl(url)!, url } : { ok: false, reason: 'unsupported' };
+  }
+  if (!probe || !PROVIDERS.includes(probe.provider)) return { ok: false, reason: 'unsupported' };
+  if (url && providerForUrl(url) !== probe.provider) return { ok: false, reason: 'unsupported' };
+  return { ok: true, provider: probe.provider, url, probe };
 }
 
 export async function probeTab(deps: ServiceDeps, tabId: number): Promise<ProbeTabResponse> {
-  if (!(await supportedTab(deps, tabId))) return { ok: false, reason: 'unsupported' };
-  try {
-    const probe = await deps.sendToTab<ProbeResponse>(tabId, { type: 'tk:probe' });
-    if (!probe) return { ok: false, reason: 'unsupported' };
-    return { ok: true, ...probe };
-  } catch {
-    return { ok: false, reason: 'reload' };
-  }
+  const check = await checkTab(deps, tabId);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  const { provider, conversationId, title } = check.probe!;
+  return { ok: true, provider, conversationId, title };
 }
 
 export async function saveTab(deps: ServiceDeps, tabId: number): Promise<SaveTabResponse> {
-  const url = await supportedTab(deps, tabId);
-  if (!url) return { ok: false, error: 'Open a ChatGPT or Claude conversation to save it.' };
+  const check = await checkTab(deps, tabId);
+  if (!check.ok) {
+    return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : 'Open a ChatGPT or Claude conversation to save it.' };
+  }
   let response: CaptureResponse;
   try {
     response = await deps.sendToTab<CaptureResponse>(tabId, { type: 'tk:capture' });
@@ -69,7 +97,7 @@ export async function saveTab(deps: ServiceDeps, tabId: number): Promise<SaveTab
   } catch (error) {
     return { ok: false, error: error instanceof ValidationError ? error.message : 'The captured data was not valid.' };
   }
-  if (conversation.provider !== providerForUrl(url)) {
+  if (conversation.provider !== check.provider || conversation.kind !== 'conversation') {
     return { ok: false, error: 'The captured conversation does not match this site.' };
   }
   try {
@@ -86,20 +114,26 @@ export async function saveSelection(
   tabId: number,
   selectionText: string | undefined,
 ): Promise<SaveTabResponse> {
-  const url = await supportedTab(deps, tabId);
-  if (!url) return { ok: false, error: 'Clips can be saved on ChatGPT and Claude pages.' };
-  const provider = providerForUrl(url)!;
+  const check = await checkTab(deps, tabId);
+  // A page whose content script is gone (after an extension update) can still give us
+  // the plain text the browser passed along, as long as the URL shows a supported site.
+  if (!check.ok && check.reason === 'unsupported') return { ok: false, error: 'Clips can be saved on ChatGPT and Claude pages.' };
+  const { provider } = check;
   let markdown = selectionText?.trim() ?? '';
   let pageTitle = '';
+  let pageUrl = check.url?.toString();
   try {
     const res = await deps.sendToTab<SelectionResponse>(tabId, { type: 'tk:selection' });
     if (res?.ok && res.markdown.trim()) {
       markdown = res.markdown.trim();
       pageTitle = res.title;
+      pageUrl ??= res.url;
     }
   } catch {
     // Fall back to the plain text the browser gave us.
   }
+  const safeUrl = safeHttpsUrl(pageUrl);
+  const linkedUrl = safeUrl && providerForUrl(new URL(safeUrl)) === provider ? safeUrl : undefined;
   if (!markdown) return { ok: false, error: 'Select some text first.' };
   const sourceId = `clip-${deps.randomId()}`;
   const now = deps.now();
@@ -109,7 +143,7 @@ export async function saveSelection(
     sourceId,
     kind: 'clip',
     title: cleanTitle(firstLine(markdown.replace(/^[#>*\-\s`]+/gm, ''), 70), 'Clip'),
-    url: safeHttpsUrl(url.toString()),
+    url: linkedUrl,
     createdAt: now,
     updatedAt: now,
     savedAt: now,

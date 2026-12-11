@@ -32,7 +32,7 @@ export default defineContentScript({
         case 'tk:selection': {
           const markdown = selectionToMarkdown(window.getSelection());
           const response: SelectionResponse = markdown
-            ? { ok: true, markdown, title: probe(context())?.title ?? '' }
+            ? { ok: true, markdown, title: probe(context())?.title ?? '', url: location.href }
             : { ok: false };
           sendResponse(response);
           return false;

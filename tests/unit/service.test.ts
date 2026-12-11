@@ -6,12 +6,17 @@ import { claudeExport } from '../fixtures/data';
 
 const conversation = parseClaudeExport(claudeExport, 1).conversations[0]!;
 
-function deps(overrides: Partial<ServiceDeps> & { reply?: (m: ContentRequest) => unknown } = {}): ServiceDeps {
-  const { reply, ...rest } = overrides;
+const claudeProbe = { provider: 'claude', conversationId: conversation.sourceId, title: conversation.title };
+
+function deps(
+  overrides: Partial<ServiceDeps> & { reply?: (m: ContentRequest) => unknown; probe?: unknown } = {},
+): ServiceDeps {
+  const { reply, probe = claudeProbe, ...rest } = overrides;
   return {
     repo: new Repository(new ThreadkeepDB(`svc-${Math.random()}`)),
     sendToTab: async <T,>(_tabId: number, message: ContentRequest) => {
       if (!reply) throw new Error('Could not establish connection. Receiving end does not exist.');
+      if (message.type === 'tk:probe') return probe as T;
       return reply(message) as T;
     },
     tabUrl: async () => `https://claude.ai/chat/${conversation.sourceId}`,
@@ -25,8 +30,14 @@ describe('saving the open tab', () => {
   it('validates and saves what the page sends', async () => {
     const d = deps({ reply: () => ({ ok: true, conversation }) });
     expect(await saveTab(d, 1)).toMatchObject({ ok: true, status: 'added', messageCount: 2 });
-    expect(await saveTab(d, 1)).toMatchObject({ ok: true, status: 'updated' });
+    expect(await saveTab(d, 1)).toMatchObject({ ok: true, status: 'unchanged' });
     expect(await d.repo.count()).toBe(1);
+  });
+
+  it('works when the browser does not share the tab URL', async () => {
+    const d = deps({ reply: () => ({ ok: true, conversation }), tabUrl: async () => undefined });
+    expect(await probeTab(d, 1)).toEqual({ ok: true, ...claudeProbe });
+    expect(await saveTab(d, 1)).toMatchObject({ ok: true, status: 'added' });
   });
 
   it('asks for a reload when the content script is not there', async () => {
@@ -53,7 +64,15 @@ describe('saving the open tab', () => {
       error: expect.stringMatching(/No messages/),
     });
     const wrongSite = deps({ reply: () => ({ ok: true, conversation }), tabUrl: async () => 'https://chatgpt.com/c/abcdefgh' });
-    expect(await saveTab(wrongSite, 1)).toMatchObject({ ok: false, error: expect.stringMatching(/does not match/) });
+    expect(await saveTab(wrongSite, 1)).toMatchObject({ ok: false });
+    const chatgptPage = deps({
+      reply: () => ({ ok: true, conversation }),
+      tabUrl: async () => 'https://chatgpt.com/c/abcdefgh',
+      probe: { provider: 'chatgpt', conversationId: 'abcdefgh', title: 'x' },
+    });
+    expect(await saveTab(chatgptPage, 1)).toMatchObject({ ok: false, error: expect.stringMatching(/does not match/) });
+    const strange = deps({ reply: () => ({ ok: true, conversation }), tabUrl: async () => undefined, probe: { provider: 'gemini' } });
+    expect(await saveTab(strange, 1)).toMatchObject({ ok: false });
   });
 });
 

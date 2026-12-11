@@ -13,3 +13,17 @@ export function shouldReplace(existing: Conversation | undefined, incoming: Conv
   }
   return incoming.messages.length >= existing.messages.length;
 }
+
+/** True when two copies hold the same conversation, ignoring when and how they were saved. */
+export function sameContent(a: Conversation, b: Conversation): boolean {
+  return (
+    a.title === b.title &&
+    a.url === b.url &&
+    a.updatedAt === b.updatedAt &&
+    a.messages.length === b.messages.length &&
+    a.messages.every((m, i) => {
+      const n = b.messages[i]!;
+      return m.id === n.id && m.role === n.role && m.content === n.content && m.model === n.model;
+    })
+  );
+}

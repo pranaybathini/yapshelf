@@ -42,10 +42,10 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    // Only the extension's own pages may ask the worker to do anything. Content
-    // scripts only answer requests; they never start a save.
-    const fromExtensionPage =
-      sender.id === browser.runtime.id && !sender.tab && sender.url?.startsWith(browser.runtime.getURL('/'));
+    // Only the extension's own pages (the popup, or the library in a tab) may ask the
+    // worker to do anything. A content script's sender URL is the web page it runs in,
+    // so it never passes this check: content scripts only answer requests.
+    const fromExtensionPage = sender.id === browser.runtime.id && sender.url?.startsWith(browser.runtime.getURL('/'));
     if (!fromExtensionPage) return false;
     const parsed = pageRequestSchema.safeParse(message);
     if (!parsed.success) return false;

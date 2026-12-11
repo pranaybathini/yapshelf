@@ -77,7 +77,7 @@ overwriting a fresher page save.
 
 ## Permissions
 
-- Host access only to the three supported sites, through the content script's `matches`.
+- Access only to the three supported sites, through the content script's `matches`.
 - `contextMenus` for the "Save selection" clip.
 - No `tabs`, `storage`, `scripting`, `downloads`, `cookies`, `webRequest` or `<all_urls>`.
 

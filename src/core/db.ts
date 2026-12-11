@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { shouldReplace } from './merge';
+import { sameContent, shouldReplace } from './merge';
 import { validateConversation, type Conversation, type Provider } from './schema';
 
 /**
@@ -80,7 +80,7 @@ export class Repository {
           if (!prev) {
             summary.added++;
             toPut.push(c);
-          } else if (shouldReplace(prev, c)) {
+          } else if (!sameContent(prev, c) && shouldReplace(prev, c)) {
             summary.updated++;
             toPut.push(c);
           } else {

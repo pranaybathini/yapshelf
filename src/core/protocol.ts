@@ -10,7 +10,7 @@ export type CaptureResponse =
   | { ok: true; conversation: Conversation }
   | { ok: false; error: string; code?: string };
 
-export type SelectionResponse = { ok: true; markdown: string; title: string } | { ok: false };
+export type SelectionResponse = { ok: true; markdown: string; title: string; url: string } | { ok: false };
 
 /** Messages extension pages (popup, library) send to the background worker. */
 export const pageRequestSchema = z.discriminatedUnion('type', [
