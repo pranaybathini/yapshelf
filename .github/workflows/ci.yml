@@ -1,8 +1,8 @@
 name: CI
 
+# Runs on pull requests only, to keep GitHub Actions minutes low.
+# The real-browser tests are in browser-tests.yml and run only when started by hand.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -31,19 +31,3 @@ jobs:
       - run: pnpm build
       - name: Package for the Chrome Web Store
         run: pnpm zip
-
-  browser:
-    name: Real-browser tests (extension loaded in Chromium)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e

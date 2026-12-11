@@ -6,6 +6,12 @@
 | Unit | `pnpm test` | Export parsers (branches, hidden and tool messages, broken entries), page adapters against fixture HTML, the conversation schema and merge rule, Markdown output, zip import and export, IndexedDB storage, search, and the worker's save logic |
 | Browser | `pnpm build && pnpm e2e` | The built extension loaded in Chromium: manifest permissions, saving from the popup on ChatGPT and Claude pages, refusal while a reply is streaming, unsupported tabs, import, search, filters, Markdown download, delete, export and re-import, and selection to Markdown |
 
+## On GitHub
+
+The `CI` workflow runs typecheck, lint, unit tests, build and the store zip on pull requests
+only. The browser tests are in the `Browser tests` workflow, which runs only when started by
+hand from the Actions tab. Run it before each release.
+
 ## How the browser tests stay offline
 
 `e2e/fixtures.ts` launches Chromium with the built extension and routes every `http(s)` request.
