@@ -86,4 +86,4 @@ overwriting a fresher page save.
 - Unit tests for every parser, adapter, merge rule, export and the storage layer.
 - Real-browser tests with the built extension loaded in Chromium, against recorded fixtures of
   both sites (served through request routing, so tests never hit the real sites).
-- CI on every push: typecheck, lint, unit tests, build, manifest permission check, browser tests.
+- CI on pull requests: typecheck, lint, unit tests, build. Browser tests run by hand before a release.
