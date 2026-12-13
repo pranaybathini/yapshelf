@@ -1,5 +1,5 @@
 import { KNOWLEDGE_LABELS, type KnowledgeType, type Origin } from '@yapshelf/core/model';
-import { PROVIDER_LABELS, type Provider } from '@yapshelf/core/schema';
+import { PROVIDER_LABELS, type CaptureSource, type Conversation, type Provider } from '@yapshelf/core/schema';
 import type { AvatarProps } from '@yapshelf/ui';
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
@@ -67,4 +67,22 @@ export function displayQuote(quote: string): string {
     .replace(/(\*\*|__|\*|_|`|~~)/g, '')
     .replace(/^\s{0,3}(#{1,6}|>)\s?/gm, '')
     .trim();
+}
+
+/** How a conversation reached the library, as the end of "Saved … ". */
+export const CAPTURE_LABELS: Record<CaptureSource, string> = {
+  export: 'from an export file',
+  'page-data': 'from the open chat',
+  'page-dom': 'from the open chat, as shown on the page',
+  selection: 'from a selected passage',
+  backup: 'from a backup',
+};
+
+/** "Started 3 Dec 2026, 10:00, updated …. Saved … from the open chat." */
+export function conversationDates(c: Pick<Conversation, 'createdAt' | 'updatedAt' | 'savedAt' | 'capturedVia'>): string {
+  const parts: string[] = [];
+  if (c.createdAt) parts.push(`Started ${formatDateTime(c.createdAt)}`);
+  if (c.updatedAt && c.updatedAt !== c.createdAt) parts.push(`${parts.length ? 'updated' : 'Updated'} ${formatDateTime(c.updatedAt)}`);
+  const saved = `Saved ${formatDateTime(c.savedAt)} ${CAPTURE_LABELS[c.capturedVia] ?? ''}`.trim();
+  return parts.length ? `${parts.join(', ')}. ${saved}.` : `${saved}.`;
 }

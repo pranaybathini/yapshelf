@@ -4,6 +4,7 @@ import { importFromBytes } from '@yapshelf/core/import/files';
 import type { Conversation } from '@yapshelf/core/schema';
 import { describe, expect, it } from 'vitest';
 import { LAST_BACKUP_KEY } from '../src/data/actions';
+import { conversationDates } from '../src/format';
 import { makeBackend, newRepo, renderApp, seedFixtures, vi } from './helpers';
 
 /** The optional backend members hosts use: off-thread import, backup bookkeeping and live-site links. */
@@ -120,5 +121,30 @@ describe('host hooks', () => {
     const panel = (await screen.findByRole('heading', { name: 'Folder sync' })).closest('section')!;
     expect(panel.textContent).toMatch(/Chrome, Edge or another Chromium browser, or the YapShelf\s+extension/);
     expect(within(panel as HTMLElement).queryByRole('button', { name: 'Choose a folder' })).toBeNull();
+  });
+
+  it('shows when and how a conversation was saved, each answer’s model, and review state of its items', async () => {
+    const repo = newRepo();
+    const c = withMessages(await seedFixtures(repo));
+    const withModel = { ...c, messages: c.messages.map((m, i) => (i === 1 ? { ...m, model: 'test-model-1' } : m)), savedAt: c.savedAt + 1 };
+    await repo.save([withModel]);
+    const item = await repo.highlight({ conversationId: c.id, messageId: c.messages[1]!.id, type: 'idea' });
+    await repo.updateItem(item.item.id, { review: 'suggested' });
+    await renderApp(makeBackend(repo), `#/conversations/${encodeURIComponent(c.id)}`);
+    const article = await screen.findByRole('article');
+    expect(article.textContent).toContain(conversationDates(withModel));
+    expect(article.textContent).toMatch(/from an export file/);
+    expect(within(article).getByText('test-model-1')).toBeTruthy();
+    const aside = await screen.findByRole('complementary', { name: 'Highlights and knowledge' });
+    expect(within(aside).getByText('Waiting for review')).toBeTruthy();
+  });
+
+  it('describes capture dates in one sentence', () => {
+    const base = { savedAt: Date.UTC(2026, 0, 3), capturedVia: 'page-data' as const };
+    expect(conversationDates(base)).toMatch(/^Saved .+ from the open chat\.$/);
+    expect(conversationDates({ ...base, createdAt: Date.UTC(2026, 0, 1), updatedAt: Date.UTC(2026, 0, 2) })).toMatch(
+      /^Started .+, updated .+\. Saved .+ from the open chat\.$/,
+    );
+    expect(conversationDates({ ...base, updatedAt: Date.UTC(2026, 0, 2) })).toMatch(/^Updated .+\. Saved /);
   });
 });
