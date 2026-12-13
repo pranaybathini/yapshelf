@@ -91,6 +91,61 @@ importers:
         specifier: ^0.21.5
         version: 0.21.5(eslint@10.17.0(jiti@2.7.0))(rolldown@1.4.0)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
+  apps/web:
+    dependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/source-serif-4':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@yapshelf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@yapshelf/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@yapshelf/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.0
+        version: 1.66.0
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
+
   packages/core:
     dependencies:
       dexie:
@@ -292,6 +347,12 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1898,6 +1959,10 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/source-serif-4@5.3.2': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
