@@ -174,7 +174,7 @@ export function syntheticLibrary(opts: SyntheticOptions): LibrarySnapshot {
   if (projects.length > 0) {
     conversations.forEach((c, i) => {
       if (rng() < 0.15) return; // some conversations stay unfiled
-      const ids = new Set<string>([projects[i % projects.length]!.id]);
+      const ids = new Set<string>([projects[(i % TOPICS.length) % projects.length]!.id]);
       if (rng() < 0.1) ids.add(pick(rng, projects).id);
       for (const projectId of ids) projectConversations.push({ projectId, conversationId: c.id, addedAt: c.savedAt });
       projectsOf.set(c.id, [...ids]);
