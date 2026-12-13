@@ -1,25 +1,71 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
+import { orphanItem, makeAnchor, reanchorItem } from './anchors';
 import { sameContent, shouldReplace } from './merge';
+import {
+  deriveTitle,
+  itemContentHash,
+  knowledgeItemSchema,
+  ModelValidationError,
+  newId,
+  parseOrThrow,
+  projectSchema,
+  type Activity,
+  type ActivityKind,
+  type HighlightType,
+  type ItemStatus,
+  type KnowledgeItem,
+  type KnowledgeType,
+  type MemoryRevision,
+  type Origin,
+  type Project,
+  type ProjectConversation,
+  type ReviewState,
+  type ExtractorInfo,
+} from './model';
 import { validateConversation, type Conversation, type Provider } from './schema';
+import type { LibraryExtras, LibrarySnapshot } from './snapshot';
 
 /**
- * Storage lives in the extension's own IndexedDB. Only extension pages and the
- * background worker can open it; content scripts send data to the worker instead.
+ * The IndexedDB database keeps its original name, `threadkeep`, so data saved before the
+ * rename to YapShelf is still there. Only extension pages and the background worker can
+ * open it; content scripts send data to the worker instead.
  */
-export class ThreadkeepDB extends Dexie {
-  conversations!: EntityTable<Conversation, 'id'>;
+export const DB_NAME = 'threadkeep';
 
-  constructor(name = 'threadkeep') {
+export class YapShelfDB extends Dexie {
+  conversations!: EntityTable<Conversation, 'id'>;
+  projects!: EntityTable<Project, 'id'>;
+  projectConversations!: Table<ProjectConversation, [string, string]>;
+  items!: EntityTable<KnowledgeItem, 'id'>;
+  memoryRevisions!: EntityTable<MemoryRevision, 'id'>;
+  activity!: EntityTable<Activity, 'id'>;
+
+  constructor(name = DB_NAME) {
     super(name);
+    // Version 1: Threadkeep. Never edit; add new versions below.
     this.version(1).stores({
       conversations: 'id, provider, kind, savedAt, updatedAt',
+    });
+    // Version 2: YapShelf projects, knowledge (highlights included), memory and activity.
+    // Purely additive: existing conversations are untouched.
+    this.version(2).stores({
+      conversations: 'id, provider, kind, savedAt, updatedAt',
+      projects: 'id, updatedAt',
+      projectConversations: '[projectId+conversationId], projectId, conversationId',
+      items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
+      memoryRevisions: 'id, projectId, createdAt',
+      activity: 'id, at, projectId',
     });
   }
 }
 
-let shared: ThreadkeepDB | undefined;
-export function getDb(): ThreadkeepDB {
-  shared ??= new ThreadkeepDB();
+/** @deprecated Kept so older imports keep working; use YapShelfDB. */
+export const ThreadkeepDB = YapShelfDB;
+export type ThreadkeepDB = YapShelfDB;
+
+let shared: YapShelfDB | undefined;
+export function getDb(): YapShelfDB {
+  shared ??= new YapShelfDB();
   return shared;
 }
 
@@ -55,11 +101,64 @@ export function summarize(c: Conversation): ConversationSummary {
   };
 }
 
+export interface NewProject {
+  name: string;
+  description?: string;
+  color?: Project['color'];
+  memory?: string;
+}
+
+export interface NewItem {
+  type: KnowledgeType;
+  content: string;
+  title?: string;
+  comment?: string;
+  projectId?: string;
+  conversationId?: string;
+  messageId?: string;
+  /** For highlights: the selected passage. Omit to anchor the whole message. */
+  passage?: string;
+  origin?: Origin;
+  extractor?: ExtractorInfo;
+  confidence?: number;
+  review?: ReviewState;
+  status?: ItemStatus;
+  tags?: string[];
+}
+
+export interface ItemFilter {
+  projectId?: string;
+  conversationId?: string;
+  type?: KnowledgeType;
+  review?: ReviewState;
+  /** Superseded decisions are hidden unless asked for. */
+  includeSuperseded?: boolean;
+}
+
+export type ItemPatch = Partial<Pick<KnowledgeItem, 'title' | 'content' | 'comment' | 'type' | 'projectId' | 'review' | 'status' | 'tags'>>;
+
+export interface CreateItemResult {
+  item: KnowledgeItem;
+  /** True when an identical item already existed and was returned instead. */
+  duplicate: boolean;
+}
+
+const MANUAL: ExtractorInfo = { kind: 'manual', name: 'user', version: '1' };
+
 export class Repository {
-  constructor(private readonly db: ThreadkeepDB = getDb()) {}
+  constructor(
+    private readonly db: YapShelfDB = getDb(),
+    private readonly clock: () => number = () => Date.now(),
+  ) {}
+
+  get database(): YapShelfDB {
+    return this.db;
+  }
+
+  // ---------------------------------------------------------------- conversations
 
   /** Validates and saves conversations, keeping the newer copy of any duplicate. */
-  async save(input: unknown[]): Promise<SaveSummary> {
+  async save(input: unknown[], actor: Origin = 'user'): Promise<SaveSummary> {
     const incoming = input.map((c) => validateConversation(c));
     // Within one batch the later copy wins.
     const byId = new Map<string, Conversation>();
@@ -72,7 +171,7 @@ export class Repository {
     const CHUNK = 200;
     for (let i = 0; i < all.length; i += CHUNK) {
       const chunk = all.slice(i, i + CHUNK);
-      await this.db.transaction('rw', this.db.conversations, async () => {
+      await this.db.transaction('rw', this.db.conversations, this.db.items, async () => {
         const existing = await this.db.conversations.bulkGet(chunk.map((c) => c.id));
         const toPut: Conversation[] = [];
         chunk.forEach((c, idx) => {
@@ -87,8 +186,26 @@ export class Repository {
             summary.unchanged++;
           }
         });
-        if (toPut.length) await this.db.conversations.bulkPut(toPut);
+        if (!toPut.length) return;
+        await this.db.conversations.bulkPut(toPut);
+        // Keep highlights pointing at the right message after a re-save or re-import.
+        const now = this.clock();
+        const items = await this.db.items.where('conversationId').anyOf(toPut.map((c) => c.id)).toArray();
+        const byConv = new Map(toPut.map((c) => [c.id, c]));
+        const changed = items
+          .map((item) => reanchorItem(item, byConv.get(item.conversationId!)!, now))
+          .filter((x): x is KnowledgeItem => !!x);
+        if (changed.length) await this.db.items.bulkPut(changed);
       });
+    }
+    if (summary.added + summary.updated > 0) {
+      const one = all.length === 1 ? all[0] : undefined;
+      await this.log(
+        one ? 'conversation.saved' : 'import.completed',
+        actor,
+        one ? `Saved “${one.title}”` : `Imported ${summary.added} new and ${summary.updated} updated conversations`,
+        { entityId: one?.id },
+      );
     }
     return summary;
   }
@@ -105,11 +222,381 @@ export class Repository {
     return this.db.conversations.count();
   }
 
+  /**
+   * Deletes conversations. Their project links go with them; highlights and knowledge that
+   * came from them are kept, with their quotes, and marked as having no source.
+   */
   async delete(ids: string[]): Promise<void> {
-    await this.db.conversations.bulkDelete(ids);
+    if (!ids.length) return;
+    const now = this.clock();
+    await this.db.transaction('rw', [this.db.conversations, this.db.projectConversations, this.db.items], async () => {
+      await this.db.conversations.bulkDelete(ids);
+      await this.db.projectConversations.where('conversationId').anyOf(ids).delete();
+      const items = await this.db.items.where('conversationId').anyOf(ids).toArray();
+      const orphaned = items.map((i) => orphanItem(i, now)).filter((x): x is KnowledgeItem => !!x);
+      if (orphaned.length) await this.db.items.bulkPut(orphaned);
+    });
+    await this.log('conversation.deleted', 'user', ids.length === 1 ? 'Deleted a conversation' : `Deleted ${ids.length} conversations`);
   }
 
+  /** Deletes everything: conversations, projects, knowledge, memory and activity. */
   async clear(): Promise<void> {
-    await this.db.conversations.clear();
+    await this.db.transaction(
+      'rw',
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity],
+      async () => {
+        await Promise.all([
+          this.db.conversations.clear(),
+          this.db.projects.clear(),
+          this.db.projectConversations.clear(),
+          this.db.items.clear(),
+          this.db.memoryRevisions.clear(),
+          this.db.activity.clear(),
+        ]);
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------- projects
+
+  async listProjects(opts: { includeArchived?: boolean } = {}): Promise<Project[]> {
+    const all = await this.db.projects.orderBy('updatedAt').reverse().toArray();
+    return opts.includeArchived ? all : all.filter((p) => p.archivedAt === undefined);
+  }
+
+  async getProject(id: string): Promise<Project | undefined> {
+    return this.db.projects.get(id);
+  }
+
+  async createProject(input: NewProject, actor: Origin = 'user'): Promise<Project> {
+    const now = this.clock();
+    const project = parseOrThrow(
+      projectSchema,
+      {
+        id: newId(),
+        name: input.name,
+        description: input.description || undefined,
+        color: input.color,
+        memory: input.memory || undefined,
+        createdAt: now,
+        updatedAt: now,
+      },
+      'Project',
+    );
+    await this.db.transaction('rw', this.db.projects, this.db.memoryRevisions, async () => {
+      await this.db.projects.add(project);
+      if (project.memory) {
+        await this.db.memoryRevisions.add({ id: newId(), projectId: project.id, content: project.memory, author: actor, createdAt: now });
+      }
+    });
+    await this.log('project.created', actor, `Created project “${project.name}”`, { projectId: project.id, entityId: project.id });
+    return project;
+  }
+
+  async updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'description' | 'color'>>, actor: Origin = 'user'): Promise<Project> {
+    const prev = await this.requireProject(id);
+    const next = parseOrThrow(projectSchema, { ...prev, ...patch, updatedAt: this.clock() }, 'Project');
+    await this.db.projects.put(next);
+    const renamed = patch.name !== undefined && patch.name !== prev.name;
+    await this.log('project.updated', actor, renamed ? `Renamed “${prev.name}” to “${next.name}”` : `Updated “${next.name}”`, {
+      projectId: id,
+      entityId: id,
+    });
+    return next;
+  }
+
+  async setArchived(id: string, archived: boolean, actor: Origin = 'user'): Promise<Project> {
+    const prev = await this.requireProject(id);
+    const now = this.clock();
+    const next: Project = { ...prev, archivedAt: archived ? now : undefined, updatedAt: now };
+    await this.db.projects.put(next);
+    await this.log('project.archived', actor, `${archived ? 'Archived' : 'Restored'} “${prev.name}”`, { projectId: id, entityId: id });
+    return next;
+  }
+
+  /**
+   * Deletes a project safely: its conversations are never deleted, only unlinked. Its
+   * knowledge is kept and detached from the project unless `deleteItems` is true.
+   */
+  async deleteProject(id: string, opts: { deleteItems?: boolean } = {}, actor: Origin = 'user'): Promise<void> {
+    const prev = await this.requireProject(id);
+    const now = this.clock();
+    await this.db.transaction('rw', [this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions], async () => {
+      await this.db.projectConversations.where('projectId').equals(id).delete();
+      await this.db.memoryRevisions.where('projectId').equals(id).delete();
+      if (opts.deleteItems) {
+        await this.db.items.where('projectId').equals(id).delete();
+      } else {
+        await this.db.items.where('projectId').equals(id).modify((item) => {
+          delete item.projectId;
+          item.updatedAt = now;
+        });
+      }
+      await this.db.projects.delete(id);
+    });
+    await this.log('project.deleted', actor, `Deleted project “${prev.name}”`, { entityId: id });
+  }
+
+  async assign(projectId: string, conversationIds: string[], actor: Origin = 'user'): Promise<number> {
+    const project = await this.requireProject(projectId);
+    const now = this.clock();
+    const existing = (await this.db.conversations.bulkGet(conversationIds)).filter((c): c is Conversation => !!c).map((c) => c.id);
+    if (!existing.length) return 0;
+    await this.db.transaction('rw', this.db.projectConversations, this.db.projects, async () => {
+      await this.db.projectConversations.bulkPut(existing.map((conversationId) => ({ projectId, conversationId, addedAt: now })));
+      await this.db.projects.update(projectId, { updatedAt: now });
+    });
+    const what = existing.length === 1 ? 'a conversation' : `${existing.length} conversations`;
+    await this.log('project.updated', actor, `Added ${what} to “${project.name}”`, { projectId });
+    return existing.length;
+  }
+
+  async unassign(projectId: string, conversationIds: string[]): Promise<void> {
+    await this.db.projectConversations.bulkDelete(conversationIds.map((c) => [projectId, c] as [string, string]));
+    await this.db.projects.update(projectId, { updatedAt: this.clock() });
+  }
+
+  async projectIdsFor(conversationId: string): Promise<string[]> {
+    return (await this.db.projectConversations.where('conversationId').equals(conversationId).toArray()).map((pc) => pc.projectId);
+  }
+
+  async conversationIdsFor(projectId: string): Promise<string[]> {
+    return (await this.db.projectConversations.where('projectId').equals(projectId).toArray()).map((pc) => pc.conversationId);
+  }
+
+  async projectCounts(): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    await this.db.projectConversations.each((pc) => counts.set(pc.projectId, (counts.get(pc.projectId) ?? 0) + 1));
+    return counts;
+  }
+
+  async setProjectMemory(projectId: string, content: string, actor: Origin = 'user', note?: string): Promise<MemoryRevision> {
+    const project = await this.requireProject(projectId);
+    const now = this.clock();
+    const next = parseOrThrow(projectSchema, { ...project, memory: content, updatedAt: now }, 'Project');
+    const revision: MemoryRevision = { id: newId(), projectId, content, author: actor, note, createdAt: now };
+    await this.db.transaction('rw', this.db.projects, this.db.memoryRevisions, async () => {
+      await this.db.projects.put(next);
+      await this.db.memoryRevisions.add(revision);
+    });
+    await this.log('project.memory', actor, `Updated the memory of “${project.name}”`, { projectId, entityId: revision.id });
+    return revision;
+  }
+
+  async memoryRevisions(projectId: string): Promise<MemoryRevision[]> {
+    return (await this.db.memoryRevisions.where('projectId').equals(projectId).sortBy('createdAt')).reverse();
+  }
+
+  // ---------------------------------------------------------------- knowledge
+
+  /**
+   * Creates a knowledge item (or a highlight, when `messageId` is given). An identical item
+   * (same type, content and source) is returned instead of creating a duplicate.
+   */
+  async createItem(input: NewItem, actor: Origin = input.origin ?? 'user'): Promise<CreateItemResult> {
+    const now = this.clock();
+    let anchor: KnowledgeItem['anchor'];
+    let content = input.content;
+    if (input.messageId) {
+      if (!input.conversationId) throw new ModelValidationError('A highlight needs its conversation.');
+      const conversation = await this.db.conversations.get(input.conversationId);
+      const message = conversation?.messages.find((m) => m.id === input.messageId);
+      if (!message) throw new ModelValidationError('That message is no longer in the library.');
+      anchor = makeAnchor(message, input.passage);
+      if (!content.trim()) content = anchor.quote;
+    } else if (input.conversationId && !(await this.db.conversations.get(input.conversationId))) {
+      throw new ModelValidationError('That conversation is no longer in the library.');
+    }
+    if (!content.trim()) throw new ModelValidationError('Write something first.');
+    if (input.projectId) await this.requireProject(input.projectId);
+    const origin: Origin = input.origin ?? (anchor ? 'highlight' : actor);
+    const human = origin === 'user' || origin === 'highlight';
+    const contentHash = itemContentHash(input.type, content, input.conversationId);
+    const existing = await this.db.items.where('contentHash').equals(contentHash).first();
+    if (existing && existing.review !== 'rejected') return { item: existing, duplicate: true };
+    const item = parseOrThrow(
+      knowledgeItemSchema,
+      {
+        id: newId(),
+        type: input.type,
+        title: input.title?.trim() || deriveTitle(content),
+        content,
+        comment: input.comment?.trim() || undefined,
+        projectId: input.projectId,
+        conversationId: input.conversationId,
+        anchor,
+        origin,
+        extractor: input.extractor ?? (human ? MANUAL : undefined),
+        confidence: input.confidence,
+        // Anything a person made is approved; machine output waits for review.
+        review: input.review ?? (human ? 'approved' : 'suggested'),
+        status: input.status ?? (input.type === 'task' || input.type === 'question' ? 'open' : undefined),
+        tags: input.tags,
+        contentHash,
+        createdAt: now,
+        updatedAt: now,
+      },
+      'Item',
+    );
+    await this.db.items.add(item);
+    await this.log('item.created', actor, `Added ${item.type} “${item.title}”`, { projectId: item.projectId, entityId: item.id });
+    return { item, duplicate: false };
+  }
+
+  async highlight(input: {
+    conversationId: string;
+    messageId: string;
+    type: HighlightType;
+    passage?: string;
+    comment?: string;
+    projectId?: string;
+  }): Promise<CreateItemResult> {
+    return this.createItem({ ...input, content: '', origin: 'highlight' }, 'user');
+  }
+
+  async getItem(id: string): Promise<KnowledgeItem | undefined> {
+    return this.db.items.get(id);
+  }
+
+  async listItems(filter: ItemFilter = {}): Promise<KnowledgeItem[]> {
+    let rows: KnowledgeItem[];
+    if (filter.projectId) rows = await this.db.items.where('projectId').equals(filter.projectId).toArray();
+    else if (filter.conversationId) rows = await this.db.items.where('conversationId').equals(filter.conversationId).toArray();
+    else rows = await this.db.items.toArray();
+    return rows
+      .filter(
+        (i) =>
+          (!filter.conversationId || i.conversationId === filter.conversationId) &&
+          (!filter.type || i.type === filter.type) &&
+          (!filter.review || i.review === filter.review) &&
+          (filter.includeSuperseded || !i.supersededBy),
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async updateItem(id: string, patch: ItemPatch, actor: Origin = 'user'): Promise<KnowledgeItem> {
+    const prev = await this.db.items.get(id);
+    if (!prev) throw new ModelValidationError('That item no longer exists.');
+    if (patch.projectId) await this.requireProject(patch.projectId);
+    const type = patch.type ?? prev.type;
+    const content = patch.content ?? prev.content;
+    const next = parseOrThrow(
+      knowledgeItemSchema,
+      { ...prev, ...patch, contentHash: itemContentHash(type, content, prev.conversationId), updatedAt: this.clock() },
+      'Item',
+    );
+    await this.db.items.put(next);
+    await this.log('item.updated', actor, `Updated ${next.type} “${next.title}”`, { projectId: next.projectId, entityId: id });
+    return next;
+  }
+
+  /** Deletes an item and repairs the decision history around it. */
+  async deleteItem(id: string, actor: Origin = 'user'): Promise<void> {
+    const prev = await this.db.items.get(id);
+    if (!prev) return;
+    const now = this.clock();
+    await this.db.transaction('rw', this.db.items, async () => {
+      if (prev.supersedes) await this.db.items.update(prev.supersedes, { supersededBy: prev.supersededBy, updatedAt: now });
+      if (prev.supersededBy) await this.db.items.update(prev.supersededBy, { supersedes: prev.supersedes, updatedAt: now });
+      await this.db.items.delete(id);
+    });
+    await this.log('item.deleted', actor, `Deleted ${prev.type} “${prev.title}”`, { projectId: prev.projectId, entityId: id });
+  }
+
+  /**
+   * Marks `oldId` as replaced by `replacementId`. History is never rewritten: both items
+   * stay, and each points at the other. Only decisions can be superseded, and only once.
+   */
+  async supersede(oldId: string, replacementId: string, actor: Origin = 'user'): Promise<void> {
+    if (oldId === replacementId) throw new ModelValidationError('A decision cannot replace itself.');
+    const [prev, next] = await this.db.items.bulkGet([oldId, replacementId]);
+    if (!prev || !next) throw new ModelValidationError('Both decisions must exist.');
+    if (prev.type !== 'decision' || next.type !== 'decision') throw new ModelValidationError('Only decisions can be superseded.');
+    if (prev.supersededBy) throw new ModelValidationError('That decision has already been replaced.');
+    if (next.supersedes) throw new ModelValidationError('The new decision already replaces another one.');
+    // Refuse loops: walk back from `prev` and make sure we never meet `next`.
+    let cursor: KnowledgeItem | undefined = prev;
+    const seen = new Set<string>();
+    while (cursor?.supersedes && !seen.has(cursor.id)) {
+      seen.add(cursor.id);
+      if (cursor.supersedes === next.id) throw new ModelValidationError('That would make a loop in the decision history.');
+      cursor = await this.db.items.get(cursor.supersedes);
+    }
+    const now = this.clock();
+    await this.db.transaction('rw', this.db.items, async () => {
+      await this.db.items.update(oldId, { supersededBy: replacementId, updatedAt: now });
+      await this.db.items.update(replacementId, { supersedes: oldId, updatedAt: now });
+    });
+    await this.log('item.superseded', actor, `“${next.title}” replaced “${prev.title}”`, {
+      projectId: next.projectId ?? prev.projectId,
+      entityId: replacementId,
+    });
+  }
+
+  // ---------------------------------------------------------------- activity
+
+  async recentActivity(limit = 30): Promise<Activity[]> {
+    return this.db.activity.orderBy('at').reverse().limit(limit).toArray();
+  }
+
+  private async log(kind: ActivityKind, actor: Origin, summary: string, extra: { projectId?: string; entityId?: string } = {}): Promise<void> {
+    try {
+      await this.db.activity.add({ id: newId(), at: this.clock(), kind, actor, summary: summary.slice(0, 300), ...extra });
+    } catch (error) {
+      // Activity is a convenience log; a failed write must never undo the user's action.
+      console.warn('YapShelf could not record activity', error);
+    }
+  }
+
+  // ---------------------------------------------------------------- snapshot
+
+  async snapshot(): Promise<LibrarySnapshot> {
+    const [conversations, projects, projectConversations, items, memoryRevisions, activity] = await Promise.all([
+      this.db.conversations.toArray(),
+      this.db.projects.toArray(),
+      this.db.projectConversations.toArray(),
+      this.db.items.toArray(),
+      this.db.memoryRevisions.toArray(),
+      this.db.activity.toArray(),
+    ]);
+    return { conversations, projects, projectConversations, items, memoryRevisions, activity };
+  }
+
+  /**
+   * Merges a backup's projects, knowledge and memory into the library. Rows are matched by
+   * id; the copy updated most recently wins. Links to conversations or projects that are
+   * not in the library are skipped. Save the backup's conversations first.
+   */
+  async mergeExtras(extras: LibraryExtras): Promise<{ projects: number; items: number }> {
+    const result = { projects: 0, items: 0 };
+    await this.db.transaction(
+      'rw',
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions],
+      async () => {
+        const prevProjects = await this.db.projects.bulkGet(extras.projects.map((p) => p.id));
+        const projects = extras.projects.filter((p, i) => !prevProjects[i] || prevProjects[i]!.updatedAt < p.updatedAt);
+        await this.db.projects.bulkPut(projects);
+        result.projects = projects.length;
+        const projectIds = new Set((await this.db.projects.toCollection().primaryKeys()) as string[]);
+        const convIds = new Set((await this.db.conversations.toCollection().primaryKeys()) as string[]);
+        await this.db.projectConversations.bulkPut(
+          extras.projectConversations.filter((pc) => projectIds.has(pc.projectId) && convIds.has(pc.conversationId)),
+        );
+        const prevItems = await this.db.items.bulkGet(extras.items.map((i) => i.id));
+        const items = extras.items
+          .filter((it, i) => !prevItems[i] || prevItems[i]!.updatedAt < it.updatedAt)
+          .map((it) => (it.projectId && !projectIds.has(it.projectId) ? { ...it, projectId: undefined } : it));
+        await this.db.items.bulkPut(items);
+        result.items = items.length;
+        await this.db.memoryRevisions.bulkPut(extras.memoryRevisions.filter((r) => projectIds.has(r.projectId)));
+      },
+    );
+    return result;
+  }
+
+  private async requireProject(id: string): Promise<Project> {
+    const p = await this.db.projects.get(id);
+    if (!p) throw new ModelValidationError('That project no longer exists.');
+    return p;
   }
 }

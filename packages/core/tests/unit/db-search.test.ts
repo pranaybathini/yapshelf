@@ -1,4 +1,4 @@
-import { Repository, ThreadkeepDB } from '../../src/db';
+import { Repository, YapShelfDB } from '../../src/db';
 import { parseChatGptExport } from '../../src/import/chatgpt';
 import { parseClaudeExport } from '../../src/import/claude';
 import { ConversationIndex, makeSnippet } from '../../src/search';
@@ -11,7 +11,7 @@ const claude = parseClaudeExport(claudeExport, 1).conversations;
 describe('repository', () => {
   let repo: Repository;
   beforeEach(() => {
-    repo = new Repository(new ThreadkeepDB(`test-${Math.random()}`));
+    repo = new Repository(new YapShelfDB(`test-${Math.random()}`));
   });
 
   it('adds, updates and leaves newer copies alone', async () => {

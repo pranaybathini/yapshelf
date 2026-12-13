@@ -1,4 +1,4 @@
-import { Repository, ThreadkeepDB } from '@yapshelf/core/db';
+import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import { parseClaudeExport } from '@yapshelf/core/import/claude';
 import type { ContentRequest } from '../../src/core/protocol';
 import { probeTab, saveSelection, saveTab, type ServiceDeps } from '../../src/core/service';
@@ -13,7 +13,7 @@ function deps(
 ): ServiceDeps {
   const { reply, probe = claudeProbe, ...rest } = overrides;
   return {
-    repo: new Repository(new ThreadkeepDB(`svc-${Math.random()}`)),
+    repo: new Repository(new YapShelfDB(`svc-${Math.random()}`)),
     sendToTab: async <T,>(_tabId: number, message: ContentRequest) => {
       if (!reply) throw new Error('Could not establish connection. Receiving end does not exist.');
       if (message.type === 'tk:probe') return probe as T;

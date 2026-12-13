@@ -71,8 +71,8 @@ describe('importing files', () => {
     const conversations = parseChatGptExport(chatgptExport, 7).conversations;
     const files = unzipSync(exportAllZip(conversations, new Date('2026-01-01T00:00:00Z')));
     const names = Object.keys(files).sort();
-    expect(names).toContain('threadkeep/threadkeep-backup.json');
-    expect(names.filter((n) => n.startsWith('threadkeep/ChatGPT/') && n.endsWith('.md'))).toHaveLength(2);
+    expect(names).toContain('yapshelf/yapshelf-backup.json');
+    expect(names.filter((n) => n.startsWith('yapshelf/ChatGPT/') && n.endsWith('.md'))).toHaveLength(2);
     const md = strFromU8(files[names.find((n) => n.includes('Rust borrow'))!]!);
     expect(md).toContain('# Rust borrow checker help');
   });

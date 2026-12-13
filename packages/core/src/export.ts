@@ -1,7 +1,8 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
-import { makeBackup } from './import/files';
+import { BACKUP_FILE_NAME, makeBackup } from './import/files';
 import { conversationToMarkdown, markdownFileName, uniqueNames } from './markdown';
 import type { Conversation } from './schema';
+import { emptySnapshot, type LibrarySnapshot } from './snapshot';
 
 const FOLDERS: Record<string, string> = {
   chatgpt: 'ChatGPT',
@@ -10,9 +11,12 @@ const FOLDERS: Record<string, string> = {
 
 /**
  * Builds one .zip with a Markdown file per conversation, grouped by provider, plus a
- * threadkeep-backup.json that can be imported again to restore everything.
+ * yapshelf-backup.json that can be imported again to restore everything, including
+ * projects, highlights, knowledge and project memory.
  */
-export function exportAllZip(conversations: Conversation[], now = new Date()): Uint8Array {
+export function exportAllZip(library: LibrarySnapshot | Conversation[], now = new Date()): Uint8Array {
+  const snap: LibrarySnapshot = Array.isArray(library) ? { ...emptySnapshot(), conversations: library } : library;
+  const conversations = snap.conversations;
   const sorted = [...conversations].sort(
     (a, b) => (b.updatedAt ?? b.savedAt) - (a.updatedAt ?? a.savedAt) || a.id.localeCompare(b.id),
   );
@@ -25,13 +29,13 @@ export function exportAllZip(conversations: Conversation[], now = new Date()): U
   for (const [folder, list] of groups) {
     const names = uniqueNames(list.map(markdownFileName));
     list.forEach((c, i) => {
-      files[`threadkeep/${folder}/${names[i]}`] = strToU8(conversationToMarkdown(c));
+      files[`yapshelf/${folder}/${names[i]}`] = strToU8(conversationToMarkdown(c));
     });
   }
-  files['threadkeep/threadkeep-backup.json'] = strToU8(JSON.stringify(makeBackup(sorted, now)));
+  files[`yapshelf/${BACKUP_FILE_NAME}`] = strToU8(JSON.stringify(makeBackup({ ...snap, conversations: sorted }, now)));
   return zipSync(files, { level: 6, mtime: now });
 }
 
 export function exportZipName(now = new Date()): string {
-  return `threadkeep-export-${now.toISOString().slice(0, 10)}.zip`;
+  return `yapshelf-export-${now.toISOString().slice(0, 10)}.zip`;
 }

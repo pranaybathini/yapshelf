@@ -1,19 +1,42 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import { validateConversation, type Conversation } from '../schema';
+import { emptySnapshot, validateExtras, type LibraryExtras, type LibrarySnapshot } from '../snapshot';
 import { looksLikeChatGptExport, parseChatGptExport } from './chatgpt';
 import { looksLikeClaudeExport, parseClaudeExport } from './claude';
 
-export const BACKUP_FORMAT = 'threadkeep-backup';
+export const BACKUP_FORMAT = 'yapshelf-backup';
+/** Backups made before the rename. They hold conversations only. */
+export const LEGACY_BACKUP_FORMAT = 'threadkeep-backup';
+export const BACKUP_VERSION = 2;
+export const BACKUP_FILE_NAME = 'yapshelf-backup.json';
 
-export interface Backup {
+export interface Backup extends LibraryExtras {
   format: typeof BACKUP_FORMAT;
+  version: typeof BACKUP_VERSION;
+  exportedAt: string;
+  conversations: Conversation[];
+}
+
+interface LegacyBackup {
+  format: typeof LEGACY_BACKUP_FORMAT;
   version: 1;
   exportedAt: string;
   conversations: Conversation[];
 }
 
-export function makeBackup(conversations: Conversation[], now = new Date()): Backup {
-  return { format: BACKUP_FORMAT, version: 1, exportedAt: now.toISOString(), conversations };
+/** A full backup: conversations plus projects, knowledge and memory. Activity is left out. */
+export function makeBackup(library: LibrarySnapshot | Conversation[], now = new Date()): Backup {
+  const snap: LibrarySnapshot = Array.isArray(library) ? { ...emptySnapshot(), conversations: library } : library;
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: now.toISOString(),
+    conversations: snap.conversations,
+    projects: snap.projects,
+    projectConversations: snap.projectConversations,
+    items: snap.items,
+    memoryRevisions: snap.memoryRevisions,
+  };
 }
 
 export type ImportKind = 'chatgpt' | 'claude' | 'backup';
@@ -23,6 +46,8 @@ export interface ImportResult {
   conversations: Conversation[];
   /** Entries that were unreadable, empty or failed validation. */
   skipped: number;
+  /** Projects, knowledge and memory from a YapShelf backup. */
+  extras?: LibraryExtras;
 }
 
 export class ImportError extends Error {
@@ -52,7 +77,7 @@ function isZip(bytes: Uint8Array): boolean {
 }
 
 const CONVERSATIONS_FILE = /(^|\/)conversations(-\d+)?\.json$/i;
-const BACKUP_FILE = /(^|\/)threadkeep-backup\.json$/i;
+const BACKUP_FILE = /(^|\/)(threadkeep|yapshelf)-backup\.json$/i;
 
 function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
   let files: Record<string, Uint8Array>;
@@ -77,10 +102,19 @@ function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
       throw new ImportError(`${name} in the .zip is not valid JSON.`);
     }
   });
+  const withExtras = results.filter((r) => r.extras);
   return {
     kind: results[0]!.kind,
     conversations: results.flatMap((r) => r.conversations),
     skipped: results.reduce((sum, r) => sum + r.skipped, 0),
+    extras: withExtras.length
+      ? {
+          projects: withExtras.flatMap((r) => r.extras!.projects),
+          projectConversations: withExtras.flatMap((r) => r.extras!.projectConversations),
+          items: withExtras.flatMap((r) => r.extras!.items),
+          memoryRevisions: withExtras.flatMap((r) => r.extras!.memoryRevisions),
+        }
+      : undefined,
   };
 }
 
@@ -99,25 +133,32 @@ export function importFromJson(data: unknown, savedAt = Date.now()): ImportResul
     kind = 'claude';
   } else {
     throw new ImportError(
-      'This file is not a ChatGPT or Claude export, or a Threadkeep backup. Choose conversations.json or the .zip it came in.',
+      'This file is not a ChatGPT or Claude export, or a YapShelf backup. Choose conversations.json or the .zip it came in.',
     );
   }
   return keepValid(kind, parsed.conversations, parsed.skipped);
 }
 
-function isBackup(data: unknown): data is Backup {
-  return !!data && typeof data === 'object' && (data as Record<string, unknown>).format === BACKUP_FORMAT;
+function isBackup(data: unknown): data is Backup | LegacyBackup {
+  if (!data || typeof data !== 'object') return false;
+  const format = (data as Record<string, unknown>).format;
+  return format === BACKUP_FORMAT || format === LEGACY_BACKUP_FORMAT;
 }
 
-function importBackup(data: Backup): ImportResult {
-  if (data.version !== 1 || !Array.isArray(data.conversations)) {
-    throw new ImportError('This Threadkeep backup is from a newer version. Update the extension and try again.');
+function importBackup(data: Backup | LegacyBackup): ImportResult {
+  const supported =
+    (data.format === LEGACY_BACKUP_FORMAT && data.version === 1) || (data.format === BACKUP_FORMAT && data.version === BACKUP_VERSION);
+  if (!supported || !Array.isArray(data.conversations)) {
+    throw new ImportError('This YapShelf backup is from a newer version. Update the extension and try again.');
   }
-  return keepValid(
+  const base = keepValid(
     'backup',
     data.conversations.map((c) => ({ ...c, capturedVia: c?.capturedVia ?? 'backup' })),
     0,
   );
+  if (data.format === LEGACY_BACKUP_FORMAT) return base;
+  const { extras, skipped } = validateExtras(data);
+  return { ...base, skipped: base.skipped + skipped, extras: { ...extras, activity: undefined } };
 }
 
 function keepValid(kind: ImportKind, candidates: unknown[], skipped: number): ImportResult {
