@@ -1,7 +1,7 @@
 # YapShelf architecture
 
 YapShelf is local-first. Your library lives in your browser; nothing leaves it unless you
-export it, turn on folder sync for MCP, or explicitly enable an AI provider for extraction.
+export it or turn on folder sync for MCP.
 
 ```
 apps/
@@ -18,10 +18,14 @@ packages/
 
 - **Extension IndexedDB** (database `threadkeep`, Dexie v2) is the source of truth in local mode.
 - **Web app** keeps its own IndexedDB (`yapshelf-web`). It is for trying YapShelf with demo
-  data or a backup file; it cannot read the extension's database (browsers isolate origins).
-- **MCP** reads `yapshelf-library.json`, which the extension writes to a folder the user picks
-  (File System Access API, no new manifest permission). MCP writes go to `yapshelf-inbox.json`
-  and are applied by the extension as *suggested* items. See `packages/core/src/inbox.ts`.
+  data, an export or a backup file; it cannot read the extension's database (browsers isolate
+  origins).
+- **MCP** reads `yapshelf-library.json`, which folder sync writes to a folder the user picks
+  (File System Access API, no new manifest permission). Folder sync lives in
+  `packages/workspace/src/sync` and runs in both hosts, so the extension *or* the web app can
+  write the MCP folder (each writes its own library; point them at different folders). MCP
+  writes go to `yapshelf-inbox.json` and are applied by whichever host syncs that folder, as
+  *suggested* items. See `packages/core/src/inbox.ts` and [contracts.md](contracts.md).
   No local HTTP server, no native messaging host, no network listener.
 
 ## Data model (v2)
@@ -50,6 +54,6 @@ All business logic is in `@yapshelf/core` as pure functions over `LibrarySnapsho
 | Mode | Where data is | What leaves the device |
 | --- | --- | --- |
 | Local (default) | Browser IndexedDB | Nothing |
-| Folder sync for MCP | Browser + a folder you choose | Nothing over the network; local AI clients you configure can read the folder through the MCP server |
-| AI extraction (opt-in) | Browser | The conversations you choose, sent to the provider you configure with your own key |
-| Cloud sync | Not built | Designed later; see `docs/roadmap.md` |
+| Folder sync for MCP | Browser + a folder you choose | Nothing over the network; local AI clients you configure can read the folder through the MCP server (and send what they read to their own model provider) |
+| AI extraction with a provider | Not wired | The extractor exists in core (`createLlmExtractor`) but no host configures a provider; see `docs/roadmap.md` |
+| Cloud sync | Not built | Planned for later; see `docs/roadmap.md` |

@@ -1,5 +1,9 @@
 # Threadkeep v1 spec
 
+> Historical: this is the spec of Threadkeep 0.1, kept for reference. YapShelf (0.2 and later) is
+> described in [README.md](../README.md), [architecture/overview.md](architecture/overview.md) and
+> [architecture/data-model.md](architecture/data-model.md).
+
 Threadkeep is a Chrome extension that saves, searches and exports your ChatGPT and Claude
 conversations. Version 1 is local-first: nothing leaves the browser, and there is no account,
 server or analytics.
