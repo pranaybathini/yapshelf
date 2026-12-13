@@ -14,7 +14,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "dev": "vite --config dev/vite.config.ts",
+    "build:dev": "vite build --config dev/vite.config.ts"
   },
   "dependencies": {
     "@yapshelf/core": "workspace:*",
