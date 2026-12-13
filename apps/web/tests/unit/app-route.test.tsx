@@ -3,7 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { YapShelfDB } from '@yapshelf/core/db';
 import AppRoute from '../../src/app/AppRoute';
-import { DEMO_CONVERSATIONS } from '../../src/app/demo-data';
+import { DEMO_CONVERSATIONS, DEMO_PROJECTS } from '../../src/app/demo-data';
+import { parseOnMainThread } from '../../src/app/importer';
 import { createWebBackend } from '../../src/app/web-backend';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,9 +40,10 @@ describe('AppRoute', () => {
     container.remove();
   });
 
-  it('offers three ways in, loads demo data, and removes it again', async () => {
+  it('offers three ways in, shows the workspace on demo data, and removes it again', async () => {
+    history.replaceState(null, '', '#/');
     const db = new YapShelfDB(`app-route-${Math.random()}`);
-    const factory = () => createWebBackend({ db });
+    const factory = () => createWebBackend({ db, parse: parseOnMainThread, pickDirectory: null });
     await act(async () => {
       root.render(<AppRoute backendFactory={factory} />);
     });
@@ -50,19 +52,39 @@ describe('AppRoute', () => {
     expect(container.textContent).toContain('Open an export or backup');
     expect(container.textContent).toContain('Try with demo data');
     expect(container.querySelector('a[href="/install/"]')).not.toBeNull();
+    expect(container.querySelectorAll('main')).toHaveLength(1);
 
     await act(async () => {
       button(container, 'Load demo data').click();
     });
-    await until(() => container.querySelectorAll('.conv-list__row').length === DEMO_CONVERSATIONS.length, 'the demo conversations');
+    // The shared workspace mounts on the same library and shows the demo data.
+    await until(() => container.querySelector('nav[aria-label="Workspace"]') !== null, 'the workspace');
+    const newest = [...DEMO_CONVERSATIONS].sort((a, b) => a.daysAgo - b.daysAgo)[0]!.title;
+    await until(() => container.textContent?.includes(newest) ?? false, 'the newest demo conversation on Home');
     expect(container.textContent).toContain('You are looking at demo data.');
-    expect(container.textContent).toContain('Full workspace loads here');
-    expect(container.textContent).toContain('Offline route storage');
+    expect(container.textContent).toContain(DEMO_PROJECTS[0]!.name);
+    // One main landmark: the workspace's own.
+    expect(container.querySelectorAll('main')).toHaveLength(1);
+    expect(container.querySelector('main')?.id).toBe('ys-main');
 
     await act(async () => {
       button(container, 'Remove demo data').click();
     });
     await until(() => container.textContent?.includes('Start your shelf') ?? false, 'the welcome screen after removal');
     expect(container.textContent).toContain('Demo data removed');
+    expect(container.querySelector('nav[aria-label="Workspace"]')).toBeNull();
+  });
+
+  it('opens the workspace straight away when the library already has conversations', async () => {
+    history.replaceState(null, '', '#/conversations');
+    const db = new YapShelfDB(`app-route-${Math.random()}`);
+    const factory = () => createWebBackend({ db, parse: parseOnMainThread, pickDirectory: null });
+    const { seedDemoLibrary } = await import('../../src/app/demo');
+    await seedDemoLibrary(factory().repo);
+    await act(async () => {
+      root.render(<AppRoute backendFactory={factory} />);
+    });
+    await until(() => container.querySelector('h1')?.textContent === 'Conversations', 'the conversations page');
+    expect(container.textContent).not.toContain('Start your shelf');
   });
 });

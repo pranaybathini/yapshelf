@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import type { ConversationState, ProjectSummary } from '../../core/protocol';
 import { plural } from '../../ui/format';
+import { conversationHash } from '../../ui/library-routes';
 import { openLibrary, tryWorker } from '../../ui/runtime';
 
 type Loaded = { state: ConversationState; projects: ProjectSummary[] };
@@ -147,7 +148,7 @@ export function ConversationPanel({ conversationId, version }: { conversationId:
               href="#"
               onClick={(e) => {
                 e.preventDefault();
-                openLibrary(`#/c/${encodeURIComponent(conversationId)}`);
+                openLibrary(conversationHash(conversationId));
               }}
             >
               See them

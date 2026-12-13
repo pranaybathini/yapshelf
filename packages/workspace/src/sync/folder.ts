@@ -1,20 +1,25 @@
+import Dexie, { type ObservabilitySet } from 'dexie';
 import type { Repository } from '@yapshelf/core/db';
 import { makeBackup } from '@yapshelf/core/import/files';
 import { applyInbox, INBOX_FILE, inboxFileSchema, LIBRARY_FILE, type LibraryFile } from '@yapshelf/core/inbox';
-import type { FolderSyncController, FolderSyncStatus } from '@yapshelf/workspace/backend';
+import type { FolderSyncController, FolderSyncStatus } from '../backend';
 import type { FolderSyncState, SyncStore } from './store';
 
 /*
  * Local folder sync for the YapShelf MCP server.
  *
- * The user picks a folder (File System Access API, from a click on the library page).
+ * Shared by every host (the extension's library page and the web workspace); it only uses
+ * the File System Access API and IndexedDB, nothing specific to either host.
+ *
+ * The user picks a folder (File System Access API, from a click in the workspace).
  * Each sync:
  *   1. reads `yapshelf-inbox.json`, if the MCP server wrote one, and applies new entries
  *      through `applyInbox` (they arrive as *suggested* items, never approved);
  *   2. writes the whole library to `yapshelf-library.json` (a v2 backup plus the ids of
  *      the inbox entries it has applied, so the server can drop them).
- * Nothing is sent over the network. The folder handle is kept in the extension's own
- * IndexedDB; browsers ask again for permission after a restart, which needs a click.
+ * Nothing is sent over the network. The folder handle is kept in a small IndexedDB
+ * settings database (see store.ts); browsers ask again for permission after a restart,
+ * which needs a click.
  */
 
 // ---------------------------------------------------------------- the parts of the File System Access API we use
@@ -129,10 +134,19 @@ export interface FolderSyncOptions {
   debounceMs?: number;
 }
 
+export interface AutoSyncOptions {
+  /** How often to look at the folder for new inbox entries while the page is visible. */
+  pollMs?: number;
+  /** Tells whether the page is visible; polling skips hidden pages. */
+  isVisible?: () => boolean;
+}
+
+export const FOLDER_POLL_MS = 60_000;
+
 export const UNSUPPORTED_MESSAGE = 'This browser cannot write to a folder on your computer. Use Chrome, Edge or another Chromium browser.';
 const PERMISSION_MESSAGE = 'Allow YapShelf to use the folder again: click Sync now.';
 
-export class ExtensionFolderSync implements FolderSyncController {
+export class FolderSync implements FolderSyncController {
   private readonly now: () => number;
   private queue: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -210,6 +224,30 @@ export class ExtensionFolderSync implements FolderSyncController {
     const handle = await this.options.store.getHandle();
     if (!handle || (await this.permission(handle, false)) !== 'granted') return undefined;
     return this.enqueue(() => this.run(handle, false));
+  }
+
+  /**
+   * Keeps the folder in step while a workspace is open: syncs once now, again shortly after
+   * any change to the library database (made in this page or another one of the same
+   * origin), and every `pollMs` so inbox entries from the MCP server arrive. Never prompts.
+   * Returns a function that stops it.
+   */
+  start(options: AutoSyncOptions = {}): () => void {
+    const prefix = `idb://${this.options.repo.database.name}/`;
+    const visible = options.isVisible ?? (() => typeof document === 'undefined' || document.visibilityState === 'visible');
+    const onMutated = (parts: ObservabilitySet) => {
+      if (Object.keys(parts).some((key) => key.startsWith(prefix))) this.schedule();
+    };
+    Dexie.on('storagemutated', onMutated);
+    void this.syncIfAllowed().catch(() => {});
+    const poll = setInterval(() => {
+      if (visible()) void this.syncIfAllowed().catch(() => {});
+    }, options.pollMs ?? FOLDER_POLL_MS);
+    return () => {
+      Dexie.on.storagemutated.unsubscribe(onMutated);
+      clearInterval(poll);
+      this.dispose();
+    };
   }
 
   dispose(): void {

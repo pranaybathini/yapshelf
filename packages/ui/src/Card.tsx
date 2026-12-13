@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import { useId, type HTMLAttributes, type ReactNode } from 'react';
 import { cx } from './cx';
 
 export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
@@ -15,11 +15,20 @@ export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 export function Panel({ title, level = 2, actions, as = 'section', padded = true, className, children, ...rest }: PanelProps) {
   const Tag = as;
   const H = `h${level}` as const;
+  const titleId = useId();
+  // A titled section is named by its heading, so it is listed as a landmark region.
+  const named = title && !rest['aria-label'] && !rest['aria-labelledby'];
   return (
-    <Tag className={cx('ys-panel', padded && 'ys-panel--padded', className)} {...rest}>
+    <Tag className={cx('ys-panel', padded && 'ys-panel--padded', className)} aria-labelledby={named ? titleId : undefined} {...rest}>
       {title || actions ? (
         <header className="ys-panel__header">
-          {title ? <H className="ys-panel__title">{title}</H> : <span />}
+          {title ? (
+            <H id={titleId} className="ys-panel__title">
+              {title}
+            </H>
+          ) : (
+            <span />
+          )}
           {actions ? <div className="ys-panel__actions">{actions}</div> : null}
         </header>
       ) : null}

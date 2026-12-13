@@ -93,17 +93,22 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
         const now = new Date();
         const backup = makeBackup(await repo.snapshot(), now);
         backend.download(JSON.stringify(backup, null, 2), BACKUP_FILE_NAME.replace('.json', `-${now.toISOString().slice(0, 10)}.json`), 'application/json');
-        rememberBackup(now);
+        noteBackup(now.getTime(), backend);
       }, 'Backup saved'),
     exportZip: () =>
       run('export the library', async () => {
         const now = new Date();
         backend.download(exportAllZip(await repo.snapshot(), now), exportZipName(now), 'application/zip');
-        rememberBackup(now);
+        noteBackup(now.getTime(), backend);
       }, 'Export saved'),
     importFile: (bytes: Uint8Array, fileName: string): Promise<ImportSummary> =>
       run('import that file', async () => {
-        const result = importFromBytes(bytes, fileName);
+        const result = backend.parseImport ? await backend.parseImport(bytes, fileName) : importFromBytes(bytes, fileName);
+        if (result.conversations.length === 0 && !result.extras) {
+          throw new Error(
+            result.skipped > 0 ? `None of the ${result.skipped} conversations in that file could be read.` : 'That file has no conversations in it.',
+          );
+        }
         const conversations = await repo.save(result.conversations, 'import');
         const merged = result.extras ? await repo.mergeExtras(result.extras) : { projects: 0, items: 0 };
         return { fileName, kind: result.kind, conversations, skipped: result.skipped, ...merged };
@@ -114,11 +119,20 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
 
 export type Actions = ReturnType<typeof createActions>;
 
-function rememberBackup(at: Date): void {
+/**
+ * Remembers when the library was last backed up from this workspace (an export, or a
+ * write to the sync folder), and tells the host.
+ */
+export function noteBackup(at: number, backend?: Pick<WorkspaceBackend, 'onBackup'>): void {
   try {
-    localStorage.setItem(LAST_BACKUP_KEY, String(at.getTime()));
+    localStorage.setItem(LAST_BACKUP_KEY, String(at));
   } catch {
     // Storage can be unavailable (private mode); the backup itself still happened.
+  }
+  try {
+    backend?.onBackup?.(at);
+  } catch {
+    // The host's bookkeeping must never turn a finished backup into an error.
   }
 }
 

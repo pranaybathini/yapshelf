@@ -474,6 +474,10 @@ a.ys-list__title:hover {
   font-size: var(--ys-text-sm);
   color: var(--ys-text-2);
 }
+.ys-reader__dates {
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-2);
+}
 .ys-reader__title {
   max-width: 34ch;
   font-family: var(--ys-font-display);
@@ -560,9 +564,13 @@ a.ys-list__title:hover {
 .ys-message--user .ys-message__role {
   color: var(--ys-text-2);
 }
-.ys-message__time {
+.ys-message__time,
+.ys-message__model {
   font-size: var(--ys-text-xs);
   color: var(--ys-text-2);
+}
+.ys-message__model {
+  font-family: var(--ys-mono);
 }
 .ys-message__badge {
   text-decoration: none;

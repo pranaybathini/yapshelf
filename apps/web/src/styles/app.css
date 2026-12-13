@@ -168,42 +168,51 @@
   margin: 0;
 }
 
-.ws-entry__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--ys-space-3);
+/* The workspace: the app bar on top, then the shared workspace filling the rest. */
+
+.app--workspace {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
 }
 
-.conv-list {
-  margin: var(--ys-space-4) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--ys-border);
+.app--workspace > .ys-workspace {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }
 
-.conv-list__row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--ys-space-2) var(--ys-space-4);
-  padding: var(--ys-space-3) 0;
+.app--workspace .ys-shell {
+  height: 100%;
+}
+
+.app-strip:has(> :not(.app-status:empty)) {
+  padding: var(--ys-space-3) clamp(var(--ys-space-3), 3vw, var(--ys-space-5)) 0;
   border-bottom: 1px solid var(--ys-border);
+  background: var(--ys-surface);
 }
 
-.conv-list__title {
-  font-weight: 500;
-  overflow-wrap: anywhere;
+.app-strip .demo-banner,
+.app-strip .import-progress {
+  margin-bottom: var(--ys-space-3);
 }
 
-.conv-list__meta {
-  display: flex;
-  gap: var(--ys-space-3);
-  color: var(--ys-text-2);
-  font-size: var(--ys-text-sm);
+.app-strip .app-error,
+.app-strip .app-ok {
+  margin: 0 0 var(--ys-space-3);
 }
 
-.provider {
-  font-weight: 600;
+/*
+ * The site's element styles (site.css: heading fonts and sizes) are for the marketing pages.
+ * Inside the workspace its own design system decides: properties it does not set fall back
+ * to the browser's defaults, as in the extension. Same specificity as the site's rules and
+ * later in the cascade, so the workspace's own classes still win.
+ */
+:where(.ys-root) :is(h1, h2, h3, h4) {
+  font-family: revert;
+  font-size: revert;
+  font-weight: revert;
+  line-height: revert;
+  letter-spacing: revert;
+  text-wrap: revert;
 }

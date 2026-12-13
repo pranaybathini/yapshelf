@@ -2,21 +2,20 @@ import Dexie, { type Table } from 'dexie';
 import type { SyncDirectoryHandle } from './folder';
 
 /**
- * The extension's own small settings database, separate from the library (`threadkeep`).
- * It holds the folder the user picked for MCP sync (browsers can keep a folder handle
- * only in IndexedDB) and what the last sync did.
+ * A small settings database, separate from the library, that holds the folder the user
+ * picked for MCP sync (browsers can keep a folder handle only in IndexedDB) and what the
+ * last sync did. Each host names its own: the extension keeps `yapshelf-extension`, where
+ * earlier versions stored the folder, so a connected folder survives the update.
  */
-export const EXTENSION_DB_NAME = 'yapshelf-extension';
-
 interface KeyValue {
   key: string;
   value: unknown;
 }
 
-export class ExtensionDB extends Dexie {
+export class SyncSettingsDB extends Dexie {
   kv!: Table<KeyValue, string>;
 
-  constructor(name = EXTENSION_DB_NAME) {
+  constructor(name: string) {
     super(name);
     this.version(1).stores({ kv: 'key' });
   }
@@ -54,7 +53,7 @@ function cleanState(raw: unknown): FolderSyncState {
   };
 }
 
-export function dexieSyncStore(db: ExtensionDB = new ExtensionDB()): SyncStore {
+export function dexieSyncStore(db: SyncSettingsDB): SyncStore {
   return {
     async getHandle() {
       return (await db.kv.get(HANDLE))?.value as SyncDirectoryHandle | undefined;

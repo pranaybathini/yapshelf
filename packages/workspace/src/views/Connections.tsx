@@ -40,11 +40,7 @@ export function ConnectionsView() {
           </div>
         </Panel>
         <Panel title="Folder sync">
-          {backend.capabilities.folderSync ? (
-            <FolderSyncPanel />
-          ) : (
-            <p className="ys-muted">Folder sync is part of the YapShelf browser extension. Open the workspace from the extension to turn it on.</p>
-          )}
+          <FolderSyncPanel />
         </Panel>
         <Panel title="Supported AI sites">
           <p>

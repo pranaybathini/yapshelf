@@ -2,14 +2,16 @@ import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import { INBOX_FILE, LIBRARY_FILE, type LibraryFile } from '@yapshelf/core/inbox';
 import { importFromJson } from '@yapshelf/core/import/files';
 import { claudeExport } from '@yapshelf/core/testing/data';
+import { describe, expect, it } from 'vitest';
 import {
-  ExtensionFolderSync,
+  browserDirectoryPicker,
+  FolderSync,
   writeFileAtomically,
   type SyncDirectoryHandle,
   type SyncFileHandle,
   type SyncPermission,
-} from '../../src/sync/folder';
-import { dexieSyncStore, ExtensionDB, memorySyncStore } from '../../src/sync/store';
+} from '../src/sync/folder';
+import { dexieSyncStore, memorySyncStore, SyncSettingsDB } from '../src/sync/store';
 
 function domError(name: string): Error {
   const e = new Error(name);
@@ -104,7 +106,7 @@ function setup(dir = new FakeDir()) {
   const repo = new Repository(new YapShelfDB(`sync-${Math.random()}`), () => 1_000);
   const store = memorySyncStore();
   const synced: number[] = [];
-  const sync = new ExtensionFolderSync({ repo, store, pickDirectory: async () => dir, now: () => 5_000, onSynced: (at) => synced.push(at), debounceMs: 5 });
+  const sync = new FolderSync({ repo, store, pickDirectory: async () => dir, now: () => 5_000, onSynced: (at) => synced.push(at), debounceMs: 5 });
   return { dir, repo, store, sync, synced };
 }
 
@@ -224,7 +226,7 @@ describe('folder sync for MCP', () => {
     await sync.choose();
     dir.failWrites = true;
     expect((await sync.syncNow()).error).toBe('The disk is full, so the library file could not be written.');
-    const cancelled = new ExtensionFolderSync({
+    const cancelled = new FolderSync({
       repo: new Repository(new YapShelfDB(`sync-${Math.random()}`)),
       store: memorySyncStore(),
       pickDirectory: async () => {
@@ -232,7 +234,7 @@ describe('folder sync for MCP', () => {
       },
     });
     expect(await cancelled.choose()).toEqual({ connected: false });
-    const unsupported = new ExtensionFolderSync({ repo: new Repository(new YapShelfDB(`sync-${Math.random()}`)), store: memorySyncStore() });
+    const unsupported = new FolderSync({ repo: new Repository(new YapShelfDB(`sync-${Math.random()}`)), store: memorySyncStore() });
     expect(await unsupported.choose()).toMatchObject({ connected: false, error: expect.stringMatching(/cannot write to a folder/) });
   });
 
@@ -244,8 +246,8 @@ describe('folder sync for MCP', () => {
     expect(await sync.status()).toEqual({ connected: false });
   });
 
-  it('keeps the handle and state in the extension’s own database', async () => {
-    const store = dexieSyncStore(new ExtensionDB(`ext-${Math.random()}`));
+  it('keeps the handle and state in the host’s own settings database', async () => {
+    const store = dexieSyncStore(new SyncSettingsDB(`settings-${Math.random()}`));
     expect(await store.getState()).toEqual({ appliedInbox: [] });
     await store.setState({ appliedInbox: [ID_A], lastSyncedAt: 3 });
     await store.setHandle({ kind: 'directory', name: 'plain-object' } as unknown as SyncDirectoryHandle);
@@ -253,5 +255,61 @@ describe('folder sync for MCP', () => {
     expect((await store.getHandle())?.name).toBe('plain-object');
     await store.clear();
     expect(await store.getHandle()).toBeUndefined();
+  });
+
+  it('syncs on start and again after a change to its own library, and stops cleanly', async () => {
+    const { dir, repo, sync } = setup();
+    await sync.choose();
+    const before = dir.writes.length;
+    const stop = sync.start({ pollMs: 60_000 });
+    await new Promise((r) => setTimeout(r, 20));
+    // Nothing changed since the last write, so the start-up sync does not rewrite the file.
+    expect(dir.writes.length).toBe(before);
+    await repo.createProject({ name: 'Changed while open' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(dir.writes.length).toBe(before + 1);
+    expect(dir.library().projects.map((p) => p.name)).toEqual(['Changed while open']);
+
+    // Changes to another database (here a second library) are ignored.
+    const other = new Repository(new YapShelfDB(`other-${Math.random()}`));
+    await other.createProject({ name: 'Elsewhere' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(dir.writes.length).toBe(before + 1);
+
+    stop();
+    await repo.createProject({ name: 'After stop' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(dir.writes.length).toBe(before + 1);
+  });
+
+  it('polls the folder for inbox entries only while the page is visible', async () => {
+    const { dir, repo, sync } = setup();
+    await sync.choose();
+    let visible = false;
+    dir.inbox([{ id: ID_A, at: 1, op: 'create_item', item: { type: 'idea', content: 'Polled in' } }]);
+    const stop = sync.start({ pollMs: 15, isVisible: () => visible });
+    // The start-up sync runs regardless of visibility.
+    await new Promise((r) => setTimeout(r, 40));
+    expect(await repo.listItems()).toHaveLength(1);
+    dir.inbox([
+      { id: ID_A, at: 1, op: 'create_item', item: { type: 'idea', content: 'Polled in' } },
+      { id: ID_B, at: 2, op: 'create_item', item: { type: 'idea', content: 'Second' } },
+    ]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await repo.listItems()).toHaveLength(1);
+    visible = true;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await repo.listItems()).toHaveLength(2);
+    stop();
+  });
+
+  it('finds the browser’s folder picker only where it exists', () => {
+    expect(browserDirectoryPicker({} as Window)).toBeUndefined();
+    const calls: unknown[] = [];
+    const win = { showDirectoryPicker: (o: unknown) => (calls.push(o), Promise.resolve(new FakeDir())) } as unknown as Window;
+    const pick = browserDirectoryPicker(win);
+    expect(pick).toBeTypeOf('function');
+    void pick!();
+    expect(calls).toEqual([{ id: 'yapshelf-mcp', mode: 'readwrite' }]);
   });
 });

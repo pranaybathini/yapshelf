@@ -4,9 +4,10 @@ import { AppBar } from './AppShell';
 import { DEMO_CONVERSATIONS, DEMO_PROJECTS } from './demo-data';
 import { hasDemoData, removeDemoLibrary, seedDemoLibrary } from './demo';
 import { describeOutcome, importFile, STAGE_LABELS, type ImportProgress } from './importer';
-import { createWebBackend } from './web-backend';
+import { createWebBackend, type WebBackend } from './web-backend';
 
-const WorkspaceEntry = lazy(() => import('./workspace-entry'));
+// The workspace is its own chunk, loaded only on /app once there is a library to show.
+const WorkspaceApp = lazy(() => import('@yapshelf/workspace').then((m) => ({ default: m.WorkspaceApp })));
 
 type View =
   | { name: 'loading' }
@@ -41,13 +42,12 @@ function storageError(error: unknown): string {
  * `yapshelf-web`), separate from the extension. First run offers three ways in: open an
  * export or backup, try demo data, or install the extension.
  */
-export default function AppRoute({ backendFactory = createWebBackend }: { backendFactory?: () => WorkspaceBackend }) {
+export default function AppRoute({ backendFactory = createWebBackend }: { backendFactory?: () => WebBackend }) {
   const [backend] = useState(backendFactory);
   const [view, setView] = useState<View>({ name: 'loading' });
   const [task, setTask] = useState<Task | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [demo, setDemo] = useState(false);
-  const [version, setVersion] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const fileInputId = useId();
 
@@ -57,8 +57,9 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
       return;
     }
     setDemo(state.hasDemo);
+    // Once showing, the workspace follows the library live by itself (also when it is emptied
+    // from its own settings); this only decides between it and the first-run choices.
     setView(state.count > 0 ? { name: 'workspace' } : { name: 'welcome' });
-    setVersion((v) => v + 1);
   }, []);
 
   const refresh = useCallback(async () => apply(await readLibraryState(backend)), [apply, backend]);
@@ -76,6 +77,9 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
   useEffect(() => {
     document.title = 'Workspace · YapShelf';
   }, []);
+
+  // Keeps a connected MCP folder in step while the workspace is open. Never prompts.
+  useEffect(() => backend.folderSync?.start(), [backend]);
 
   const busy = task !== null;
 
@@ -129,41 +133,84 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
 
   const chooseFile = () => fileInput.current?.click();
 
-  return (
-    <div className="app">
-      <AppBar>
-        {view.name === 'workspace' && (
+  const status = (
+    <div className="app-status" aria-live="polite">
+      {task && <TaskStatus task={task} />}
+      {message && (
+        <p className={message.tone === 'error' ? 'app-error' : 'app-ok'} role={message.tone === 'error' ? 'alert' : undefined}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+
+  const input = (
+    <input
+      ref={fileInput}
+      id={fileInputId}
+      className="visually-hidden"
+      type="file"
+      accept=".zip,.json,application/zip,application/json"
+      onChange={onFile}
+      tabIndex={-1}
+      aria-label="Choose an export or backup file"
+    />
+  );
+
+  if (view.name === 'workspace') {
+    // The workspace brings its own landmarks (navigation and main) and page headings.
+    return (
+      <div className="app app--workspace">
+        <AppBar>
           <button type="button" className="button button--small" onClick={chooseFile} disabled={busy}>
             Import a file
           </button>
-        )}
+          <a className="button button--small button--quiet" href="/">
+            Back to the site
+          </a>
+        </AppBar>
+        {input}
+        <div className="app-strip">
+          {status}
+          {demo && (
+            <div className="demo-banner" role="region" aria-label="Demo data">
+              <p>
+                <strong>You are looking at demo data.</strong> It is sample content, stored only in this browser.
+              </p>
+              <button type="button" className="button button--small" onClick={removeDemo} disabled={busy}>
+                Remove demo data
+              </button>
+            </div>
+          )}
+        </div>
+        <Suspense
+          fallback={
+            <main id="main" className="app-main">
+              <p className="app-loading" role="status">
+                Loading the workspace…
+              </p>
+            </main>
+          }
+        >
+          <WorkspaceApp backend={backend} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <AppBar>
         <a className="button button--small button--quiet" href="/">
           Back to the site
         </a>
       </AppBar>
-
-      <input
-        ref={fileInput}
-        id={fileInputId}
-        className="visually-hidden"
-        type="file"
-        accept=".zip,.json,application/zip,application/json"
-        onChange={onFile}
-        tabIndex={-1}
-        aria-label="Choose an export or backup file"
-      />
+      {input}
 
       <main id="main" className="app-main" tabIndex={-1}>
         <h1 className="visually-hidden">YapShelf web workspace</h1>
 
-        <div className="app-status" aria-live="polite">
-          {task && <TaskStatus task={task} />}
-          {message && (
-            <p className={message.tone === 'error' ? 'app-error' : 'app-ok'} role={message.tone === 'error' ? 'alert' : undefined}>
-              {message.text}
-            </p>
-          )}
-        </div>
+        {status}
 
         {view.name === 'loading' && (
           <p className="app-loading" role="status">
@@ -178,30 +225,6 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
         )}
 
         {view.name === 'welcome' && <Welcome busy={busy} onImport={chooseFile} onDemo={loadDemo} />}
-
-        {view.name === 'workspace' && (
-          <>
-            {demo && (
-              <div className="demo-banner">
-                <p>
-                  <strong>You are looking at demo data.</strong> It is sample content, stored only in this browser.
-                </p>
-                <button type="button" className="button button--small" onClick={removeDemo} disabled={busy}>
-                  Remove demo data
-                </button>
-              </div>
-            )}
-            <Suspense
-              fallback={
-                <p className="app-loading" role="status">
-                  Loading the workspace…
-                </p>
-              }
-            >
-              <WorkspaceEntry key={version} backend={backend} />
-            </Suspense>
-          </>
-        )}
       </main>
     </div>
   );

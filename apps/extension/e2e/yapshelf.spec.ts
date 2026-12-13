@@ -1,4 +1,4 @@
-import { expect, openFakePage, tabIdFor, test } from './fixtures';
+import { expect, importFile, importResult, openFakePage, openSection, tabIdFor, test } from './fixtures';
 import { chatgptExport, chatgptPageHtml } from '@yapshelf/core/testing/data';
 
 const CHATGPT_URL = 'https://chatgpt.com/c/6759e1a2-3b4c-8000-9d1e-0f1a2b3c4d5e';
@@ -26,7 +26,7 @@ test('shows the YapShelf name in the manifest, popup and library', async ({ cont
 
   const library = await openLibrary();
   await expect(library).toHaveTitle('YapShelf library');
-  await expect(library.locator('.logo')).toHaveText('YapShelf');
+  await expect(library.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'YapShelf' })).toBeVisible();
   await expect(library.getByText('Threadkeep')).toHaveCount(0);
 });
 
@@ -52,10 +52,12 @@ test('creates a project from the popup and adds the chat to it', async ({ contex
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
 
   const library = await openLibrary();
-  await library.getByTestId('project-filter').filter({ hasText: 'Python tips' }).click();
-  await expect(library.getByTestId('project-title')).toHaveText('Python tips');
-  await expect(library.getByTestId('conversation-row')).toHaveCount(1);
-  await expect(library.getByTestId('conversation-row')).toContainText('Counting words in Python');
+  await openSection(library, 'Projects');
+  await library.getByRole('link', { name: /Python tips/ }).click();
+  await expect(library.getByRole('heading', { level: 1 })).toHaveText('Python tips');
+  await library.getByRole('tab', { name: /^Conversations/ }).click();
+  const panel = library.getByRole('tabpanel');
+  await expect(panel.getByRole('link', { name: /Counting words in Python/ })).toHaveCount(1);
   await chat.close();
 });
 
@@ -97,14 +99,24 @@ test('saves a selected passage as a decision and jumps back to it in the library
   await page.keyboard.press('Enter');
 
   const library = await openLibrary();
-  await library.getByTestId('conversation-row').first().click();
-  const highlight = library.getByTestId('highlight');
-  await expect(highlight).toHaveCount(1);
-  await expect(highlight.getByTestId('highlight-type')).toHaveText('Decision');
-  await expect(highlight).toContainText('Use a dict for counting');
-  await highlight.getByTestId('jump-to-message').click();
-  await expect(library).toHaveURL(/#\/c\/[^/]+\/m\/.+/);
-  await expect(library.locator('[data-testid="message"]:focus')).toHaveCount(1);
+  await openSection(library, 'Conversations');
+  await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+  const aside = library.getByRole('complementary', { name: 'Highlights and knowledge' });
+  await expect(aside.getByRole('listitem')).toHaveCount(1);
+  await expect(aside.getByRole('listitem')).toContainText('Decision');
+  await aside.getByRole('listitem').getByRole('link').click();
+  await expect(library.getByText('Use a dict for counting')).toBeVisible();
+  const jump = library.getByRole('link', { name: 'Jump to message' });
+  const jumpUrl = new URL((await jump.getAttribute('href'))!, 'https://x.invalid/');
+  const conversationId = jumpUrl.hash.match(/^#\/conversations\/([^?]+)/)![1]!;
+  const messageId = new URLSearchParams(jumpUrl.hash.split('?')[1]).get('m')!;
+
+  // Links saved before the shared workspace use the old address and still land on the message.
+  await library.goto(library.url().replace(/#.*$/, `#/c/${conversationId}/m/${messageId}`));
+  await expect(library).toHaveURL(new RegExp(`#/conversations/${conversationId}\\?m=${messageId}$`));
+  const focused = library.locator(':focus');
+  await expect(focused).toHaveRole('region');
+  await expect(focused).toContainText('Fast lookups');
 });
 
 test('reminds about backups once the library is big and no backup was made', async ({
@@ -114,12 +126,8 @@ test('reminds about backups once the library is big and no backup was made', asy
   openLibrary,
 }) => {
   const library = await openLibrary();
-  await library.getByTestId('import-input').setInputFiles({
-    name: 'conversations.json',
-    mimeType: 'application/json',
-    buffer: manyConversations(20),
-  });
-  await expect(library.getByTestId('notice')).toContainText('20 new conversations');
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: manyConversations(20) });
+  await expect(importResult(library, 'conversations.json')).toContainText('20 new conversations');
 
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -136,14 +144,34 @@ test('reminds about backups once the library is big and no backup was made', asy
   await expect(popup.getByTestId('backup-reminder')).toContainText('30 days ago');
 });
 
+test('a backup from the library hides the popup reminder', async ({ context, extensionId, openLibrary }) => {
+  const library = await openLibrary();
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: manyConversations(20) });
+  await expect(importResult(library, 'conversations.json')).toContainText('20 new conversations');
+  const downloadPromise = library.waitForEvent('download');
+  await library.getByRole('button', { name: 'Export backup (.json)' }).click();
+  await downloadPromise;
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.getByTestId('saved-count')).toHaveText('20 chats saved');
+  await expect(popup.getByTestId('backup-reminder')).toHaveCount(0);
+});
+
 test('shows backup and local folder sync settings', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await library.getByTestId('open-settings').click();
+  await openSection(library, 'Settings');
   await expect(library).toHaveURL(/#\/settings$/);
-  await expect(library.getByTestId('backup-section')).toBeVisible();
-  const sync = library.getByTestId('folder-sync');
+  await expect(library.getByRole('region', { name: 'Backup and import' })).toBeVisible();
+  const sync = library.getByRole('region', { name: 'Folder sync for MCP' });
   await expect(sync).toContainText('yapshelf-library.json');
   await expect(sync).toContainText('yapshelf-inbox.json');
-  await expect(sync.getByTestId('folder-choose')).toBeVisible();
-  await expect(sync.getByTestId('folder-status')).toContainText('Not connected to a folder.');
+  await expect(sync.getByRole('button', { name: 'Choose a folder' })).toBeVisible();
+  await expect(sync).toContainText('Not connected');
+});
+
+test('opens the old settings address in the workspace', async ({ extensionId, context }) => {
+  const library = await context.newPage();
+  await library.goto(`chrome-extension://${extensionId}/library.html#/settings`);
+  await expect(library.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 });

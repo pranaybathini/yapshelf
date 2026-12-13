@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
+import { Badge, Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
 import { roleHeading } from '@yapshelf/core/markdown';
 import type { KnowledgeItem } from '@yapshelf/core/model';
 import type { Conversation, Message } from '@yapshelf/core/schema';
@@ -7,10 +7,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssignMenu } from '../components/AssignMenu';
 import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
 import { HighlightComposer, type HighlightDraft } from '../components/HighlightComposer';
+import { OpenAtMessage } from '../components/OpenAtMessage';
 import { useActions, useBackend, useLibrary, useView } from '../context';
 import { placeHighlights } from '../data/highlights';
 import { passageFromSelection } from '../data/selection';
-import { displayQuote, formatDateTime, plural, providerLabel } from '../format';
+import { conversationDates, displayQuote, formatDateTime, plural, providerLabel, REVIEW_LABELS } from '../format';
 import { href, navigate } from '../router';
 
 const PAGE = 150;
@@ -101,12 +102,13 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
           <ProviderAvatar provider={c.provider} />
           <span>
             {providerLabel(c.provider)}
-            {c.kind === 'clip' ? ' clip' : ''} · Saved {formatDateTime(c.savedAt)} · {plural(c.messages.length, 'message')}
+            {c.kind === 'clip' ? ' clip' : ''} · {plural(c.messages.length, 'message')}
           </span>
         </div>
         <h1 id="ys-reader-title" className="ys-reader__title">
           {c.title}
         </h1>
+        <p className="ys-reader__dates">{conversationDates(c)}</p>
         <div className="ys-reader__toolbar">
           <div className="ys-reader__projects" aria-label="Projects">
             {projects.map((p) => (
@@ -178,16 +180,23 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
                 .filter((i) => !placed.unavailable.includes(i))
                 .map((item) => (
                   <li key={item.id} className="ys-hl-item">
-                    <TypeBadge item={item} />
+                    <span className="ys-inline">
+                      <TypeBadge item={item} />
+                      {item.review === 'suggested' ? <Badge tone="warn">{REVIEW_LABELS.suggested}</Badge> : null}
+                      {item.supersededBy ? <Badge>Replaced</Badge> : null}
+                    </span>
                     <a className="ys-hl-item__title" href={href({ name: 'knowledge', id: item.id })}>
                       {item.title}
                     </a>
                     {item.comment ? <p className="ys-hl-item__comment">{item.comment}</p> : null}
                     {notInline.has(item.id) ? <p className="ys-small ys-muted">Could not be marked inline; the message is shown instead.</p> : null}
                     {placed.messageOf.has(item.id) ? (
-                      <Button size="sm" variant="ghost" onClick={() => showItem(item)}>
-                        Show in conversation
-                      </Button>
+                      <div className="ys-button-row">
+                        <Button size="sm" variant="ghost" onClick={() => showItem(item)}>
+                          Show in conversation
+                        </Button>
+                        <OpenAtMessage conversation={c} messageId={placed.messageOf.get(item.id)!} />
+                      </div>
                     ) : null}
                   </li>
                 ))}
@@ -299,6 +308,7 @@ const MessageView = memo(function MessageView({
         <h2 id={headingId} className="ys-message__role">
           {roleHeading(conversation, m.role)}
         </h2>
+        {m.model ? <span className="ys-message__model">{m.model}</span> : null}
         {m.createdAt ? <time className="ys-message__time" dateTime={new Date(m.createdAt).toISOString()}>{formatDateTime(m.createdAt)}</time> : null}
         {whole?.map((item) => (
           <a key={item.id} href={href({ name: 'knowledge', id: item.id })} className="ys-message__badge">

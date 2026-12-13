@@ -1,4 +1,6 @@
 import type { Repository } from '@yapshelf/core/db';
+import type { ImportResult } from '@yapshelf/core/import/files';
+import type { Conversation } from '@yapshelf/core/schema';
 
 /**
  * What a host (the browser extension or the web app) gives the workspace UI.
@@ -24,6 +26,25 @@ export interface WorkspaceBackend {
   download(bytes: Uint8Array | string, fileName: string, mime: string): void;
   /** Copies text to the clipboard. */
   copy(text: string): Promise<void>;
+
+  // Optional members, added at integration. A host that leaves one out gets the default.
+
+  /**
+   * Parses an import file (an export or a backup), e.g. in a Web Worker so a large file
+   * does not freeze the page. Default: `importFromBytes` on the main thread.
+   */
+  parseImport?(bytes: Uint8Array, fileName: string): Promise<ImportResult>;
+  /**
+   * Called after the user saved a backup or export from the workspace, with its time, so
+   * the host can remember it (the extension's popup shows a backup reminder).
+   */
+  onBackup?(at: number): void;
+  /**
+   * A link that opens the conversation on its provider's site, scrolled to one message,
+   * or undefined when the host cannot do that (only the extension, whose content script
+   * reads the link, can). Opened with `openExternal`.
+   */
+  liveMessageUrl?(conversation: Conversation, messageId: string): string | undefined;
 }
 
 /**

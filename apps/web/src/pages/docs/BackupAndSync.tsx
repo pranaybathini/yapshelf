@@ -65,7 +65,8 @@ export default function BackupAndSync() {
       <h2 id="web-workspace">The web workspace</h2>
       <p>
         The workspace at <a href="/app/">/app</a> keeps its own library in the browser you use it in. To move data between it and the
-        extension, export a backup from one and import it into the other.
+        extension, export a backup from one and import it into the other. In Chrome, Edge and other Chromium browsers it can also sync
+        its own library to a folder for the MCP server, from Settings, the same way the extension does.
       </p>
 
       <h2 id="cloud">Cloud sync</h2>

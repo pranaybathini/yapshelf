@@ -1,21 +1,60 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const DEMO_COUNT = 11;
+
+async function openSection(page: Page, name: string) {
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name, exact: true }).click();
+}
+
+async function loadDemo(page: Page) {
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Load demo data' }).click();
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+}
 
 test.describe('web workspace', () => {
-  test('loads demo data, keeps it across reloads, and removes it', async ({ page }) => {
+  test('loads demo data into the workspace, keeps it across reloads, and removes it', async ({ page, baseURL }) => {
+    const foreign: string[] = [];
+    page.on('request', (req) => {
+      const url = new URL(req.url());
+      if (url.protocol.startsWith('http') && url.origin !== new URL(baseURL!).origin) foreign.push(req.url());
+    });
     await page.goto('/app/');
     await expect(page.getByRole('heading', { name: 'Start your shelf' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Load demo data' }).click();
     await expect(page.getByText('You are looking at demo data.')).toBeVisible();
-    await expect(page.locator('.conv-list__row')).toHaveCount(11);
-    await expect(page.getByText('Full workspace loads here', { exact: false })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your shelf' })).toBeVisible();
+    // One main landmark: the workspace's.
+    await expect(page.getByRole('main')).toHaveCount(1);
+
+    await openSection(page, 'Conversations');
+    await expect(page.getByText(`${DEMO_COUNT} conversations`)).toBeVisible();
+    await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+    await expect(page.getByRole('complementary', { name: 'Highlights and knowledge' })).toBeVisible();
+    // The workspace, its fonts and the conversation's Markdown load nothing from other hosts.
+    expect(foreign).toEqual([]);
 
     await page.reload();
-    await expect(page.locator('.conv-list__row')).toHaveCount(11);
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
+    await expect(page.getByText(`${DEMO_COUNT} conversations`)).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove demo data' }).click();
     await expect(page.getByRole('heading', { name: 'Start your shelf' })).toBeVisible();
     await expect(page.getByText('Demo data removed')).toBeVisible();
+  });
+
+  test('searches the demo library from the keyboard and opens a result', async ({ page }) => {
+    await loadDemo(page);
+    await page.keyboard.press('/');
+    const search = page.getByRole('searchbox', { name: 'Search' });
+    await expect(search).toBeFocused();
+    await search.fill('quartz');
+    const result = page.getByRole('link', { name: /Countertops/ }).first();
+    await expect(result).toBeVisible();
+    await result.click();
+    await expect(page.getByRole('heading', { level: 1, name: /Countertops/ })).toBeVisible();
   });
 
   test('imports a Claude export chosen from disk', async ({ page }) => {
@@ -32,8 +71,24 @@ test.describe('web workspace', () => {
         ],
       },
     ]);
-    await page.locator('input[type=file]').setInputFiles({ name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(exportJson) });
+    await page.getByLabel('Choose an export or backup file').setInputFiles({
+      name: 'conversations.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(exportJson),
+    });
     await expect(page.getByText(/From the Claude export: 1 new/)).toBeVisible();
-    await expect(page.locator('.conv-list__row')).toHaveCount(1);
+    await openSection(page, 'Conversations');
+    await expect(page.getByText('1 conversation', { exact: true })).toBeVisible();
+    await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option', { name: /Imported in the browser/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Imported in the browser' })).toBeVisible();
+  });
+
+  test('offers backup and folder sync for MCP in Settings', async ({ page }) => {
+    await loadDemo(page);
+    await openSection(page, 'Settings');
+    await expect(page.getByRole('heading', { name: 'Folder sync for MCP' })).toBeVisible();
+    // Chromium has the File System Access API, so the web workspace offers the shared controller.
+    await expect(page.getByRole('button', { name: 'Choose a folder' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Export backup/ })).toBeVisible();
   });
 });
