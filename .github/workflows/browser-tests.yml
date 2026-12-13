@@ -16,7 +16,7 @@ jobs:
   browser:
     name: Real-browser tests (extension loaded in Chromium)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,6 +25,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - run: pnpm --filter @yapshelf/extension exec playwright install --with-deps chromium
+      - name: Extension in Chromium
+        run: pnpm --filter @yapshelf/extension e2e
+      - name: Website and web app in Chromium
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @yapshelf/web e2e

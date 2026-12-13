@@ -30,4 +30,4 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - name: Package for the Chrome Web Store
-        run: pnpm zip
+        run: pnpm --filter @yapshelf/extension zip
