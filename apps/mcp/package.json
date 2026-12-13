@@ -1,0 +1,37 @@
+{
+  "name": "@yapshelf/mcp",
+  "version": "0.2.0",
+  "private": true,
+  "description": "YapShelf MCP server: lets local AI apps search your saved AI conversations, projects and knowledge, and suggest new items for you to review.",
+  "type": "module",
+  "bin": {
+    "yapshelf-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rolldown -c rolldown.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.4",
+    "minisearch": "^7.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@yapshelf/core": "workspace:*",
+    "dexie": "^4.4.7",
+    "fake-indexeddb": "^6.2.9",
+    "rolldown": "1.4.0",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
