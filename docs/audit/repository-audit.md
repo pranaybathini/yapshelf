@@ -9,7 +9,7 @@ Audited on 2026-12-13 at commit `e21564a` (branch `main`) before any YapShelf wo
 | Toolchain | Node 22.23, pnpm 10.28, TypeScript 5.9 strict, WXT 0.21 (MV3), React 19, Vitest 4, Playwright 1.66 |
 | Git | `main`, clean tree, 5 commits, no tags. Remote `pranaybathini/threadkeep` (private). |
 | Browser for tests | No Chromium was installed in the build machine and downloading one was blocked, so the Playwright suite could not run during this audit. It last ran green in CI on 2026-12-11 (10/10). |
-| Agents | Parallel sub-agents are available (Claude Code `Agent` tool). Each workstream gets its own git worktree and branch; the lead merges. |
+| Agents | Parallel sub-agents are available. Each workstream gets its own git worktree and branch; the lead merges. |
 | Skills found | `code-review`, `security-review`, `skill-creator`, `dataviz`, superpowers process skills. Not installed: `design-taste-frontend`, `frontend-design`, `web-design-guidelines`, `mcp-builder`, `playwright`, `threejs-materials`. Equivalents: written design rules in `docs/architecture/design-system.md`, the official MCP TypeScript SDK docs, Playwright used directly. |
 
 ## Baseline results (before changes)
