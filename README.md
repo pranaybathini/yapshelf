@@ -153,7 +153,8 @@ apps/web             website, user docs and the /app web workspace
 apps/mcp             yapshelf-mcp, the local stdio MCP server
 ```
 
-Copy `.env.example` to `.env` only if you need the variables it lists; nothing in it is secret.
+`.env.example` lists the environment variables YapShelf reads (none are secret). No script loads a
+`.env` file; export them in your shell when you need them.
 
 ## MCP setup
 

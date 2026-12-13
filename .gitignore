@@ -10,3 +10,4 @@ coverage/
 
 # Build output in every package
 **/dist/
+!.env.example
