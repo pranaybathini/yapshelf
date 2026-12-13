@@ -96,7 +96,7 @@ export default function Home() {
       <section className="section section--tint" aria-labelledby="decisions">
         <div className="container split">
           <div className="split__text">
-            <p className="eyebrow">Decision history</p>
+            <p className="eyebrow">Decision history · in development</p>
             <h2 id="decisions" className="section__title">
               Know which decision still stands
             </h2>
@@ -115,7 +115,7 @@ export default function Home() {
       <section className="section" aria-labelledby="mcp">
         <div className="container split split--reverse">
           <div className="split__text">
-            <p className="eyebrow">Model Context Protocol</p>
+            <p className="eyebrow">Model Context Protocol · in development</p>
             <h2 id="mcp" className="section__title">
               Give any AI your context back
             </h2>
