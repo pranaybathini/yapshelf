@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['.output/**', '.wxt/**', 'node_modules/**', 'test-results/**', 'playwright-report/**'] },
+  { ignores: ['**/.output/**', '**/.wxt/**', '**/node_modules/**', '**/test-results/**', '**/playwright-report/**', '**/dist/**', '**/coverage/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -18,7 +18,7 @@ export default tseslint.config(
   },
   {
     // Playwright fixtures call a parameter named `use`, which is not a React hook.
-    files: ['e2e/**'],
+    files: ['**/e2e/**'],
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
 );

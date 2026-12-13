@@ -7,7 +7,31 @@ settings:
 importers:
 
   .:
+    devDependencies:
+      '@eslint/js':
+        specifier: ^10.0.1
+        version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
+      eslint:
+        specifier: ^10.17.0
+        version: 10.17.0(jiti@2.7.0)
+      eslint-plugin-react-hooks:
+        specifier: ^7.1.1
+        version: 7.1.1(eslint@10.17.0(jiti@2.7.0))
+      globals:
+        specifier: ^17.15.0
+        version: 17.15.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.75.0
+        version: 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+
+  apps/extension:
     dependencies:
+      '@yapshelf/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       dexie:
         specifier: ^4.4.7
         version: 4.4.7
@@ -33,9 +57,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@eslint/js':
-        specifier: ^10.0.1
-        version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
@@ -54,33 +75,46 @@ importers:
       '@wxt-dev/module-react':
         specifier: ^1.2.2
         version: 1.2.2(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))(wxt@0.21.5(eslint@10.17.0(jiti@2.7.0))(rolldown@1.4.0)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)))
-      eslint:
-        specifier: ^10.17.0
-        version: 10.17.0(jiti@2.7.0)
-      eslint-plugin-react-hooks:
-        specifier: ^7.1.1
-        version: 7.1.1(eslint@10.17.0(jiti@2.7.0))
       fake-indexeddb:
         specifier: ^6.2.9
         version: 6.2.9
-      globals:
-        specifier: ^17.15.0
-        version: 17.15.0
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
       typescript:
         specifier: 5.9.3
         version: 5.9.3
-      typescript-eslint:
-        specifier: ^8.75.0
-        version: 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
       wxt:
         specifier: ^0.21.5
         version: 0.21.5(eslint@10.17.0(jiti@2.7.0))(rolldown@1.4.0)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
+
+  packages/core:
+    dependencies:
+      dexie:
+        specifier: ^4.4.7
+        version: 4.4.7
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      minisearch:
+        specifier: ^7.2.0
+        version: 7.2.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
 packages:
 

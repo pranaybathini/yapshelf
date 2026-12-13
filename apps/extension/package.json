@@ -1,0 +1,41 @@
+{
+  "name": "@yapshelf/extension",
+  "version": "0.2.0",
+  "private": true,
+  "description": "YapShelf browser extension: capture, organize and highlight your AI conversations.",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "postinstall": "wxt prepare",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
+    "zod": "^4.6.7",
+    "@yapshelf/core": "workspace:*",
+    "dexie": "^4.4.7",
+    "minisearch": "^7.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/turndown": "^5.0.6",
+    "@wxt-dev/module-react": "^1.2.2",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.12",
+    "wxt": "^0.21.5"
+  }
+}

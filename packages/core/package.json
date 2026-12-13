@@ -1,0 +1,29 @@
+{
+  "name": "@yapshelf/core",
+  "version": "0.2.0",
+  "private": true,
+  "description": "YapShelf domain model: conversations, projects, highlights, knowledge, search and context packages.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./testing/*": "./tests/fixtures/*.ts",
+    "./import/*": "./src/import/*.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bench": "vitest run --config vitest.bench.config.ts"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "fflate": "^0.8.4",
+    "minisearch": "^7.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
