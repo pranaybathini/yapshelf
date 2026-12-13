@@ -68,6 +68,8 @@ describe.each([
     ['text', 'mark'],
     ['text', 'surface-3'],
     ['text-2', 'surface-3'],
+    ['surface', 'danger'],
+    ['bg', 'text'],
   ])('%s on %s meets 4.5:1', (fg, bg) => {
     expect(ratio(c(fg), c(bg))).toBeGreaterThanOrEqual(4.5);
   });
