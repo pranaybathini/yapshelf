@@ -1,0 +1,150 @@
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { cx } from './cx';
+
+export interface VirtualListboxProps {
+  /** Accessible name of the list. */
+  label: string;
+  count: number;
+  rowHeight: number;
+  /** Stable key for a row. */
+  getKey: (index: number) => string;
+  renderRow: (index: number, state: { active: boolean; selected: boolean }) => ReactNode;
+  /** The row that is open, if any (aria-selected). */
+  selectedIndex?: number;
+  /** Called with Enter or a click. */
+  onActivate: (index: number) => void;
+  /** Rows rendered above and below the visible window. */
+  overscan?: number;
+  /**
+   * Height used before the container has been measured (and in test environments without
+   * layout). Keeps the first render small instead of rendering every row.
+   */
+  fallbackHeight?: number;
+  className?: string;
+}
+
+/** Pure windowing maths, exported for tests. */
+export function visibleRange(scrollTop: number, viewport: number, rowHeight: number, count: number, overscan: number) {
+  const first = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
+  const last = Math.min(count, Math.ceil((scrollTop + viewport) / rowHeight) + overscan);
+  return { first, last };
+}
+
+/**
+ * A windowed listbox for long lists (thousands of conversations). Only visible rows are in
+ * the DOM. Keyboard: the list is one tab stop; arrows, Page Up/Down, Home and End move the
+ * active row (announced with aria-activedescendant); Enter opens it.
+ */
+export function VirtualListbox({
+  label,
+  count,
+  rowHeight,
+  getKey,
+  renderRow,
+  selectedIndex,
+  onActivate,
+  overscan = 6,
+  fallbackHeight = 640,
+  className,
+}: VirtualListboxProps) {
+  const id = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewport, setViewport] = useState(fallbackHeight);
+  const [active, setActive] = useState(selectedIndex ?? 0);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setViewport(el.clientHeight || fallbackHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fallbackHeight]);
+
+  // Follow the selected row when it changes from outside (state derived from props).
+  const [seenSelected, setSeenSelected] = useState(selectedIndex);
+  if (seenSelected !== selectedIndex) {
+    setSeenSelected(selectedIndex);
+    if (selectedIndex !== undefined && selectedIndex >= 0) setActive(selectedIndex);
+  }
+
+  const clamped = Math.min(Math.max(0, active), Math.max(0, count - 1));
+  const { first, last } = visibleRange(scrollTop, viewport, rowHeight, count, overscan);
+
+  const reveal = (index: number) => {
+    const el = scroller.current;
+    if (!el) return;
+    const top = index * rowHeight;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (top + rowHeight > el.scrollTop + viewport) el.scrollTop = top + rowHeight - viewport;
+    setScrollTop(el.scrollTop);
+  };
+
+  const go = (index: number) => {
+    const next = Math.min(Math.max(0, index), count - 1);
+    setActive(next);
+    reveal(next);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!count) return;
+    const page = Math.max(1, Math.floor(viewport / rowHeight) - 1);
+    const map: Record<string, number> = {
+      ArrowDown: clamped + 1,
+      ArrowUp: clamped - 1,
+      PageDown: clamped + page,
+      PageUp: clamped - page,
+      Home: 0,
+      End: count - 1,
+    };
+    if (e.key in map) {
+      e.preventDefault();
+      go(map[e.key]!);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onActivate(clamped);
+    }
+  };
+
+  const rows: ReactNode[] = [];
+  for (let i = first; i < last; i++) {
+    rows.push(
+      <div
+        key={getKey(i)}
+        id={`${id}-row-${i}`}
+        role="option"
+        aria-selected={i === selectedIndex}
+        aria-posinset={i + 1}
+        aria-setsize={count}
+        className={cx('ys-vlist__row', i === clamped && 'is-active', i === selectedIndex && 'is-selected')}
+        style={{ transform: `translateY(${i * rowHeight}px)`, height: rowHeight }}
+        onClick={() => {
+          setActive(i);
+          onActivate(i);
+        }}
+      >
+        {renderRow(i, { active: i === clamped, selected: i === selectedIndex })}
+      </div>,
+    );
+  }
+
+  return (
+    <div
+      ref={scroller}
+      role="listbox"
+      aria-label={label}
+      aria-activedescendant={count ? `${id}-row-${clamped}` : undefined}
+      tabIndex={0}
+      className={cx('ys-vlist', className)}
+      onKeyDown={onKeyDown}
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+    >
+      <div className="ys-vlist__spacer" style={{ height: count * rowHeight }}>
+        {rows}
+      </div>
+    </div>
+  );
+}

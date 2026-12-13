@@ -4,7 +4,9 @@
   "private": true,
   "description": "The YapShelf workspace UI (home, conversations, projects, knowledge, search, settings), hosted by the extension and the web app.",
   "type": "module",
-  "sideEffects": ["*.css"],
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./*.css": "./src/*.css",
@@ -12,24 +14,33 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "dev": "vite --config dev/vite.config.ts",
+    "build:dev": "vite build --config dev/vite.config.ts"
   },
   "dependencies": {
     "@yapshelf/core": "workspace:*",
-    "@yapshelf/ui": "workspace:*"
+    "@yapshelf/ui": "workspace:*",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.91.0"
   },
   "peerDependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "5.9.3",
+    "vite": "^8.4.2",
     "vitest": "^4.1.12"
   }
 }

@@ -1,13 +1,25 @@
 /*
- * YapShelf design tokens — starting point set by the engineering lead.
- * Owned by the design workstream (see docs/architecture/agent-ownership.md), which may
- * refine values but must keep every token name below so all surfaces stay in step.
+ * YapShelf design tokens.
+ * The engineering lead set the token names; the design workstream owns the values
+ * (see docs/architecture/agent-ownership.md). Keep every existing name so all surfaces
+ * stay in step; new tokens may be added.
  *
  * Direction: calm, editorial, trustworthy. Warm paper and ink, one deep green accent,
  * a clay colour reserved for highlights. No gradients, no glass.
+ *
+ * Themes: light by default, dark under `prefers-color-scheme: dark`, and either one can be
+ * forced with `data-ys-theme="light" | "dark"` on the root element. The dark values appear
+ * twice (forced and media query) because CSS has no mixins; tests/tokens.test.ts checks the
+ * two copies are identical and that every text/background pair meets WCAG AA.
+ *
+ * Values changed from the lead's starting point for contrast (all checked in tests):
+ *   light --ys-text-3 #868076 -> #6b655b (3.6:1 -> 5.2:1 on --ys-bg)
+ *   light --ys-idea   #a86a12 -> #8a5a0e (4.1:1 -> 5.4:1 on --ys-bg)
+ *   light --ys-solution #2f7a4a -> #2a6e42, --ys-warn #946200 -> #855800 (were 4.5:1 on --ys-surface-2)
+ *   dark  --ys-text-3 #878175 -> #9c968a (4.1:1 -> 5.4:1 on --ys-surface-2)
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* Surfaces */
   --ys-bg: #f7f5f0;
@@ -16,11 +28,13 @@
   --ys-surface-3: #e8e4da;
   --ys-border: #e2ddd2;
   --ys-border-strong: #cfc8b9;
+  /* Borders of form controls: 3:1 against surfaces (WCAG 1.4.11). */
+  --ys-control-border: #8c8577;
 
   /* Text */
   --ys-text: #1c1b19;
   --ys-text-2: #57534b;
-  --ys-text-3: #868076;
+  --ys-text-3: #6b655b;
 
   /* Accent: shelf green */
   --ys-accent: #2b5e50;
@@ -30,25 +44,35 @@
 
   /* Knowledge types (also used for highlights) */
   --ys-decision: #2b5e50;
-  --ys-idea: #a86a12;
+  --ys-idea: #8a5a0e;
   --ys-question: #3b5b9a;
   --ys-note: #6b6459;
   --ys-learning: #7a4f8c;
-  --ys-solution: #2f7a4a;
+  --ys-solution: #2a6e42;
   --ys-task: #9a4a32;
   --ys-reference: #4f6470;
   --ys-mark: #fbe7b0;
+  /* How much of a type colour tints a highlight's background. */
+  --ys-mark-tint: 20%;
+
+  /* Project colours (Project['color']) */
+  --ys-project-ink: #3d3a35;
+  --ys-project-moss: #4d6b3c;
+  --ys-project-clay: #a2553a;
+  --ys-project-sky: #3b6a8f;
+  --ys-project-plum: #74466f;
+  --ys-project-sand: #7a5f30;
 
   /* Status */
   --ys-danger: #b42318;
   --ys-danger-soft: #fbeae8;
   --ys-ok: #1f7a4a;
-  --ys-warn: #946200;
+  --ys-warn: #855800;
   --ys-warn-soft: #fbf1d9;
 
-  /* Type */
-  --ys-font: 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --ys-font-display: 'Source Serif 4', 'Iowan Old Style', 'Charter', Georgia, serif;
+  /* Type. Inter and Source Serif 4 are bundled by fonts.css (optional); system stacks follow. */
+  --ys-font: 'Inter Variable', 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ys-font-display: 'Source Serif 4 Variable', 'Source Serif 4', 'Iowan Old Style', 'Charter', Georgia, serif;
   --ys-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --ys-text-xs: 12px;
   --ys-text-sm: 13px;
@@ -58,6 +82,8 @@
   --ys-text-2xl: 28px;
   --ys-text-3xl: 40px;
   --ys-text-4xl: 56px;
+  --ys-leading: 1.5;
+  --ys-leading-reading: 1.65;
 
   /* Space (4px grid) */
   --ys-space-1: 4px;
@@ -69,6 +95,11 @@
   --ys-space-7: 48px;
   --ys-space-8: 72px;
 
+  /* Layout */
+  --ys-reading-width: 70ch;
+  --ys-sidebar-width: 232px;
+  --ys-list-width: 360px;
+
   /* Shape and depth */
   --ys-radius-sm: 6px;
   --ys-radius: 10px;
@@ -76,6 +107,7 @@
   --ys-shadow-1: 0 1px 2px rgb(28 27 25 / 6%), 0 1px 1px rgb(28 27 25 / 4%);
   --ys-shadow-2: 0 8px 24px rgb(28 27 25 / 10%), 0 2px 6px rgb(28 27 25 / 6%);
   --ys-focus: 0 0 0 3px color-mix(in srgb, var(--ys-accent) 38%, transparent);
+  --ys-scrim: rgb(28 27 25 / 36%);
 
   /* Motion: only to show state changes */
   --ys-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -83,17 +115,66 @@
   --ys-dur: 200ms;
 }
 
+:root[data-ys-theme='light'] {
+  color-scheme: light;
+}
+
+/* Dark values, forced. Keep identical to the media query block below. */
+:root[data-ys-theme='dark'] {
+  color-scheme: dark;
+  --ys-bg: #141413;
+  --ys-surface: #1c1b19;
+  --ys-surface-2: #242320;
+  --ys-surface-3: #2d2b27;
+  --ys-border: #33312c;
+  --ys-border-strong: #46433c;
+  --ys-control-border: #77715f;
+  --ys-text: #eeebe4;
+  --ys-text-2: #b6b0a5;
+  --ys-text-3: #9c968a;
+  --ys-accent: #86c2ad;
+  --ys-accent-hover: #9dd0be;
+  --ys-accent-text: #0e1c17;
+  --ys-accent-soft: #20332c;
+  --ys-decision: #86c2ad;
+  --ys-idea: #e0b05c;
+  --ys-question: #93aee6;
+  --ys-note: #b6b0a5;
+  --ys-learning: #c59ad6;
+  --ys-solution: #7fcf9c;
+  --ys-task: #e39a80;
+  --ys-reference: #9fb4c0;
+  --ys-mark: #5a4810;
+  --ys-mark-tint: 26%;
+  --ys-project-ink: #c9c3b8;
+  --ys-project-moss: #9cc08a;
+  --ys-project-clay: #e3a084;
+  --ys-project-sky: #8fb9dc;
+  --ys-project-plum: #cf9fca;
+  --ys-project-sand: #d6b77f;
+  --ys-danger: #f08a80;
+  --ys-danger-soft: #3a2220;
+  --ys-ok: #6fcf97;
+  --ys-warn: #e6b85c;
+  --ys-warn-soft: #3a3018;
+  --ys-shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --ys-shadow-2: 0 8px 24px rgb(0 0 0 / 45%);
+  --ys-scrim: rgb(0 0 0 / 55%);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-ys-theme='light']) {
+    color-scheme: dark;
     --ys-bg: #141413;
     --ys-surface: #1c1b19;
     --ys-surface-2: #242320;
     --ys-surface-3: #2d2b27;
     --ys-border: #33312c;
     --ys-border-strong: #46433c;
+    --ys-control-border: #77715f;
     --ys-text: #eeebe4;
     --ys-text-2: #b6b0a5;
-    --ys-text-3: #878175;
+    --ys-text-3: #9c968a;
     --ys-accent: #86c2ad;
     --ys-accent-hover: #9dd0be;
     --ys-accent-text: #0e1c17;
@@ -107,6 +188,13 @@
     --ys-task: #e39a80;
     --ys-reference: #9fb4c0;
     --ys-mark: #5a4810;
+    --ys-mark-tint: 26%;
+    --ys-project-ink: #c9c3b8;
+    --ys-project-moss: #9cc08a;
+    --ys-project-clay: #e3a084;
+    --ys-project-sky: #8fb9dc;
+    --ys-project-plum: #cf9fca;
+    --ys-project-sand: #d6b77f;
     --ys-danger: #f08a80;
     --ys-danger-soft: #3a2220;
     --ys-ok: #6fcf97;
@@ -114,6 +202,7 @@
     --ys-warn-soft: #3a3018;
     --ys-shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
     --ys-shadow-2: 0 8px 24px rgb(0 0 0 / 45%);
+    --ys-scrim: rgb(0 0 0 / 55%);
   }
 }
 

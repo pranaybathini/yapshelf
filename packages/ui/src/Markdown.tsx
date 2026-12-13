@@ -1,0 +1,153 @@
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import ReactMarkdown, { type Components, type Options } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { cx } from './cx';
+import { textOf, type HastNode } from './markdown/hast';
+import { rehypeMarks, type MarkSpec } from './markdown/marks';
+import { remarkHtmlAsText, safeUrl } from './markdown/safety';
+
+export type { MarkSpec } from './markdown/marks';
+
+export interface MarkdownProps {
+  /** Untrusted Markdown, e.g. a message from an imported conversation. */
+  source: string;
+  /** Passages to highlight inline. */
+  marks?: readonly MarkSpec[];
+  /** Receives the ids of marks that were found and drawn. */
+  onMarksPlaced?: (ids: Set<string>) => void;
+  onMarkActivate?: (id: string) => void;
+  /** Copies a code block. Defaults to the Clipboard API. */
+  onCopyCode?: (code: string) => Promise<void>;
+  className?: string;
+}
+
+function CodeBlock({ code, children, onCopy }: { code: string; children: ReactNode; onCopy: (code: string) => Promise<void> }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const t = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <div className="ys-md-code">
+      <button
+        type="button"
+        className="ys-md-code__copy"
+        onClick={() => onCopy(code).then(() => setState('copied'), () => setState('failed'))}
+      >
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
+        <span className="ys-visually-hidden"> code</span>
+      </button>
+      <span className="ys-visually-hidden" aria-live="polite">
+        {state === 'copied' ? 'Code copied' : ''}
+      </span>
+      <pre>{children}</pre>
+    </div>
+  );
+}
+
+const defaultCopy = (text: string) => navigator.clipboard.writeText(text);
+
+/**
+ * Renders untrusted Markdown safely:
+ * - raw HTML is shown as text (no rehype-raw), so no element or attribute from the source
+ *   ever reaches the DOM;
+ * - links keep only http(s)/mailto, open in a new tab with rel="noopener noreferrer nofollow";
+ * - images are never loaded (a remote image would tell a server you read the chat); the
+ *   alt text is shown instead;
+ * - code blocks get a copy button. No syntax highlighting, to stay light.
+ */
+export const Markdown = memo(function Markdown({
+  source,
+  marks,
+  onMarksPlaced,
+  onMarkActivate,
+  onCopyCode = defaultCopy,
+  className,
+}: MarkdownProps) {
+  // The plugin runs while ReactMarkdown renders; the result is reported after commit, and
+  // only when the set of placed marks actually changed.
+  const placedRef = useRef<Set<string>>(new Set());
+  const reportedRef = useRef<string | null>(null);
+  const rehypePlugins = useMemo<Options['rehypePlugins']>(() => {
+    if (!marks?.length) return [];
+    const plugin = () => rehypeMarks({ marks, report: (ids) => (placedRef.current = ids) });
+    return [plugin as unknown as NonNullable<Options['rehypePlugins']>[number]];
+  }, [marks]);
+
+  useEffect(() => {
+    const placed = marks?.length ? placedRef.current : new Set<string>();
+    const key = [...placed].sort().join('|');
+    if (key === reportedRef.current) return;
+    reportedRef.current = key;
+    onMarksPlaced?.(placed);
+  });
+
+  const components = useMemo<Components>(
+    () => ({
+      a: ({ href, children }) =>
+        href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+            {children}
+          </a>
+        ) : (
+          <span className="ys-md-link-removed">{children}</span>
+        ),
+      img: ({ alt }) => (
+        <span className="ys-md-image">
+          <span aria-hidden="true">▧ </span>
+          Image not loaded{alt ? `: ${alt}` : ''}
+        </span>
+      ),
+      pre: ({ node, children }) => (
+        <CodeBlock code={node ? textOf(node as unknown as HastNode).replace(/\n$/, '') : ''} onCopy={onCopyCode}>
+          {children}
+        </CodeBlock>
+      ),
+      table: ({ children }) => (
+        <div className="ys-md-table" tabIndex={0} role="region" aria-label="Table">
+          <table>{children}</table>
+        </div>
+      ),
+    }),
+    [onCopyCode],
+  );
+
+  const findMark = (target: EventTarget) =>
+    target instanceof Element ? target.closest<HTMLElement>('[data-mark-id]')?.dataset.markId : undefined;
+
+  return (
+    <div
+      className={cx('ys-markdown', className)}
+      onClick={
+        onMarkActivate
+          ? (e: MouseEvent) => {
+              const id = findMark(e.target);
+              if (id) onMarkActivate(id);
+            }
+          : undefined
+      }
+      onKeyDown={
+        onMarkActivate
+          ? (e: KeyboardEvent) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              const id = findMark(e.target);
+              if (id) {
+                e.preventDefault();
+                onMarkActivate(id);
+              }
+            }
+          : undefined
+      }
+    >
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkHtmlAsText]}
+        rehypePlugins={rehypePlugins}
+        urlTransform={safeUrl}
+        components={components}
+      >
+        {source}
+      </ReactMarkdown>
+    </div>
+  );
+});

@@ -1,0 +1,103 @@
+import { useSyncExternalStore } from 'react';
+
+export const PROJECT_TABS = ['overview', 'conversations', 'knowledge', 'decisions', 'memory', 'context'] as const;
+export type ProjectTab = (typeof PROJECT_TABS)[number];
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'conversations'; id?: string; messageId?: string }
+  | { name: 'projects' }
+  | { name: 'project'; id: string; tab: ProjectTab }
+  | { name: 'knowledge'; id?: string; queue?: boolean }
+  | { name: 'search'; q: string }
+  | { name: 'settings' }
+  | { name: 'connections' }
+  | { name: 'notFound' };
+
+const enc = encodeURIComponent;
+
+function dec(part: string | undefined): string | undefined {
+  if (part === undefined || part === '') return undefined;
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Parses `#/section/id?query` into a route. Unknown paths become notFound, never an error. */
+export function parseHash(hash: string): Route {
+  const raw = hash.replace(/^#/, '');
+  const [path = '', query = ''] = raw.split('?', 2);
+  const params = new URLSearchParams(query);
+  const parts = path.split('/').filter(Boolean);
+  const [section, id, sub] = parts;
+  switch (section) {
+    case undefined:
+      return { name: 'home' };
+    case 'conversations':
+      return { name: 'conversations', id: dec(id), messageId: params.get('m') ?? undefined };
+    case 'projects': {
+      const projectId = dec(id);
+      if (!projectId) return { name: 'projects' };
+      const tab = (PROJECT_TABS as readonly string[]).includes(sub ?? '') ? (sub as ProjectTab) : 'overview';
+      return { name: 'project', id: projectId, tab };
+    }
+    case 'knowledge':
+      if (id === 'review') return { name: 'knowledge', queue: true };
+      return { name: 'knowledge', id: dec(id) };
+    case 'search':
+      return { name: 'search', q: params.get('q') ?? '' };
+    case 'settings':
+      return { name: 'settings' };
+    case 'connections':
+      return { name: 'connections' };
+    default:
+      return { name: 'notFound' };
+  }
+}
+
+export function href(route: Route): string {
+  switch (route.name) {
+    case 'home':
+      return '#/';
+    case 'conversations':
+      return `#/conversations${route.id ? `/${enc(route.id)}` : ''}${route.messageId ? `?m=${enc(route.messageId)}` : ''}`;
+    case 'projects':
+      return '#/projects';
+    case 'project':
+      return `#/projects/${enc(route.id)}${route.tab === 'overview' ? '' : `/${route.tab}`}`;
+    case 'knowledge':
+      return route.queue ? '#/knowledge/review' : `#/knowledge${route.id ? `/${enc(route.id)}` : ''}`;
+    case 'search':
+      return `#/search${route.q ? `?q=${enc(route.q)}` : ''}`;
+    case 'settings':
+      return '#/settings';
+    case 'connections':
+      return '#/connections';
+    case 'notFound':
+      return '#/';
+  }
+}
+
+export function navigate(route: Route, opts: { replace?: boolean } = {}): void {
+  const target = href(route);
+  if (opts.replace) {
+    history.replaceState(null, '', target);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else if (location.hash !== target) {
+    location.hash = target;
+  }
+}
+
+function subscribe(cb: () => void): () => void {
+  window.addEventListener('hashchange', cb);
+  return () => window.removeEventListener('hashchange', cb);
+}
+
+const getHash = () => location.hash;
+
+export function useRoute(): Route {
+  const hash = useSyncExternalStore(subscribe, getHash, () => '');
+  return parseHash(hash);
+}
