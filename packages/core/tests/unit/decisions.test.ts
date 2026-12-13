@@ -81,6 +81,10 @@ describe('findPossibleConflicts', () => {
     expect(findPossibleConflicts([dec('q-000009', 'Use Redis for session storage', { supersededBy: 'q-000010' }), dec('q-000010', "Don't use Redis for session storage")])).toEqual([]);
     expect(findPossibleConflicts([dec('q-000011', 'Use Redis for session storage', { review: 'rejected' }), dec('q-000012', "Don't use Redis for session storage")])).toEqual([]);
     expect(findPossibleConflicts([item('q-000013', { type: 'note', title: 'Use Redis for session storage' }), dec('q-000014', "Don't use Redis for session storage")])).toEqual([]);
+    // Same choice for different things, or ids that differ, are not conflicts.
+    expect(findPossibleConflicts([dec('q-000017', 'Use raised beds for the tomato seedlings'), dec('q-000018', 'Use raised beds for the herb seedlings')])).toEqual([]);
+    expect(findPossibleConflicts([dec('q-000019', 'Use Redux for the suspense cache (8bc9)'), dec('q-000020', 'Use Redux for the suspense cache (6e5a)')])).toEqual([]);
+    expect(findPossibleConflicts([dec('q-000021', 'Switch to Postgres for the event store'), dec('q-000022', 'Switch to SQLite for the event store')])).toHaveLength(1);
     // Short decisions with too few shared words are never compared.
     expect(findPossibleConflicts([dec('q-000015', 'Use Rust'), dec('q-000016', 'Use Go')])).toEqual([]);
   });

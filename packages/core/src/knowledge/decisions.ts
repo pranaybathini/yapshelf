@@ -124,16 +124,37 @@ function tokens(item: KnowledgeItem): string[] {
     .filter((t) => t.length > 0);
 }
 
+/** Numbers, versions-less hashes and ids ("2026", "8bc9", "e704") say nothing about the choice. */
+function isIdLike(t: string): boolean {
+  return /^[0-9][0-9a-z.-]*$/.test(t) || /^(?=[0-9a-f]*\d)[0-9a-f]{4,}$/.test(t);
+}
+
 interface Profile {
   all: Set<string>;
   content: Set<string>;
   negated: boolean;
+  /** For each choice verb: the words of what is chosen ("use React Query for…" → react, query). */
+  objects: Map<string, Set<string>>;
 }
+
+/** Words that end the chosen object: "use X | for the Y". */
+const BOUNDARY = new Set(['for', 'in', 'on', 'with', 'to', 'as', 'at', 'by', 'from', 'instead', 'over', 'under', 'via', 'because', 'since', 'so', 'and', 'but', 'when', 'if', 'until', 'than']);
+/** Words skipped right after the verb: "switch to X", "go with X", "use the X". */
+const LEAD_IN = new Set(['to', 'with', 'the', 'a', 'an', 'for']);
 
 function profile(item: KnowledgeItem): Profile {
   const all = tokens(item);
-  const content = new Set(all.filter((t) => !STOP.has(t) && !NEGATIONS.has(t) && t.length > 1));
-  return { all: new Set(all), content, negated: all.some((t) => NEGATIONS.has(t)) };
+  const content = new Set(all.filter((t) => !STOP.has(t) && !NEGATIONS.has(t) && t.length > 1 && !isIdLike(t)));
+  const objects = new Map<string, Set<string>>();
+  all.forEach((t, i) => {
+    if (!CHOICE_WORDS.has(t) || objects.has(t)) return;
+    let j = i + 1;
+    while (j < all.length && LEAD_IN.has(all[j]!)) j++;
+    const object = new Set<string>();
+    for (; j < all.length && object.size < 4 && !BOUNDARY.has(all[j]!); j++) object.add(all[j]!);
+    objects.set(t, object);
+  });
+  return { all: new Set(all), content, negated: all.some((t) => NEGATIONS.has(t)), objects };
 }
 
 /** Minimum shared meaningful words before two decisions are compared at all. */
@@ -146,12 +167,14 @@ const MIN_OVERLAP = 0.6;
  * user, never an automatic change. To keep false alarms rare, two decisions are only
  * compared when they are both current (not replaced, not rejected), are in the same
  * project (or, with no project, the same conversation), share at least three meaningful
- * words and at least 60% of the smaller one's words. Then a pair is reported when:
+ * words (numbers and id-like tokens do not count) and at least 60% of the smaller one's words. Then a pair is reported when:
  *
  * 1. exactly one of them is negated ("use Redis for sessions" / "don't use Redis for sessions"), or
  * 2. they contain opposite words (enable/disable, sync/async, monthly/yearly…) that the other lacks, or
- * 3. both make a choice (use, pick, switch, host…) and each names exactly one option the
- *    other does not ("use Postgres for the event store" / "use SQLite for the event store").
+ * 3. both make the same choice (use, pick, switch, host…) and the only word that differs
+ *    is the chosen thing itself, right after the verb ("use Postgres for the event store" /
+ *    "use SQLite for the event store"), not what it is for ("use raised beds for tomatoes" /
+ *    "use raised beds for herbs" is not reported).
  *
  * Results are deterministic: pairs are ordered by the ids of `a` then `b`, and `a` is the
  * older decision.
@@ -194,9 +217,13 @@ function conflictReason(a: Profile, b: Profile): string | undefined {
 
   const onlyA = [...a.content].filter((t) => !b.content.has(t));
   const onlyB = [...b.content].filter((t) => !a.content.has(t));
-  const choice = [...a.all].some((t) => CHOICE_WORDS.has(t) && b.all.has(t));
-  if (choice && onlyA.length === 1 && onlyB.length === 1) {
-    return `They choose different options for the same thing (“${onlyA[0]}” vs “${onlyB[0]}”).`;
+  if (onlyA.length !== 1 || onlyB.length !== 1) return undefined;
+  const [x, y] = [onlyA[0]!, onlyB[0]!];
+  // The one differing word must be what is chosen, not what it is for:
+  // "use Postgres for the store" vs "use SQLite for the store" conflict,
+  // "use raised beds for tomatoes" vs "use raised beds for herbs" do not.
+  for (const [verb, objectA] of a.objects) {
+    if (objectA.has(x) && b.objects.get(verb)?.has(y)) return `They choose different options for the same thing (“${x}” vs “${y}”).`;
   }
   return undefined;
 }
