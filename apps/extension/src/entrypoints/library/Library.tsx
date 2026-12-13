@@ -15,8 +15,8 @@ import {
 import { PROVIDER_LABELS, type Conversation } from '@yapshelf/core/schema';
 import { ConversationIndex, matchesFilter, type Filter } from '@yapshelf/core/search';
 import { LibraryView } from '@yapshelf/core/snapshot';
-import { browserDirectoryPicker, ExtensionFolderSync } from '../../sync/folder';
-import { dexieSyncStore } from '../../sync/store';
+import { browserDirectoryPicker, FolderSync as ExtensionFolderSync } from '@yapshelf/workspace/sync/folder';
+import { dexieSyncStore, SyncSettingsDB } from '@yapshelf/workspace/sync/store';
 import { downloadBytes, plural } from '../../ui/format';
 import { parseImportFile } from '../../ui/importFile';
 import { recordBackup } from '../../ui/prefs';
@@ -33,7 +33,7 @@ const repo = new Repository();
 const markBackup = (at: number) => void recordBackup(browser.storage.local, at).catch(() => {});
 const folderSync = new ExtensionFolderSync({
   repo,
-  store: dexieSyncStore(),
+  store: dexieSyncStore(new SyncSettingsDB('yapshelf-extension')),
   pickDirectory: browserDirectoryPicker(window),
   onSynced: markBackup,
 });

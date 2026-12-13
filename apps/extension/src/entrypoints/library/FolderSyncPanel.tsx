@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { INBOX_FILE, LIBRARY_FILE } from '@yapshelf/core/inbox';
 import type { FolderSyncStatus } from '@yapshelf/workspace/backend';
-import type { ExtensionFolderSync } from '../../sync/folder';
+import type { FolderSync as ExtensionFolderSync } from '@yapshelf/workspace/sync/folder';
 import { formatDateTime, plural } from '../../ui/format';
 
 /** Settings section for mirroring the library to a local folder for the YapShelf MCP server. */

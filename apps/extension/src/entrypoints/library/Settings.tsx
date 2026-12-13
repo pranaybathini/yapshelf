@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
-import type { ExtensionFolderSync } from '../../sync/folder';
+import type { FolderSync as ExtensionFolderSync } from '@yapshelf/workspace/sync/folder';
 import { formatDateTime, plural } from '../../ui/format';
 import { readPrefs, setInlineHighlighter, type Prefs } from '../../ui/prefs';
 import { FolderSyncPanel } from './FolderSyncPanel';
