@@ -86,6 +86,8 @@ export function SettingsView({ theme, setTheme }: { theme: ThemeChoice; setTheme
                 id="ys-import-file"
                 type="file"
                 accept=".json,.zip,application/json,application/zip"
+                aria-label="Choose a file to import"
+                tabIndex={-1}
                 className="ys-visually-hidden"
                 onChange={(e) => void onFile(e.target.files?.[0])}
               />

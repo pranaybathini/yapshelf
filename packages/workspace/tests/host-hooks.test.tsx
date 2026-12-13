@@ -25,7 +25,10 @@ describe('host hooks', () => {
     const conversations = await seedFixtures(source);
     const { makeBackup } = await import('@yapshelf/core/import/files');
     const json = JSON.stringify(makeBackup(await source.snapshot()));
-    await user.upload(document.getElementById('ys-import-file') as HTMLInputElement, new File([json], 'backup.json'));
+    // The hidden input has a name and stays out of the tab order; the visible button opens it.
+    const input = screen.getByLabelText('Choose a file to import') as HTMLInputElement;
+    expect(input.tabIndex).toBe(-1);
+    await user.upload(input, new File([json], 'backup.json'));
     await screen.findByText(/Imported backup\.json/);
     expect(parseImport).toHaveBeenCalledTimes(1);
     expect(parseImport.mock.calls[0]![1]).toBe('backup.json');
