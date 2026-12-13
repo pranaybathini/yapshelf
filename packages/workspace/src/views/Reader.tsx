@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssignMenu } from '../components/AssignMenu';
 import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
 import { HighlightComposer, type HighlightDraft } from '../components/HighlightComposer';
+import { OpenAtMessage } from '../components/OpenAtMessage';
 import { useActions, useBackend, useLibrary, useView } from '../context';
 import { placeHighlights } from '../data/highlights';
 import { passageFromSelection } from '../data/selection';
@@ -185,9 +186,12 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
                     {item.comment ? <p className="ys-hl-item__comment">{item.comment}</p> : null}
                     {notInline.has(item.id) ? <p className="ys-small ys-muted">Could not be marked inline; the message is shown instead.</p> : null}
                     {placed.messageOf.has(item.id) ? (
-                      <Button size="sm" variant="ghost" onClick={() => showItem(item)}>
-                        Show in conversation
-                      </Button>
+                      <div className="ys-button-row">
+                        <Button size="sm" variant="ghost" onClick={() => showItem(item)}>
+                          Show in conversation
+                        </Button>
+                        <OpenAtMessage conversation={c} messageId={placed.messageOf.get(item.id)!} />
+                      </div>
                     ) : null}
                   </li>
                 ))}

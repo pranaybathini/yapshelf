@@ -3,6 +3,7 @@ import { Check, CornerDownRight, Pencil, RotateCcw, Trash2, X } from 'lucide-rea
 import { useMemo, useState } from 'react';
 import { TypeBadge } from '../components/common';
 import { ItemFormDialog, SupersedeDialog } from '../components/ItemDialogs';
+import { OpenAtMessage } from '../components/OpenAtMessage';
 import { useActions, useLibrary } from '../context';
 import { decisionChain } from '../data/decisions';
 import { displayQuote, formatDateTime, ORIGIN_LABELS, REVIEW_LABELS, typeLabel } from '../format';
@@ -156,9 +157,12 @@ export function ItemDetail({ id, onDeleted }: { id: string; onDeleted?: () => vo
             {item.anchor.sourceStatus === 'unavailable' ? (
               <p className="ys-small ys-warn-text">The source text changed or was deleted. The quote above is what was highlighted.</p>
             ) : conversation && item.anchor.messageId ? (
-              <a className="ys-button ys-button--secondary ys-button--sm" href={href({ name: 'conversations', id: conversation.id, messageId: item.anchor.messageId })}>
-                Jump to message
-              </a>
+              <div className="ys-button-row">
+                <a className="ys-button ys-button--secondary ys-button--sm" href={href({ name: 'conversations', id: conversation.id, messageId: item.anchor.messageId })}>
+                  Jump to message
+                </a>
+                <OpenAtMessage conversation={conversation} messageId={item.anchor.messageId} />
+              </div>
             ) : null}
           </div>
         ) : null}
