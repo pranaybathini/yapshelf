@@ -18,7 +18,7 @@ const CLAUDE_URL = `https://claude.ai/chat/${CLAUDE_PAGE_ID}`;
 test('the built manifest asks only for what the extension needs', async ({ worker }) => {
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.manifest_version).toBe(3);
-  expect(manifest.permissions ?? []).toEqual(['contextMenus']);
+  expect([...(manifest.permissions ?? [])].sort()).toEqual(['contextMenus', 'storage']);
   expect(manifest.host_permissions ?? []).toEqual([]);
   expect(manifest.optional_permissions ?? []).toEqual([]);
   expect(manifest.content_scripts?.[0]?.matches?.sort()).toEqual([
@@ -155,11 +155,11 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
   const downloadPromise = library.waitForEvent('download');
   await library.getByTestId('export-all').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^threadkeep-export-\d{4}-\d{2}-\d{2}\.zip$/);
+  expect(download.suggestedFilename()).toMatch(/^yapshelf-export-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(new Uint8Array(readFileSync((await download.path())!)));
   const names = Object.keys(files);
   expect(names.filter((n) => n.endsWith('.md'))).toHaveLength(4);
-  expect(names).toContain('threadkeep/threadkeep-backup.json');
+  expect(names).toContain('yapshelf/yapshelf-backup.json');
   const lisbon = names.find((n) => n.includes('Trip plan for Lisbon'))!;
   expect(strFromU8(files[lisbon]!)).toContain('## Claude');
 });

@@ -19,7 +19,7 @@ export const test = base.extend<{
 }>({
   // eslint-disable-next-line no-empty-pattern
   context: async ({}, use) => {
-    const userDataDir = mkdtempSync(path.join(tmpdir(), 'threadkeep-e2e-'));
+    const userDataDir = mkdtempSync(path.join(tmpdir(), 'yapshelf-e2e-'));
     const context = await chromium.launchPersistentContext(userDataDir, {
       channel: process.env.CHROME_PATH ? undefined : 'chromium',
       executablePath: process.env.CHROME_PATH || undefined,
