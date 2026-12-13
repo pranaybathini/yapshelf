@@ -1,6 +1,5 @@
 import '@yapshelf/ui/tokens.css';
 import './styles/fonts.css';
-import './styles/theme.css';
 import './styles/site.css';
 import './styles/illustrations.css';
 import './styles/app.css';

@@ -2,8 +2,8 @@
 // colours. Kept as a tiny classic script so the content security policy needs no inline code.
 (function () {
   try {
-    var saved = localStorage.getItem('yapshelf-theme');
-    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+    var saved = localStorage.getItem('yapshelf.theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-ys-theme', saved);
   } catch {
     // Storage can be blocked; the system theme applies.
   }

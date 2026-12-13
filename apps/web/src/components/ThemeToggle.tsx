@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
-const STORAGE_KEY = 'yapshelf-theme';
+const STORAGE_KEY = 'yapshelf.theme';
 const CHANGE_EVENT = 'yapshelf-theme-change';
 
 function effectiveTheme(): Theme {
-  const forced = document.documentElement.getAttribute('data-theme');
+  const forced = document.documentElement.getAttribute('data-ys-theme');
   if (forced === 'light' || forced === 'dark') return forced;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
@@ -30,7 +30,7 @@ export function ThemeToggle() {
   const label = theme === null ? 'Switch theme' : `Switch to ${next} theme`;
 
   const toggle = () => {
-    document.documentElement.setAttribute('data-theme', next);
+    document.documentElement.setAttribute('data-ys-theme', next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
