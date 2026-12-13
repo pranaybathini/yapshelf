@@ -1,0 +1,125 @@
+/*
+ * YapShelf design tokens — starting point set by the engineering lead.
+ * Owned by the design workstream (see docs/architecture/agent-ownership.md), which may
+ * refine values but must keep every token name below so all surfaces stay in step.
+ *
+ * Direction: calm, editorial, trustworthy. Warm paper and ink, one deep green accent,
+ * a clay colour reserved for highlights. No gradients, no glass.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --ys-bg: #f7f5f0;
+  --ys-surface: #ffffff;
+  --ys-surface-2: #f0ede6;
+  --ys-surface-3: #e8e4da;
+  --ys-border: #e2ddd2;
+  --ys-border-strong: #cfc8b9;
+
+  /* Text */
+  --ys-text: #1c1b19;
+  --ys-text-2: #57534b;
+  --ys-text-3: #868076;
+
+  /* Accent: shelf green */
+  --ys-accent: #2b5e50;
+  --ys-accent-hover: #234e42;
+  --ys-accent-text: #ffffff;
+  --ys-accent-soft: #e1ece7;
+
+  /* Knowledge types (also used for highlights) */
+  --ys-decision: #2b5e50;
+  --ys-idea: #a86a12;
+  --ys-question: #3b5b9a;
+  --ys-note: #6b6459;
+  --ys-learning: #7a4f8c;
+  --ys-solution: #2f7a4a;
+  --ys-task: #9a4a32;
+  --ys-reference: #4f6470;
+  --ys-mark: #fbe7b0;
+
+  /* Status */
+  --ys-danger: #b42318;
+  --ys-danger-soft: #fbeae8;
+  --ys-ok: #1f7a4a;
+  --ys-warn: #946200;
+  --ys-warn-soft: #fbf1d9;
+
+  /* Type */
+  --ys-font: 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ys-font-display: 'Source Serif 4', 'Iowan Old Style', 'Charter', Georgia, serif;
+  --ys-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --ys-text-xs: 12px;
+  --ys-text-sm: 13px;
+  --ys-text-md: 14px;
+  --ys-text-lg: 16px;
+  --ys-text-xl: 20px;
+  --ys-text-2xl: 28px;
+  --ys-text-3xl: 40px;
+  --ys-text-4xl: 56px;
+
+  /* Space (4px grid) */
+  --ys-space-1: 4px;
+  --ys-space-2: 8px;
+  --ys-space-3: 12px;
+  --ys-space-4: 16px;
+  --ys-space-5: 24px;
+  --ys-space-6: 32px;
+  --ys-space-7: 48px;
+  --ys-space-8: 72px;
+
+  /* Shape and depth */
+  --ys-radius-sm: 6px;
+  --ys-radius: 10px;
+  --ys-radius-lg: 16px;
+  --ys-shadow-1: 0 1px 2px rgb(28 27 25 / 6%), 0 1px 1px rgb(28 27 25 / 4%);
+  --ys-shadow-2: 0 8px 24px rgb(28 27 25 / 10%), 0 2px 6px rgb(28 27 25 / 6%);
+  --ys-focus: 0 0 0 3px color-mix(in srgb, var(--ys-accent) 38%, transparent);
+
+  /* Motion: only to show state changes */
+  --ys-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ys-dur-fast: 120ms;
+  --ys-dur: 200ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ys-bg: #141413;
+    --ys-surface: #1c1b19;
+    --ys-surface-2: #242320;
+    --ys-surface-3: #2d2b27;
+    --ys-border: #33312c;
+    --ys-border-strong: #46433c;
+    --ys-text: #eeebe4;
+    --ys-text-2: #b6b0a5;
+    --ys-text-3: #878175;
+    --ys-accent: #86c2ad;
+    --ys-accent-hover: #9dd0be;
+    --ys-accent-text: #0e1c17;
+    --ys-accent-soft: #20332c;
+    --ys-decision: #86c2ad;
+    --ys-idea: #e0b05c;
+    --ys-question: #93aee6;
+    --ys-note: #b6b0a5;
+    --ys-learning: #c59ad6;
+    --ys-solution: #7fcf9c;
+    --ys-task: #e39a80;
+    --ys-reference: #9fb4c0;
+    --ys-mark: #5a4810;
+    --ys-danger: #f08a80;
+    --ys-danger-soft: #3a2220;
+    --ys-ok: #6fcf97;
+    --ys-warn: #e6b85c;
+    --ys-warn-soft: #3a3018;
+    --ys-shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+    --ys-shadow-2: 0 8px 24px rgb(0 0 0 / 45%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ys-dur-fast: 0ms;
+    --ys-dur: 0ms;
+  }
+}

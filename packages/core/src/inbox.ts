@@ -1,0 +1,136 @@
+import { z } from 'zod';
+import type { Repository } from './db';
+import { KNOWLEDGE_TYPES, LIMITS_V2, ModelValidationError } from './model';
+import type { Backup } from './import/files';
+
+/**
+ * The local bridge between the extension and the MCP server.
+ *
+ * The extension is the source of truth. When the user turns on folder sync, it writes the
+ * whole library to `yapshelf-library.json` (a v2 backup plus the ids of inbox entries it
+ * has applied). The MCP server reads that file. When an AI client saves something through
+ * MCP, the server appends an entry to `yapshelf-inbox.json`; on its next sync the extension
+ * validates each entry, applies it as a *suggested* item (never auto-approved), and lists
+ * its id in `appliedInbox` so the server can drop it from the inbox.
+ *
+ * There is no network listener anywhere in this design.
+ */
+export const LIBRARY_FILE = 'yapshelf-library.json';
+export const INBOX_FILE = 'yapshelf-inbox.json';
+export const INBOX_FORMAT = 'yapshelf-inbox';
+
+export interface LibraryFile extends Backup {
+  /** Inbox entry ids the extension has applied. */
+  appliedInbox: string[];
+}
+
+const id = z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const text = (max: number) => z.string().trim().min(1).max(max);
+
+export const inboxEntrySchema = z.discriminatedUnion('op', [
+  z.object({
+    id,
+    at: z.number().int().nonnegative(),
+    op: z.literal('create_item'),
+    client: z.string().max(80).optional(),
+    item: z.object({
+      type: z.enum(KNOWLEDGE_TYPES),
+      title: text(LIMITS_V2.itemTitleLength).optional(),
+      content: text(LIMITS_V2.itemContentLength),
+      projectId: id.optional(),
+      conversationId: z.string().min(3).max(260).optional(),
+      tags: z.array(text(LIMITS_V2.tagLength)).max(LIMITS_V2.tagsPerItem).optional(),
+    }),
+  }),
+  z.object({
+    id,
+    at: z.number().int().nonnegative(),
+    op: z.literal('update_item'),
+    client: z.string().max(80).optional(),
+    itemId: id,
+    patch: z
+      .object({
+        title: text(LIMITS_V2.itemTitleLength).optional(),
+        content: text(LIMITS_V2.itemContentLength).optional(),
+        status: z.enum(['open', 'done']).optional(),
+        tags: z.array(text(LIMITS_V2.tagLength)).max(LIMITS_V2.tagsPerItem).optional(),
+      })
+      .refine((p) => Object.keys(p).length > 0, 'Nothing to update'),
+  }),
+  z.object({
+    id,
+    at: z.number().int().nonnegative(),
+    op: z.literal('create_project'),
+    client: z.string().max(80).optional(),
+    project: z.object({ name: text(LIMITS_V2.nameLength), description: z.string().max(LIMITS_V2.descriptionLength).optional() }),
+  }),
+]);
+export type InboxEntry = z.infer<typeof inboxEntrySchema>;
+
+export const inboxFileSchema = z.object({
+  format: z.literal(INBOX_FORMAT),
+  version: z.literal(1),
+  entries: z.array(z.unknown()).max(10_000),
+});
+export type InboxFile = { format: typeof INBOX_FORMAT; version: 1; entries: InboxEntry[] };
+
+export function emptyInbox(): InboxFile {
+  return { format: INBOX_FORMAT, version: 1, entries: [] };
+}
+
+export interface ApplyResult {
+  applied: string[];
+  /** Entries that were invalid or pointed at something that no longer exists. */
+  rejected: { id?: string; reason: string }[];
+}
+
+/**
+ * Applies inbox entries to the library. Everything written this way is marked as coming
+ * from MCP and starts as `suggested`. Edits by MCP may only touch items MCP created, so an
+ * AI client can never rewrite what the user wrote or approved.
+ */
+export async function applyInbox(repo: Repository, raw: unknown, alreadyApplied: ReadonlySet<string>): Promise<ApplyResult> {
+  const parsed = inboxFileSchema.safeParse(raw);
+  if (!parsed.success) return { applied: [], rejected: [{ reason: 'The inbox file is not valid.' }] };
+  const result: ApplyResult = { applied: [], rejected: [] };
+  for (const rawEntry of parsed.data.entries) {
+    const e = inboxEntrySchema.safeParse(rawEntry);
+    if (!e.success) {
+      result.rejected.push({ id: (rawEntry as { id?: string })?.id, reason: 'Invalid entry' });
+      continue;
+    }
+    const entry = e.data;
+    if (alreadyApplied.has(entry.id)) continue;
+    try {
+      switch (entry.op) {
+        case 'create_item':
+          await repo.createItem(
+            {
+              ...entry.item,
+              origin: 'mcp',
+              review: 'suggested',
+              extractor: { kind: 'mcp', name: entry.client ?? 'mcp-client', version: '1' },
+            },
+            'mcp',
+          );
+          break;
+        case 'update_item': {
+          const item = await repo.getItem(entry.itemId);
+          if (!item) throw new ModelValidationError('Item not found');
+          if (item.origin !== 'mcp') throw new ModelValidationError('MCP may only edit items it created');
+          await repo.updateItem(entry.itemId, entry.patch, 'mcp');
+          break;
+        }
+        case 'create_project':
+          await repo.createProject(entry.project, 'mcp');
+          break;
+      }
+      result.applied.push(entry.id);
+    } catch (error) {
+      result.rejected.push({ id: entry.id, reason: error instanceof Error ? error.message : 'Failed' });
+      // A rejected entry is still "handled": list it so the server drops it instead of retrying forever.
+      result.applied.push(entry.id);
+    }
+  }
+  return result;
+}
