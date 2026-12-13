@@ -114,4 +114,11 @@ describe('host hooks', () => {
       expect(el!.classList.contains('is-targeted')).toBe(true);
     });
   });
+
+  it('explains where folder sync works when the host cannot offer it', async () => {
+    await renderApp(makeBackend(newRepo()), '#/connections');
+    const panel = (await screen.findByRole('heading', { name: 'Folder sync' })).closest('section')!;
+    expect(panel.textContent).toMatch(/Chrome, Edge or another Chromium browser, or the YapShelf\s+extension/);
+    expect(within(panel as HTMLElement).queryByRole('button', { name: 'Choose a folder' })).toBeNull();
+  });
 });

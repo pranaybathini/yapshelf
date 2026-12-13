@@ -83,14 +83,7 @@ export function SyncStatusLine() {
 /** The full folder sync panel used in Settings and Connections. */
 export function FolderSyncPanel() {
   const { sync, status, busy, act } = useFolderSync();
-  if (!sync) {
-    return (
-      <p className="ys-muted">
-        Folder sync is available in the YapShelf browser extension. This copy of the workspace keeps its library in this
-        browser only.
-      </p>
-    );
-  }
+  if (!sync) return <FolderSyncUnavailable />;
   return (
     <div className="ys-stack">
       <p>
@@ -150,5 +143,15 @@ export function FolderSyncPanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Why folder sync is not offered here, and where it is. */
+export function FolderSyncUnavailable() {
+  return (
+    <p className="ys-muted">
+      Folder sync needs a browser that can write to a folder on your computer: Chrome, Edge or another Chromium browser, or the YapShelf
+      extension. Until then this copy of the workspace keeps its library in this browser only.
+    </p>
   );
 }
