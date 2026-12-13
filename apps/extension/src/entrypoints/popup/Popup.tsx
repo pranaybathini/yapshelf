@@ -5,6 +5,7 @@ import { conversationId as toConversationId, PROVIDER_LABELS } from '@yapshelf/c
 import type { ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
 import { plural } from '../../ui/format';
 import { backupReminder, readPrefs, type BackupReminder } from '../../ui/prefs';
+import { conversationHash, SETTINGS_HASH } from '../../ui/library-routes';
 import { askWorker, openLibrary } from '../../ui/runtime';
 import { ConversationPanel } from './ConversationPanel';
 
@@ -104,7 +105,7 @@ function BackupBanner({ reminder, count }: { reminder: BackupReminder; count: nu
         Your library lives only in this browser, so keep a backup file somewhere safe.
       </p>
       <span>
-        <button type="button" className="btn btn-small" onClick={() => openLibrary('#/settings')} data-testid="backup-now">
+        <button type="button" className="btn btn-small" onClick={() => openLibrary(SETTINGS_HASH)} data-testid="backup-now">
           Back up now
         </button>
       </span>
@@ -174,7 +175,7 @@ function CurrentTab({ state, onSave, version }: { state: State; onSave: () => vo
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
-                  openLibrary(`#/c/${encodeURIComponent(result.id)}`);
+                  openLibrary(conversationHash(result.id));
                 }}
               >
                 View

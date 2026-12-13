@@ -22,7 +22,6 @@
   --warn: var(--ys-warn);
   --warn-soft: var(--ys-warn-soft);
   --mark: var(--ys-mark);
-  --code-bg: var(--ys-surface-2);
   --radius: var(--ys-radius);
   --font: var(--ys-font);
   --font-display: var(--ys-font-display);
@@ -101,16 +100,6 @@ h2,
   min-height: 28px;
   padding: 3px 10px;
   font-size: 12.5px;
-}
-
-.btn-danger {
-  color: var(--danger);
-}
-
-.btn-danger-solid {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
 }
 
 .btn-block {
@@ -255,26 +244,6 @@ select {
   flex: 1;
 }
 
-/* Knowledge type badges (highlights) */
-.type-badge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ys-surface);
-  background: var(--ys-note);
-}
-
-.type-badge-decision { background: var(--ys-decision); }
-.type-badge-idea { background: var(--ys-idea); }
-.type-badge-question { background: var(--ys-question); }
-.type-badge-note { background: var(--ys-note); }
-.type-badge-learning { background: var(--ys-learning); }
-.type-badge-solution { background: var(--ys-solution); }
-.type-badge-task { background: var(--ys-task); }
-.type-badge-reference { background: var(--ys-reference); }
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -297,59 +266,8 @@ select {
   height: 22px;
 }
 
-/* Message text */
-.message-body p {
-  margin: 0 0 10px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.message-body pre {
-  margin: 0 0 10px;
-  padding: 12px 14px;
-  background: var(--code-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow-x: auto;
-  font: 12.5px/1.55 var(--mono);
-}
-
-.code-lang {
-  display: block;
-  margin-bottom: 6px;
-  font: 11px var(--font);
-  color: var(--text-3);
-  text-transform: lowercase;
-}
-
 mark {
   background: var(--mark);
   color: inherit;
   border-radius: 2px;
-}
-
-dialog {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  padding: 20px;
-  max-width: 420px;
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.2);
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.35);
-}
-
-dialog h2 {
-  margin: 0 0 8px;
-  font-size: 18px;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
 }
