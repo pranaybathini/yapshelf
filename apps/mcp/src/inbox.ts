@@ -130,6 +130,8 @@ export class InboxWriter {
   private async read(applied: ReadonlySet<string>): Promise<InboxRead> {
     let text: string;
     let fp: Fingerprint;
+    // Never read through a link either: its target could be any file on the machine.
+    await assertWritableTarget(this.folder.inboxPath);
     try {
       const info = await stat(this.folder.inboxPath);
       if (info.size > MAX_INBOX_BYTES * 2) throw new InboxError(`${INBOX_FILE} is unexpectedly large, so the server will not touch it. Move it out of the folder and try again.`);
