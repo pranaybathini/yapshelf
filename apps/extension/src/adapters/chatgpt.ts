@@ -1,7 +1,7 @@
 import { cleanTitle, conversationId, type Conversation, type Message } from '@yapshelf/core/schema';
 import { firstLine, outermost, plainText, stripTitleSuffix } from './dom';
 import { elementToMarkdown } from './html-to-markdown';
-import { CaptureError, type PageContext, type ProviderAdapter } from './types';
+import { CaptureError, type PageContext, type ProviderAdapter, type StrategyResult } from './types';
 
 /**
  * ChatGPT adapter. It reads only stable attributes that ChatGPT puts on each message:
@@ -18,7 +18,45 @@ export const SELECTORS = {
   stop: '[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"]',
   streaming: '.result-streaming',
   markdown: '.markdown',
+  /** Each exchange sits in a turn numbered by ChatGPT, e.g. `conversation-turn-3`. */
+  turn: '[data-testid^="conversation-turn-"]',
 } as const;
+
+const TURN_NUMBER = /^conversation-turn-(\d{1,6})$/;
+
+/**
+ * Signs that part of the chat is missing from the page: gaps in ChatGPT's turn numbers
+ * (turns that were never rendered) and turns with no readable message (images, files,
+ * canvas or tool output). Returns plain-language warnings; empty when nothing is missing.
+ */
+export function chatgptGaps(doc: Document): string[] {
+  const turns = Array.from(doc.querySelectorAll(SELECTORS.turn));
+  const numbers: number[] = [];
+  let unreadable = 0;
+  for (const turn of turns) {
+    const n = TURN_NUMBER.exec(turn.getAttribute('data-testid') ?? '')?.[1];
+    if (n !== undefined) numbers.push(Number(n));
+    if (!turn.querySelector(SELECTORS.message) && !turn.matches(SELECTORS.message)) unreadable++;
+  }
+  numbers.sort((a, b) => a - b);
+  let missing = 0;
+  for (let i = 1; i < numbers.length; i++) {
+    const gap = numbers[i]! - numbers[i - 1]! - 1;
+    if (gap > 0) missing += gap;
+  }
+  const warnings: string[] = [];
+  if (missing > 0) {
+    warnings.push(
+      `${missing === 1 ? '1 part' : `${missing} parts`} of this chat were not loaded on the page, so they were not saved. Scroll through the whole chat and save again, or import your ChatGPT export for a full copy.`,
+    );
+  }
+  if (unreadable > 0) {
+    warnings.push(
+      `${unreadable === 1 ? '1 part' : `${unreadable} parts`} of this chat had no text that could be read (for example an image, a file or canvas output) and ${unreadable === 1 ? 'was' : 'were'} left out.`,
+    );
+  }
+  return warnings;
+}
 
 function readMessages(doc: Document): Message[] {
   const elements = outermost(Array.from(doc.querySelectorAll(SELECTORS.message)));
@@ -63,12 +101,12 @@ export const chatgptAdapter: ProviderAdapter = {
   strategies: [
     {
       name: 'page-dom',
-      async run(ctx: PageContext): Promise<Conversation | null> {
+      async run(ctx: PageContext): Promise<StrategyResult | null> {
         const sourceId = chatgptAdapter.conversationIdFromUrl(ctx.url);
         if (!sourceId) return null;
         const messages = readMessages(ctx.document);
         const firstUser = messages.find((m) => m.role === 'user');
-        return {
+        const conversation: Conversation = {
           id: conversationId('chatgpt', sourceId),
           provider: 'chatgpt',
           sourceId,
@@ -80,7 +118,11 @@ export const chatgptAdapter: ProviderAdapter = {
           messages,
           schemaVersion: 1,
         };
+        return { conversation, warnings: chatgptGaps(ctx.document) };
       },
     },
   ],
+  messageSelector: SELECTORS.message,
+  messageIdAttribute: 'data-message-id',
+  messageRole: (el) => (el.getAttribute('data-message-author-role') === 'user' ? 'user' : 'assistant'),
 };

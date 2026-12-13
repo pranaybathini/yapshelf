@@ -1,7 +1,7 @@
 import { validateConversation, ValidationError, type Conversation } from '@yapshelf/core/schema';
 import { chatgptAdapter } from './chatgpt';
 import { claudeAdapter } from './claude';
-import { CaptureError, type PageContext, type ProbeResult, type ProviderAdapter } from './types';
+import { CaptureError, type CaptureResult, type PageContext, type ProbeResult, type ProviderAdapter, type StrategyResult } from './types';
 
 export const ADAPTERS: ProviderAdapter[] = [chatgptAdapter, claudeAdapter];
 
@@ -23,8 +23,9 @@ export function probe(ctx: PageContext): ProbeResult | null {
  * Captures the open conversation with the first strategy that works, and validates
  * it. A CaptureError stops at once (the page is not in a state to save). A strategy
  * that returns nothing, or data that fails validation, falls through to the next one.
+ * The result says whether the adapter saw signs that messages are missing.
  */
-export async function captureConversation(ctx: PageContext): Promise<Conversation> {
+export async function capture(ctx: PageContext): Promise<CaptureResult> {
   const adapter = adapterFor(ctx.url);
   if (!adapter) throw new CaptureError('This site is not supported.', 'unsupported-page');
   if (!adapter.conversationIdFromUrl(ctx.url)) {
@@ -34,7 +35,7 @@ export async function captureConversation(ctx: PageContext): Promise<Conversatio
 
   let lastValidation: ValidationError | undefined;
   for (const strategy of adapter.strategies) {
-    let result: Conversation | null;
+    let result: StrategyResult | null;
     try {
       result = await strategy.run(ctx);
     } catch (error) {
@@ -43,7 +44,9 @@ export async function captureConversation(ctx: PageContext): Promise<Conversatio
     }
     if (!result) continue;
     try {
-      return validateConversation(result);
+      const conversation = validateConversation(result.conversation);
+      const warnings = result.warnings.slice(0, MAX_WARNINGS);
+      return { conversation, complete: warnings.length === 0, warnings };
     } catch (error) {
       if (error instanceof ValidationError) lastValidation = error;
       else throw error;
@@ -51,4 +54,11 @@ export async function captureConversation(ctx: PageContext): Promise<Conversatio
   }
   if (lastValidation) throw lastValidation;
   throw new CaptureError('This conversation could not be read from the page.', 'no-messages');
+}
+
+export const MAX_WARNINGS = 5;
+
+/** Captures the open conversation; see `capture` for the result with warnings. */
+export async function captureConversation(ctx: PageContext): Promise<Conversation> {
+  return (await capture(ctx)).conversation;
 }
