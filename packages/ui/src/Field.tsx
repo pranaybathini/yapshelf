@@ -164,14 +164,16 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         aria-describedby={hint ? `${fieldId}-hint` : undefined}
         {...rest}
       />
-      <label htmlFor={fieldId} className="ys-checkbox__label">
-        {label}
+      <span className="ys-checkbox__text">
+        <label htmlFor={fieldId} className="ys-checkbox__label">
+          {label}
+        </label>
         {hint ? (
           <span id={`${fieldId}-hint`} className="ys-field__hint">
             {hint}
           </span>
         ) : null}
-      </label>
+      </span>
     </div>
   );
 });

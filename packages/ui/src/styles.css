@@ -260,10 +260,12 @@
   flex: none;
   cursor: pointer;
 }
-.ys-checkbox__label {
+.ys-checkbox__text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.ys-checkbox__label {
   cursor: pointer;
 }
 
