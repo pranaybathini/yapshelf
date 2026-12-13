@@ -1,44 +1,33 @@
+/*
+ * The extension's own variable names, mapped onto the shared YapShelf tokens
+ * (@yapshelf/ui/tokens.css, imported first by each page). Light and dark values come
+ * from the tokens, so there is no colour scheme block here.
+ */
 :root {
-  color-scheme: light dark;
-  --bg: #fbfaf8;
-  --surface: #ffffff;
-  --surface-2: #f3f1ed;
-  --border: #e4e0d8;
-  --text: #1d1b18;
-  --text-2: #5d5850;
-  --text-3: #8a847a;
-  --accent: #2f5d50;
-  --accent-text: #ffffff;
-  --accent-soft: #e3eeea;
-  --danger: #b42318;
-  --danger-soft: #fdeceb;
-  --ok: #1a7f4b;
-  --mark: #fff1b8;
-  --code-bg: #f4f2ee;
-  --radius: 10px;
-  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161514;
-    --surface: #1e1d1b;
-    --surface-2: #262522;
-    --border: #34322e;
-    --text: #edeae4;
-    --text-2: #b4aea4;
-    --text-3: #847e74;
-    --accent: #7fbfa9;
-    --accent-text: #0f1f1a;
-    --accent-soft: #233630;
-    --danger: #f08a80;
-    --danger-soft: #3a2220;
-    --ok: #6fcf97;
-    --mark: #5a4a12;
-    --code-bg: #232220;
-  }
+  --bg: var(--ys-bg);
+  --surface: var(--ys-surface);
+  --surface-2: var(--ys-surface-2);
+  --border: var(--ys-border);
+  --border-strong: var(--ys-border-strong);
+  --text: var(--ys-text);
+  --text-2: var(--ys-text-2);
+  --text-3: var(--ys-text-3);
+  --accent: var(--ys-accent);
+  --accent-hover: var(--ys-accent-hover);
+  --accent-text: var(--ys-accent-text);
+  --accent-soft: var(--ys-accent-soft);
+  --danger: var(--ys-danger);
+  --danger-soft: var(--ys-danger-soft);
+  --ok: var(--ys-ok);
+  --warn: var(--ys-warn);
+  --warn-soft: var(--ys-warn-soft);
+  --mark: var(--ys-mark);
+  --code-bg: var(--ys-surface-2);
+  --radius: var(--ys-radius);
+  --font: var(--ys-font);
+  --font-display: var(--ys-font-display);
+  --mono: var(--ys-mono);
+  --focus: var(--ys-focus);
 }
 
 * {
@@ -55,9 +44,17 @@ body {
 }
 
 button,
-input {
+input,
+textarea,
+select {
   font: inherit;
   color: inherit;
+}
+
+h1,
+h2,
+.logo {
+  font-family: var(--font-display);
 }
 
 :focus-visible {
@@ -78,7 +75,7 @@ input {
   cursor: pointer;
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.12s;
+  transition: background var(--ys-dur-fast) var(--ys-ease);
 }
 
 .btn:hover:not(:disabled) {
@@ -97,7 +94,13 @@ input {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, black);
+  background: var(--accent-hover);
+}
+
+.btn-small {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12.5px;
 }
 
 .btn-danger {
@@ -170,6 +173,108 @@ input {
   color: var(--danger);
 }
 
+.notice-warn {
+  background: var(--warn-soft);
+  color: var(--text);
+  border-left: 3px solid var(--warn);
+}
+
+.warning-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.inline-form {
+  display: flex;
+  gap: 6px;
+}
+
+input[type='text'],
+textarea,
+select {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.inline-form input {
+  flex: 1;
+}
+
+/* Knowledge type badges (highlights) */
+.type-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ys-surface);
+  background: var(--ys-note);
+}
+
+.type-badge-decision { background: var(--ys-decision); }
+.type-badge-idea { background: var(--ys-idea); }
+.type-badge-question { background: var(--ys-question); }
+.type-badge-note { background: var(--ys-note); }
+.type-badge-learning { background: var(--ys-learning); }
+.type-badge-solution { background: var(--ys-solution); }
+.type-badge-task { background: var(--ys-task); }
+.type-badge-reference { background: var(--ys-reference); }
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -239,7 +344,7 @@ dialog::backdrop {
 
 dialog h2 {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: 18px;
 }
 
 .dialog-actions {
