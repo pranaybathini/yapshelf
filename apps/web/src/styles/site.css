@@ -1103,10 +1103,6 @@ tbody th {
   list-style: none;
 }
 
-.prose .doc-cards li + li {
-  margin-top: 0;
-}
-
 .doc-cards a {
   display: flex;
   flex-direction: column;
@@ -1167,4 +1163,16 @@ tbody th {
 
 .not-found {
   padding-block: clamp(var(--ys-space-7), 10vw, 140px);
+}
+
+/* Lists that are layouts, not running text, inside prose. */
+.prose .flow,
+.prose .doc-cards,
+.prose .choices {
+  padding-left: 0;
+}
+
+.prose .flow li + li,
+.prose .doc-cards li + li {
+  margin-top: 0;
 }
