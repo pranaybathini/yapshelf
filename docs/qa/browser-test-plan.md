@@ -361,7 +361,7 @@ line with ids and no content.
 
 15.7 *(manual)* With the library page open, wait up to a minute or click **Sync now**.
 Expected: the status reports one item merged; Knowledge → Review queue shows the decision
-as suggested in the **Review queue**, origin MCP with the client's name, anchored to the message (Jump to message
+as suggested, origin MCP with the client's name, anchored to the message (Jump to message
 works). The next `yapshelf-library.json` lists the entry id in `appliedInbox`, and the server
 drops the entry from the inbox on its next write.
 
