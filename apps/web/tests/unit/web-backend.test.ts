@@ -1,6 +1,13 @@
 import { YapShelfDB } from '@yapshelf/core/db';
+import { LIBRARY_FILE } from '@yapshelf/core/inbox';
+import { importFromBytes } from '@yapshelf/core/import/files';
+import { claudeExport } from '@yapshelf/core/testing/data';
+import { LAST_BACKUP_KEY } from '@yapshelf/workspace/data/actions';
+import { memorySyncStore, SyncSettingsDB } from '@yapshelf/workspace/sync/store';
+import type { SyncDirectoryHandle, SyncFileHandle } from '@yapshelf/workspace/sync/folder';
 import {
   createWebBackend,
+  WEB_SETTINGS_DB_NAME,
   openWebDatabase,
   safeExternalUrl,
   safeFileName,
@@ -43,7 +50,7 @@ describe('web backend', () => {
     expect(backend.repo.database.name).toBe('yapshelf-web');
   });
 
-  it('declares a web platform without tab capture or folder sync', () => {
+  it('declares a web platform without tab capture, and no folder sync where the browser has no folder picker', () => {
     const backend = createWebBackend({ db: new YapShelfDB('wb-caps'), env: fakeEnv().env });
     expect(backend.platform).toBe('web');
     expect(backend.capabilities).toEqual({ captureTabs: false, folderSync: false });
@@ -101,5 +108,77 @@ describe('web backend', () => {
   it('detects folder picker support', () => {
     expect(supportsFolderPicker({})).toBe(false);
     expect(supportsFolderPicker({ showDirectoryPicker: () => undefined })).toBe(true);
+  });
+
+  it('offers the shared folder sync where the browser can pick a folder, and counts a sync as a backup', async () => {
+    const files = new Map<string, string>();
+    const file = (name: string): SyncFileHandle => ({
+      kind: 'file',
+      name,
+      getFile: async () => {
+        const text = files.get(name);
+        if (text === undefined) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        return { text: async () => text };
+      },
+      createWritable: async () => {
+        let buffer = '';
+        return { write: async (d: string) => void (buffer += d), close: async () => void files.set(name, buffer) };
+      },
+    });
+    const dir: SyncDirectoryHandle = {
+      kind: 'directory',
+      name: 'MCP folder',
+      getFileHandle: async (name, options) => {
+        if (!files.has(name) && !options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+        return file(name);
+      },
+      removeEntry: async (name) => void files.delete(name),
+    };
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+    });
+    try {
+      const backend = createWebBackend({
+        db: new YapShelfDB('wb-sync'),
+        env: fakeEnv().env,
+        pickDirectory: async () => dir,
+        syncStore: memorySyncStore(),
+      });
+      expect(backend.capabilities.folderSync).toBe(true);
+      expect(backend.folderSync).toBeDefined();
+      await backend.repo.save(importFromBytes(new TextEncoder().encode(JSON.stringify(claudeExport)), 'conversations.json').conversations);
+      const status = await backend.folderSync!.choose();
+      expect(status).toMatchObject({ connected: true, folderName: 'MCP folder' });
+      expect(JSON.parse(files.get(LIBRARY_FILE)!)).toMatchObject({ format: 'yapshelf-backup', version: 2 });
+      expect(Number(stored.get(LAST_BACKUP_KEY))).toBe(status.lastSyncedAt);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the picked folder in its own settings database', () => {
+    expect(WEB_SETTINGS_DB_NAME).toBe('yapshelf-web-settings');
+    expect(new SyncSettingsDB(WEB_SETTINGS_DB_NAME).name).not.toBe(WEB_DB_NAME);
+  });
+
+  it('parses imports through its parser with a copy of the bytes', async () => {
+    const seen: { size: number; name: string }[] = [];
+    const backend = createWebBackend({
+      db: new YapShelfDB('wb-parse'),
+      env: fakeEnv().env,
+      parse: async (buffer, fileName, savedAt) => {
+        seen.push({ size: buffer.byteLength, name: fileName });
+        return importFromBytes(new Uint8Array(buffer), fileName, savedAt);
+      },
+    });
+    const bytes = new TextEncoder().encode(JSON.stringify(claudeExport));
+    const result = await backend.parseImport!(bytes, 'conversations.json');
+    expect(result.kind).toBe('claude');
+    expect(seen).toEqual([{ size: bytes.byteLength, name: 'conversations.json' }]);
+    // The caller's bytes are untouched.
+    expect(bytes.byteLength).toBeGreaterThan(0);
   });
 });

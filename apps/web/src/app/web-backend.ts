@@ -1,5 +1,9 @@
 import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
+import { noteBackup } from '@yapshelf/workspace/data/actions';
+import { browserDirectoryPicker, FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
+import { dexieSyncStore, SyncSettingsDB, type SyncStore } from '@yapshelf/workspace/sync/store';
+import { parseInWorker, type Parser } from './importer';
 
 /**
  * The web app's own IndexedDB database. It is separate from the extension's (`threadkeep`):
@@ -10,6 +14,9 @@ export const WEB_DB_NAME = 'yapshelf-web';
 export function openWebDatabase(): YapShelfDB {
   return new YapShelfDB(WEB_DB_NAME);
 }
+
+/** Where the web app keeps the folder picked for MCP sync, apart from the library. */
+export const WEB_SETTINGS_DB_NAME = 'yapshelf-web-settings';
 
 /** The browser APIs the backend uses, injectable for tests. */
 export interface BrowserEnv {
@@ -67,22 +74,55 @@ export interface WebBackendOptions {
   env?: BrowserEnv;
   /** How long a download's object URL stays alive after the click. */
   revokeAfterMs?: number;
+  /**
+   * The folder picker for MCP sync. Default: the browser's own (File System Access API),
+   * when it has one. `null` turns folder sync off.
+   */
+  pickDirectory?: (() => Promise<SyncDirectoryHandle>) | null;
+  /** Where the picked folder is remembered. Default: the `yapshelf-web-settings` database. */
+  syncStore?: SyncStore;
+  /** How import files are parsed. Default: in a Web Worker. */
+  parse?: Parser;
+}
+
+/** The web backend, with the shared folder sync controller when the browser supports it. */
+export interface WebBackend extends WorkspaceBackend {
+  folderSync?: FolderSync;
+}
+
+function defaultPicker(): (() => Promise<SyncDirectoryHandle>) | undefined {
+  return typeof window !== 'undefined' && supportsFolderPicker(window) ? browserDirectoryPicker(window) : undefined;
 }
 
 /**
- * The workspace backend for the web app. Folder sync is not offered here yet: the folder
- * controller is built in the extension workstream and can be shared later, so
- * `capabilities.folderSync` stays false and `folderSync` undefined until then.
+ * The workspace backend for the web app. Folder sync is offered where the browser has the
+ * File System Access API (Chrome, Edge and other Chromium browsers); elsewhere
+ * `capabilities.folderSync` is false and the workspace explains that it is unavailable.
  */
-export function createWebBackend(opts: WebBackendOptions = {}): WorkspaceBackend {
+export function createWebBackend(opts: WebBackendOptions = {}): WebBackend {
   const env = opts.env ?? browserEnv();
   const repo = new Repository(opts.db ?? openWebDatabase());
   const revokeAfterMs = opts.revokeAfterMs ?? 10_000;
+  const parse = opts.parse ?? parseInWorker;
+  const pickDirectory = opts.pickDirectory === null ? undefined : (opts.pickDirectory ?? defaultPicker());
+  const folderSync = pickDirectory
+    ? new FolderSync({
+        repo,
+        store: opts.syncStore ?? dexieSyncStore(new SyncSettingsDB(WEB_SETTINGS_DB_NAME)),
+        pickDirectory,
+        // A write to the folder is a full copy of the library, so it counts as a backup.
+        onSynced: (at) => noteBackup(at),
+      })
+    : undefined;
   return {
     repo,
     platform: 'web',
-    capabilities: { captureTabs: false, folderSync: false },
-    folderSync: undefined,
+    capabilities: { captureTabs: false, folderSync: !!folderSync },
+    folderSync,
+    parseImport(bytes, fileName) {
+      // The worker takes ownership of the buffer, so it gets its own copy.
+      return parse(bytes.slice().buffer, fileName, Date.now());
+    },
     openExternal(url) {
       const safe = safeExternalUrl(url);
       if (!safe) return;
