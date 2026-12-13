@@ -53,6 +53,22 @@ export const test = base.extend<{
 
 export const expect = test.expect;
 
+/** Opens a section of the workspace from its sidebar. */
+export async function openSection(page: Page, name: string): Promise<void> {
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name, exact: true }).click();
+}
+
+/** Imports a file from the workspace's Settings page. */
+export async function importFile(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  await openSection(page, 'Settings');
+  await page.getByLabel('Choose a file to import').setInputFiles(file);
+}
+
+/** The result shown under the import button once a file is in. */
+export function importResult(page: Page, fileName: string) {
+  return page.getByRole('status').filter({ hasText: `Imported ${fileName}` });
+}
+
 /** Serves a fixed HTML page at `url` and returns the opened tab. */
 export async function openFakePage(context: BrowserContext, url: string, html: string): Promise<Page> {
   const page = await context.newPage();

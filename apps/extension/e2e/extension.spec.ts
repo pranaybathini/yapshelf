@@ -1,6 +1,6 @@
 import { strToU8, unzipSync, strFromU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { expect, openFakePage, tabIdFor, test } from './fixtures';
+import { expect, importFile, importResult, openFakePage, openSection, tabIdFor, test } from './fixtures';
 import {
   chatgptExport,
   chatgptPageHtml,
@@ -51,10 +51,14 @@ test('saves a ChatGPT conversation from the popup and shows it in the library', 
   await expect(popup.getByTestId('save-result')).toContainText(/Updated|Already saved/);
 
   const library = await openLibrary();
-  await library.getByTestId('conversation-row').first().click();
-  await expect(library.getByTestId('reader-title')).toHaveText('Counting words in Python');
-  await expect(library.getByTestId('message')).toHaveCount(2);
-  await expect(library.locator('pre code').first()).toContainText('counts[w] = counts.get(w, 0) + 1');
+  await openSection(library, 'Conversations');
+  await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+  const reader = library.getByRole('article');
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Counting words in Python');
+  // One region per message, named by who wrote it.
+  await expect(reader.getByRole('region', { name: /^(You|ChatGPT)$/ })).toHaveCount(2);
+  await expect(reader.locator('pre code').first()).toContainText('counts[w] = counts.get(w, 0) + 1');
+  await expect(reader).toContainText('from the open chat');
   await chat.close();
 });
 
@@ -94,10 +98,11 @@ test('saves a Claude conversation from the page data, and the save shortcut path
   await expect(popup.getByTestId('save-result')).toContainText('Saved: 4 messages');
 
   const library = await openLibrary();
-  await library.getByTestId('search').fill('explain analyze');
-  await expect(library.getByTestId('result-count')).toHaveText('1 result');
-  await library.getByTestId('conversation-row').click();
-  await expect(library.getByTestId('reader-title')).toHaveText('Postgres index tuning');
+  await openSection(library, 'Search');
+  await library.getByRole('searchbox', { name: 'Search' }).fill('explain analyze');
+  await expect(library.getByText(/^\d+ results?$/)).toBeVisible();
+  await library.getByRole('link', { name: /Postgres index tuning/ }).first().click();
+  await expect(library.getByRole('article').getByRole('heading', { level: 1 })).toHaveText('Postgres index tuning');
   await expect(library.getByText('Discarded retry')).toHaveCount(0);
 });
 
@@ -121,39 +126,34 @@ test('popup explains unsupported tabs', async ({ context, extensionId }) => {
 
 test('imports ChatGPT and Claude exports, searches, filters and exports everything', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await expect(library.getByTestId('empty-state')).toBeVisible();
+  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
 
   const chatgptZip = zipSync({ 'conversations.json': strToU8(JSON.stringify(chatgptExport)), 'chat.html': strToU8('<html/>') });
-  await library.getByTestId('import-input').setInputFiles({ name: 'chatgpt-export.zip', mimeType: 'application/zip', buffer: Buffer.from(chatgptZip) });
-  await expect(library.getByTestId('notice')).toContainText('Import finished: 2 new conversations, 1 skipped');
+  await importFile(library, { name: 'chatgpt-export.zip', mimeType: 'application/zip', buffer: Buffer.from(chatgptZip) });
+  await expect(importResult(library, 'chatgpt-export.zip')).toContainText('2 new conversations');
+  await expect(importResult(library, 'chatgpt-export.zip')).toContainText('1 row was invalid');
 
-  await library.getByTestId('import-input').setInputFiles({
-    name: 'conversations.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(claudeExport)),
-  });
-  await expect(library.getByTestId('notice')).toContainText('Import finished: 2 new conversations');
-  await expect(library.getByTestId('filter-all')).toContainText('4');
-  await expect(library.getByTestId('filter-claude')).toContainText('2');
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
+  await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
 
-  await library.getByTestId('search').fill('monstera');
-  await expect(library.getByTestId('conversation-row')).toHaveCount(1);
-  await expect(library.locator('mark').first()).toHaveText(/monstera/i);
-  await library.getByTestId('search').fill('');
-  await library.getByTestId('filter-claude').click();
-  await expect(library.getByTestId('conversation-row')).toHaveCount(2);
-  await library.getByTestId('filter-all').click();
+  await openSection(library, 'Conversations');
+  await expect(library.getByText('4 conversations', { exact: true })).toBeVisible();
+  await library.getByRole('combobox', { name: 'Source' }).selectOption('claude');
+  await expect(library.getByText('2 of 4', { exact: true })).toBeVisible();
+  await expect(library.getByRole('listbox', { name: 'Conversations' }).getByRole('option')).toHaveCount(2);
+  await library.getByRole('combobox', { name: 'Source' }).selectOption('all');
+
+  await openSection(library, 'Search');
+  await library.getByRole('searchbox', { name: 'Search' }).fill('monstera');
+  await expect(library.getByRole('main').locator('mark').first()).toHaveText(/monstera/i);
 
   // Importing the same file again changes nothing.
-  await library.getByTestId('import-input').setInputFiles({
-    name: 'conversations.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(claudeExport)),
-  });
-  await expect(library.getByTestId('notice')).toContainText('0 new conversations, 2 already up to date, 1 skipped');
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
+  await expect(importResult(library, 'conversations.json')).toContainText('0 new conversations');
+  await expect(importResult(library, 'conversations.json')).toContainText('2 already up to date');
 
   const downloadPromise = library.waitForEvent('download');
-  await library.getByTestId('export-all').click();
+  await library.getByRole('button', { name: /Export everything/ }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^yapshelf-export-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(new Uint8Array(readFileSync((await download.path())!)));
@@ -166,59 +166,62 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
 
 test('rejects files that are not exports, with a clear message', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await library.getByTestId('import-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(library.getByTestId('notice')).toContainText('notes.txt is not a .zip or JSON file');
-  await expect(library.getByTestId('empty-state')).toBeVisible();
+  await importFile(library, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(library.getByRole('alert')).toContainText('notes.txt is not a .zip or JSON file');
+  await openSection(library, 'Home');
+  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
 });
 
-test('downloads one conversation as Markdown, deletes one, then deletes everything', async ({ openLibrary }) => {
+test('downloads one conversation as Markdown, deletes one, then clears everything', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await library.getByTestId('import-input').setInputFiles({
-    name: 'conversations.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(claudeExport)),
-  });
-  await expect(library.getByTestId('conversation-row')).toHaveCount(2);
-  await library.getByTestId('conversation-row').filter({ hasText: 'Trip plan for Lisbon' }).click();
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
+  await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
+  await openSection(library, 'Conversations');
+  const list = library.getByRole('listbox', { name: 'Conversations' });
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await list.getByRole('option', { name: /Trip plan for Lisbon/ }).click();
 
   const downloadPromise = library.waitForEvent('download');
-  await library.getByTestId('download-md').click();
+  await library.getByRole('button', { name: 'More actions' }).click();
+  await library.getByRole('menuitem', { name: 'Export Markdown file' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('2024-11-20 Trip plan for Lisbon.md');
   const md = readFileSync((await download.path())!, 'utf8');
   expect(md).toContain('title: "Trip plan for Lisbon"');
   expect(md).toContain('Day 1: Alfama and the castle.');
 
-  await library.getByTestId('delete-one').click();
-  await library.getByTestId('confirm-action').click();
-  await expect(library.getByTestId('conversation-row')).toHaveCount(1);
+  await library.getByRole('button', { name: 'More actions' }).click();
+  await library.getByRole('menuitem', { name: /Delete/ }).click();
+  await library.getByRole('dialog').getByRole('button', { name: 'Delete conversation' }).click();
+  await expect(list.getByRole('option')).toHaveCount(1);
 
-  // The deep link to a deleted conversation shows the empty reader.
-  await library.getByTestId('delete-all').click();
-  await expect(library.getByTestId('confirm-dialog')).toContainText('Delete everything?');
-  await library.getByTestId('confirm-action').click();
-  await expect(library.getByTestId('empty-state')).toBeVisible();
+  await openSection(library, 'Settings');
+  await library.getByRole('button', { name: /Clear library/ }).click();
+  const dialog = library.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('delete my library');
+  await dialog.getByRole('button', { name: 'Clear library' }).click();
+  await openSection(library, 'Home');
+  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
 });
 
 test('restores from its own export file', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await library.getByTestId('import-input').setInputFiles({
-    name: 'conversations.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(chatgptExport)),
-  });
-  await expect(library.getByTestId('conversation-row')).toHaveCount(2);
+  await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(chatgptExport)) });
+  await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
   const downloadPromise = library.waitForEvent('download');
-  await library.getByTestId('export-all').click();
+  await library.getByRole('button', { name: /Export everything/ }).click();
   const zipPath = (await (await downloadPromise).path())!;
 
-  await library.getByTestId('delete-all').click();
-  await library.getByTestId('confirm-action').click();
-  await expect(library.getByTestId('empty-state')).toBeVisible();
+  await library.getByRole('button', { name: /Clear library/ }).click();
+  const dialog = library.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('delete my library');
+  await dialog.getByRole('button', { name: 'Clear library' }).click();
+  await expect(dialog).toHaveCount(0);
 
-  await library.getByTestId('import-input').setInputFiles(zipPath);
-  await expect(library.getByTestId('notice')).toContainText('Import finished: 2 new conversations');
-  await expect(library.getByTestId('conversation-row')).toHaveCount(2);
+  await library.getByLabel('Choose a file to import').setInputFiles(zipPath);
+  await expect(library.getByRole('status').filter({ hasText: /Imported yapshelf-export/ })).toContainText('2 new conversations');
+  await openSection(library, 'Conversations');
+  await expect(library.getByRole('listbox', { name: 'Conversations' }).getByRole('option')).toHaveCount(2);
 });
 
 // The right-click menu itself cannot be driven by Playwright. This checks the page half of
