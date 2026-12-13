@@ -364,6 +364,11 @@ export class Repository {
     return (await this.db.projectConversations.where('projectId').equals(projectId).toArray()).map((pc) => pc.conversationId);
   }
 
+  /** Every project–conversation link, for views that hold the whole library in memory. */
+  async allProjectLinks(): Promise<ProjectConversation[]> {
+    return this.db.projectConversations.toArray();
+  }
+
   async projectCounts(): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
     await this.db.projectConversations.each((pc) => counts.set(pc.projectId, (counts.get(pc.projectId) ?? 0) + 1));
@@ -385,6 +390,11 @@ export class Repository {
 
   async memoryRevisions(projectId: string): Promise<MemoryRevision[]> {
     return (await this.db.memoryRevisions.where('projectId').equals(projectId).sortBy('createdAt')).reverse();
+  }
+
+  /** Every memory revision of every project, newest first. */
+  async allMemoryRevisions(): Promise<MemoryRevision[]> {
+    return (await this.db.memoryRevisions.orderBy('createdAt').toArray()).reverse();
   }
 
   // ---------------------------------------------------------------- knowledge

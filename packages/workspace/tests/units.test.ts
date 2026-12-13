@@ -143,7 +143,7 @@ describe('search adapter (fallback)', () => {
   });
 });
 
-describe('context adapter (fallback)', () => {
+describe('context adapter', () => {
   it('includes memory, current approved decisions and open questions, and respects maxChars', () => {
     const conversations = fixtureConversations();
     const snap = {
@@ -162,14 +162,15 @@ describe('context adapter (fallback)', () => {
     const pkg = buildContext(view, { projectId: 'project-1' });
     expect(pkg.markdown).toContain('We travel in May.');
     expect(pkg.markdown).toContain('Take the train');
-    expect(pkg.markdown).not.toContain('Fly TAP');
+    // The replaced decision appears only as history of the current one, never as current.
+    expect(pkg.itemIds).not.toContain('d-old');
     expect(pkg.markdown).not.toContain('Suggested only');
     expect(pkg.markdown).toContain('Which hotel?');
     expect(pkg.sources).toHaveLength(1);
     expect(pkg.itemIds.sort()).toEqual(['d-new', 'q']);
-    const small = buildContext(view, { projectId: 'project-1', transcripts: 'full', maxChars: 200 });
+    const small = buildContext(view, { projectId: 'project-1', transcripts: 'full', maxChars: 700 });
     expect(small.truncated).toBe(true);
-    expect(small.chars).toBeLessThanOrEqual(200);
+    expect(small.chars).toBeLessThanOrEqual(700);
     const bare = buildContext(view, { projectId: 'project-1', includeMemory: false, includeDecisions: false, includeOpenQuestions: false });
     expect(bare.markdown).not.toContain('We travel in May.');
     expect(bare.itemIds).toEqual([]);

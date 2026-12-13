@@ -88,14 +88,12 @@ export class LibraryStore {
 
   start(): void {
     if (this.subs.length) return;
-    const db = this.repo.database;
     const queries: Record<Slice, () => Promise<unknown[]>> = {
       conversations: () => this.repo.all(),
       projects: () => this.repo.listProjects({ includeArchived: true }),
-      // The Repository has no "all links" method; this is a read of its own database.
-      projectConversations: () => db.projectConversations.toArray(),
+      projectConversations: () => this.repo.allProjectLinks(),
       items: () => this.repo.listItems({ includeSuperseded: true }),
-      memoryRevisions: () => db.memoryRevisions.toArray(),
+      memoryRevisions: () => this.repo.allMemoryRevisions(),
       activity: () => this.repo.recentActivity(ACTIVITY_LIMIT),
     };
     this.subs = SLICES.map((slice) =>

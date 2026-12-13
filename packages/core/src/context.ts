@@ -25,7 +25,7 @@ export interface ContextPackageOptions {
   includeSuggested?: boolean;
   /** Default 'excerpts'. */
   transcripts?: 'none' | 'excerpts' | 'full';
-  /** Default 24 000. */
+  /** Default 24 000. The title and the safety preamble are always kept, so a limit below about 500 characters can be exceeded. */
   maxChars?: number;
   title?: string;
   now?: Date;

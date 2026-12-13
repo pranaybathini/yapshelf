@@ -1,44 +1,23 @@
-import type { KnowledgeItem } from '@yapshelf/core/model';
-
 /**
- * Decision history from the supersede links in the items table. Mirrors the
- * `currentDecisions` contract in core/knowledge/decisions, which is not in this branch yet;
- * switch to it when it lands.
+ * Decision history for views that hold a plain list of items. Thin wrappers over core's
+ * knowledge/decisions, which owns the rules (loop guards, rejected and replaced items).
  */
-export interface DecisionEntry {
-  item: KnowledgeItem;
-  /** Oldest first, ending with `item`. */
-  history: KnowledgeItem[];
+import { currentDecisions as coreCurrent, decisionChain as coreChain, type DecisionEntry } from '@yapshelf/core/knowledge/decisions';
+import type { KnowledgeItem } from '@yapshelf/core/model';
+import { emptySnapshot, LibraryView } from '@yapshelf/core/snapshot';
+
+export type { DecisionEntry };
+
+function viewOf(items: Iterable<KnowledgeItem>): LibraryView {
+  return new LibraryView({ ...emptySnapshot(), items: [...items] });
 }
 
+/** The whole history `item` belongs to, oldest first. */
 export function decisionChain(byId: Map<string, KnowledgeItem>, item: KnowledgeItem): KnowledgeItem[] {
-  const chain = [item];
-  const seen = new Set([item.id]);
-  let cursor = item;
-  while (cursor.supersedes && !seen.has(cursor.supersedes)) {
-    const prev = byId.get(cursor.supersedes);
-    if (!prev) break;
-    chain.unshift(prev);
-    seen.add(prev.id);
-    cursor = prev;
-  }
-  cursor = item;
-  while (cursor.supersededBy && !seen.has(cursor.supersededBy)) {
-    const next = byId.get(cursor.supersededBy);
-    if (!next) break;
-    chain.push(next);
-    seen.add(next.id);
-    cursor = next;
-  }
-  return chain;
+  return coreChain(viewOf(byId.values()), item.id);
 }
 
-/** Current (not superseded, not rejected) decisions with their history, newest first. */
+/** Current (not replaced, not rejected) decisions with their history, newest first. */
 export function currentDecisions(items: KnowledgeItem[]): DecisionEntry[] {
-  const decisions = items.filter((i) => i.type === 'decision');
-  const byId = new Map(decisions.map((d) => [d.id, d]));
-  return decisions
-    .filter((d) => !d.supersededBy && d.review !== 'rejected')
-    .map((item) => ({ item, history: decisionChain(byId, item) }))
-    .sort((a, b) => b.item.updatedAt - a.item.updatedAt);
+  return coreCurrent(viewOf(items));
 }
