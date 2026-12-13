@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { IconButton, ToastProvider, useToast, visibleRange, VirtualListbox } from '../src/index';
+import { IconButton, Panel, ToastProvider, useToast, visibleRange, VirtualListbox } from '../src/index';
 
 describe('VirtualListbox', () => {
   it('renders only the visible window of a long list', () => {
@@ -69,5 +69,29 @@ describe('IconButton', () => {
   it('has an accessible name from its label', () => {
     render(<IconButton label="Delete conversation" icon={<svg />} />);
     expect(screen.getByRole('button', { name: 'Delete conversation' })).toBeTruthy();
+  });
+});
+
+describe('Panel', () => {
+  it('is a region named by its title', () => {
+    render(
+      <Panel title="Backup and import">
+        <p>Body</p>
+      </Panel>,
+    );
+    expect(screen.getByRole('region', { name: 'Backup and import' })).toBeTruthy();
+  });
+
+  it('keeps a name the caller gives and has none without a title', () => {
+    render(
+      <>
+        <Panel title="Shown title" aria-label="Given name" />
+        <Panel>
+          <p>Untitled</p>
+        </Panel>
+      </>,
+    );
+    expect(screen.getByRole('region', { name: 'Given name' })).toBeTruthy();
+    expect(screen.queryAllByRole('region')).toHaveLength(1);
   });
 });
