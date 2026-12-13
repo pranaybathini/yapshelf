@@ -72,7 +72,7 @@ export function SyncStatusLine() {
           </p>
         ) : (
           <p className="ys-muted">
-            Folder sync for MCP is off. <a href={href({ name: 'connections' })}>Set it up</a>
+            Folder sync for AI apps (MCP) is off. <a href={href({ name: 'connections' })}>Set it up</a>
           </p>
         )
       ) : null}

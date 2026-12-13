@@ -86,7 +86,7 @@ test.describe('web workspace', () => {
   test('offers backup and folder sync for MCP in Settings', async ({ page }) => {
     await loadDemo(page);
     await openSection(page, 'Settings');
-    await expect(page.getByRole('heading', { name: 'Folder sync for MCP' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Folder sync for AI apps (MCP)' })).toBeVisible();
     // Chromium has the File System Access API, so the web workspace offers the shared controller.
     await expect(page.getByRole('button', { name: 'Choose a folder' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Export backup/ })).toBeVisible();

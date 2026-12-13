@@ -16,7 +16,7 @@ export default function Privacy() {
           YapShelf keeps your conversations on your own device. It does not send them, or anything else about you, to the developer or
           to anyone else. There is no account, no YapShelf server, no analytics, no telemetry and no advertising. Data leaves your
           device only when you take an action that sends it somewhere you chose: exporting a file, connecting an AI client through
-          MCP, or turning on extraction with an AI provider you configure.
+          MCP, or choosing a folder for folder sync.
         </p>
 
         <h2 id="scope">What this policy covers</h2>
@@ -108,9 +108,9 @@ export default function Privacy() {
             returns and sends it to that client’s model provider as part of your chat, under that provider’s terms.
           </li>
           <li>
-            <strong>Extraction with an AI provider (opt-in).</strong> The built-in rules-based extraction runs offline. If you configure
-            an AI provider for extraction, the conversations you choose are sent to that provider, with your own key, under that
-            provider’s terms. Nothing is sent unless you set this up and start it.
+            <strong>Suggested knowledge.</strong> Suggestions come from built-in rules that run offline, on your device. Extraction
+            with an AI provider is not available yet; when it is, it will be off until you set up a provider with your own key, and
+            only the conversations you choose will be sent to it.
           </li>
         </ul>
 

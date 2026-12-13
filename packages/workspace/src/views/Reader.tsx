@@ -2,7 +2,7 @@ import { Badge, Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec
 import { roleHeading } from '@yapshelf/core/markdown';
 import type { KnowledgeItem } from '@yapshelf/core/model';
 import type { Conversation, Message } from '@yapshelf/core/schema';
-import { Copy, Download, ExternalLink, Highlighter, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Copy, Download, ExternalLink, Highlighter, Lightbulb, MoreHorizontal, Trash2 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssignMenu } from '../components/AssignMenu';
 import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
@@ -126,6 +126,12 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
               label="Conversation actions"
               placement="bottom-end"
               items={[
+                {
+                  id: 'find-knowledge',
+                  label: 'Suggest knowledge from this chat',
+                  icon: <Lightbulb />,
+                  onSelect: () => void actions.findKnowledge([c]).catch(() => undefined),
+                },
                 { id: 'copy', label: 'Copy as Markdown', icon: <Copy />, onSelect: () => void actions.copyMarkdown(c).catch(() => undefined) },
                 { id: 'export', label: 'Export Markdown file', icon: <Download />, onSelect: () => void actions.exportMarkdown(c).catch(() => undefined) },
                 { id: 'delete', label: 'Delete…', icon: <Trash2 />, danger: true, separatorBefore: true, onSelect: () => setConfirmDelete(true) },

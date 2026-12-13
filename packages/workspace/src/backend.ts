@@ -16,7 +16,7 @@ export interface WorkspaceBackend {
   capabilities: {
     /** The host can save the conversation open in a browser tab (extension only). */
     captureTabs: boolean;
-    /** The host can mirror the library to a local folder for the MCP server (extension only). */
+    /** The host can mirror the library to a local folder for the MCP server (needs the File System Access API). */
     folderSync: boolean;
   };
   folderSync?: FolderSyncController;

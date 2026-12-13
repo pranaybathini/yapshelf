@@ -4,7 +4,7 @@ import { getDb } from '@yapshelf/core/db';
 import { conversationId as toConversationId, PROVIDER_LABELS } from '@yapshelf/core/schema';
 import type { ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
 import { plural } from '../../ui/format';
-import { backupReminder, readPrefs, type BackupReminder } from '../../ui/prefs';
+import { backupReminder, readPrefs, setInlineHighlighter, type BackupReminder } from '../../ui/prefs';
 import { conversationHash, SETTINGS_HASH } from '../../ui/library-routes';
 import { askWorker, openLibrary } from '../../ui/runtime';
 import { ConversationPanel } from './ConversationPanel';
@@ -27,6 +27,7 @@ export function Popup() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [count, setCount] = useState<number | null>(null);
   const [reminder, setReminder] = useState<BackupReminder | null>(null);
+  const [inline, setInline] = useState<boolean | null>(null);
   // Bumped after a save so the project and highlight panel reloads.
   const [version, setVersion] = useState(0);
 
@@ -35,6 +36,7 @@ export function Popup() {
       try {
         const [n, prefs] = await Promise.all([getDb().conversations.count(), readPrefs(browser.storage.local)]);
         setCount(n);
+        setInline(prefs.inlineHighlighter);
         setReminder(backupReminder(n, prefs.lastBackupAt, Date.now()));
       } catch {
         setCount(null);
@@ -91,6 +93,20 @@ export function Popup() {
           <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> saves too
         </span>
       </footer>
+      {inline !== null && (
+        <label className="faint popup-pref">
+          <input
+            type="checkbox"
+            checked={inline}
+            onChange={(e) => {
+              const on = e.currentTarget.checked;
+              setInline(on);
+              void setInlineHighlighter(browser.storage.local, on);
+            }}
+          />
+          Show the Highlight button when I select text in a chat
+        </label>
+      )}
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import type { ItemPatch, NewItem, NewProject, SaveSummary } from '@yapshelf/core/db';
+import { planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
 import { exportAllZip, exportZipName } from '@yapshelf/core/export';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
@@ -80,6 +81,27 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
           return ids.length;
         },
         (n) => `${review === 'approved' ? 'Approved' : 'Rejected'} ${n === 1 ? 'one item' : `${n} items`}`,
+      ),
+    /**
+     * Runs the offline rules extractor over conversations and saves what it finds as
+     * suggestions for review. Nothing leaves the device.
+     */
+    findKnowledge: (conversations: Conversation[], projectId?: string) =>
+      run(
+        'look for knowledge',
+        async () => {
+          const plan = await planExtraction(conversations, await repo.listItems({ includeSuperseded: true }), rulesExtractor, { projectId });
+          let created = 0;
+          for (const input of plan.toCreate) {
+            const r = await repo.createItem(input, 'extractor');
+            if (!r.duplicate) created += 1;
+          }
+          return { created, duplicates: plan.duplicates + plan.toCreate.length - created, failed: plan.failed.length };
+        },
+        (r) =>
+          r.created === 0
+            ? 'No new knowledge found'
+            : `Found ${r.created === 1 ? 'one suggestion' : `${r.created} suggestions`} to review in Knowledge`,
       ),
     setStatus: (item: KnowledgeItem, status: 'open' | 'done') =>
       run('update', () => repo.updateItem(item.id, { status }), status === 'done' ? 'Marked done' : 'Reopened'),

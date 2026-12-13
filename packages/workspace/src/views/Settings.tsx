@@ -99,7 +99,7 @@ export function SettingsView({ theme, setTheme }: { theme: ThemeChoice; setTheme
           </div>
         </Panel>
 
-        <Panel title="Folder sync for MCP" id="folder-sync">
+        <Panel title="Folder sync for AI apps (MCP)" id="folder-sync">
           <FolderSyncPanel />
         </Panel>
 
@@ -107,7 +107,7 @@ export function SettingsView({ theme, setTheme }: { theme: ThemeChoice; setTheme
           <ul className="ys-prose-list">
             <li>Your library lives in this browser’s storage. YapShelf has no account and no server.</li>
             <li>Nothing you save is sent anywhere. Links and images inside conversations are never loaded automatically.</li>
-            <li>AI extraction is off unless you configure a provider with your own key; then only the conversations you choose are sent to it.</li>
+            <li>Suggested knowledge comes from rules that run on this device. No AI provider is called.</li>
             <li>Folder sync writes files to a folder you pick on this computer; nothing goes over the network.</li>
           </ul>
         </Panel>

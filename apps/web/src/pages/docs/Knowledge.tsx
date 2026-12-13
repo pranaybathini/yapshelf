@@ -39,7 +39,7 @@ export default function Knowledge() {
           <strong>You</strong>, by writing it or by highlighting a passage;
         </li>
         <li>
-          <strong>an extractor</strong>, the built-in rules or an AI provider you configured, including which one and which version;
+          <strong>an extractor</strong>, such as the built-in rules or an MCP client, including which one and which version;
         </li>
         <li>
           <strong>an AI client through MCP</strong>, including the client’s name;
@@ -80,9 +80,9 @@ export default function Knowledge() {
 
       <h2 id="extraction">Automatic extraction</h2>
       <p>
-        YapShelf can scan conversations and suggest decisions, questions, tasks and other items. The built-in extractor uses rules and
-        runs entirely offline. You can also configure an AI provider with your own key; then only the conversations you choose are
-        sent to that provider. Either way, results arrive as suggestions for review, and duplicates are skipped.
+        In the reader, “Suggest knowledge from this chat” scans the conversation for decisions, questions, tasks and other items. The
+        built-in extractor uses rules and runs entirely offline. Results arrive as suggestions for review, and duplicates are
+        skipped. Extraction with a language model you choose is planned.
       </p>
     </DocsLayout>
   );

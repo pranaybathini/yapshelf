@@ -70,9 +70,9 @@ export default function HowItWorks() {
 
         <h2 id="extraction">Automatic extraction</h2>
         <p>
-          YapShelf can suggest decisions, questions and tasks from a conversation. The built-in rules run offline. If you want a
-          language model to do it, you configure the provider and key yourself; only the conversations you choose are sent, to that
-          provider, and the results arrive as suggestions.
+          YapShelf can suggest decisions, questions and tasks from a conversation: choose “Suggest knowledge from this chat” in the
+          reader. The built-in rules run offline and the results arrive as suggestions for you to review. Using a language model you
+          choose, with your own key, is planned.
         </p>
 
         <h2 id="web">The web workspace</h2>

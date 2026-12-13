@@ -79,7 +79,7 @@ const GROUPS: { id: string; title: string; intro: string; features: Feature[] }[
       },
       {
         title: 'Extraction on your terms',
-        body: 'A built-in rules-based extractor runs offline. Extraction with a language model only runs with a provider and key you configure, on the conversations you choose.',
+        body: 'A built-in rules-based extractor runs offline, one conversation at a time. Extraction with a language model you choose is planned.',
         status: 'In development',
       },
     ],

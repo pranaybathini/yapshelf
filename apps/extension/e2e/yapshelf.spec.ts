@@ -163,7 +163,7 @@ test('shows backup and local folder sync settings', async ({ openLibrary }) => {
   await openSection(library, 'Settings');
   await expect(library).toHaveURL(/#\/settings$/);
   await expect(library.getByRole('region', { name: 'Backup and import' })).toBeVisible();
-  const sync = library.getByRole('region', { name: 'Folder sync for MCP' });
+  const sync = library.getByRole('region', { name: 'Folder sync for AI apps (MCP)' });
   await expect(sync).toContainText('yapshelf-library.json');
   await expect(sync).toContainText('yapshelf-inbox.json');
   await expect(sync.getByRole('button', { name: 'Choose a folder' })).toBeVisible();

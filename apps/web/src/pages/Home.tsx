@@ -148,7 +148,7 @@ export default function Home() {
             </div>
             <div>
               <dt>AI only where you invite it</dt>
-              <dd>Automatic extraction runs only with a provider and key you configure. Anything an AI writes waits for your review.</dd>
+              <dd>Suggestions come from rules that run offline. Anything an AI client saves through MCP waits for your review.</dd>
             </div>
             <div>
               <dt>Open source</dt>

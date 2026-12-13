@@ -35,7 +35,7 @@ export default function BackupAndSync() {
       </p>
       <p>Backups from Threadkeep, YapShelf’s earlier name, still import; they contain conversations only.</p>
 
-      <h2 id="folder-sync">Folder sync for MCP</h2>
+      <h2 id="folder-sync">Folder sync for AI apps (MCP)</h2>
       <Callout title="In development">
         <p>Folder sync arrives with the MCP server in version 0.2.0.</p>
       </Callout>
