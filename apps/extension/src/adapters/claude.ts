@@ -1,8 +1,8 @@
-import { claudeConversationToModel, type ClaudeConversation } from '@yapshelf/core/import/claude';
+import { claudeConversationToModel, currentBranch, type ClaudeConversation } from '@yapshelf/core/import/claude';
 import { cleanTitle, conversationId, type Conversation, type Message } from '@yapshelf/core/schema';
 import { firstLine, outermost, plainText, stripTitleSuffix } from './dom';
 import { elementToMarkdown } from './html-to-markdown';
-import { CaptureError, type PageContext, type ProviderAdapter } from './types';
+import { CaptureError, type PageContext, type ProviderAdapter, type StrategyResult } from './types';
 
 /**
  * Claude adapter.
@@ -57,7 +57,32 @@ function organizationIds(data: unknown): string[] {
 
 const UUID = /^[0-9a-fA-F-]{36}$/;
 
-async function fromPageData(ctx: PageContext): Promise<Conversation | null> {
+/** Messages on the current branch that produced no text (attachments only, tool calls). */
+export function claudeDroppedMessages(raw: ClaudeConversation, kept: number): string[] {
+  const onBranch = currentBranch(raw.chat_messages ?? [], raw.current_leaf_message_uuid ?? undefined).length;
+  const dropped = onBranch - kept;
+  if (dropped <= 0) return [];
+  return [
+    `${dropped === 1 ? '1 message' : `${dropped} messages`} had no text that could be saved (for example only a file or a tool call) and ${dropped === 1 ? 'was' : 'were'} left out.`,
+  ];
+}
+
+/**
+ * Claude's replies and your messages alternate. Two in a row from the same side means a
+ * message between them was not on the page (or could not be read).
+ */
+export function claudeDomGaps(messages: Pick<Message, 'role'>[]): string[] {
+  let missing = 0;
+  for (let i = 1; i < messages.length; i++) {
+    if (messages[i]!.role === messages[i - 1]!.role) missing++;
+  }
+  if (missing === 0) return [];
+  return [
+    `${missing === 1 ? '1 message seems' : `${missing} messages seem`} to be missing from the page, so this copy is incomplete. Scroll through the whole chat and save again, or import your Claude export for a full copy.`,
+  ];
+}
+
+async function fromPageData(ctx: PageContext): Promise<StrategyResult | null> {
   const sourceId = claudeAdapter.conversationIdFromUrl(ctx.url);
   if (!sourceId) return null;
   const orgs = organizationIds(await getJson(ctx, '/api/organizations')).filter((id) => UUID.test(id));
@@ -69,12 +94,14 @@ async function fromPageData(ctx: PageContext): Promise<Conversation | null> {
     if (!data || typeof data !== 'object') continue;
     const raw = data as ClaudeConversation;
     if (raw.uuid !== sourceId) continue;
-    return claudeConversationToModel(raw, ctx.now(), 'page-data');
+    const conversation = claudeConversationToModel(raw, ctx.now(), 'page-data');
+    if (!conversation) return null;
+    return { conversation, warnings: claudeDroppedMessages(raw, conversation.messages.length) };
   }
   return null;
 }
 
-function fromPageDom(ctx: PageContext): Conversation | null {
+function fromPageDom(ctx: PageContext): StrategyResult | null {
   const sourceId = claudeAdapter.conversationIdFromUrl(ctx.url);
   if (!sourceId) return null;
   const elements = outermost(Array.from(ctx.document.querySelectorAll(`${SELECTORS.user}, ${SELECTORS.assistant}`)));
@@ -99,7 +126,7 @@ function fromPageDom(ctx: PageContext): Conversation | null {
     );
   }
   const firstUser = messages.find((m) => m.role === 'user');
-  return {
+  const conversation: Conversation = {
     id: conversationId('claude', sourceId),
     provider: 'claude',
     sourceId,
@@ -111,6 +138,7 @@ function fromPageDom(ctx: PageContext): Conversation | null {
     messages,
     schemaVersion: 1,
   };
+  return { conversation, warnings: claudeDomGaps(messages) };
 }
 
 export const claudeAdapter: ProviderAdapter = {
@@ -127,4 +155,6 @@ export const claudeAdapter: ProviderAdapter = {
     { name: 'page-data', run: fromPageData },
     { name: 'page-dom', run: async (ctx) => fromPageDom(ctx) },
   ],
+  messageSelector: `${SELECTORS.user}, ${SELECTORS.assistant}`,
+  messageRole: (el) => (el.matches(SELECTORS.user) ? 'user' : 'assistant'),
 };

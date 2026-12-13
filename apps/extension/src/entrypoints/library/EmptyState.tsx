@@ -7,9 +7,9 @@ export function EmptyState({ onImport }: { onImport: () => void }) {
         <div className="card">
           <h2>Save chats as you go</h2>
           <p className="muted">
-            Open a conversation on ChatGPT or Claude, then click the Threadkeep button in the toolbar, or press{' '}
-            <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. To keep just a passage, select it and right-click
-            Save selection to Threadkeep.
+            Open a conversation on ChatGPT or Claude, then click the YapShelf button in the toolbar, or press{' '}
+            <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. To keep a decision, idea, question or note, select it,
+            right-click and choose Save to YapShelf as.
           </p>
         </div>
         <div className="card">

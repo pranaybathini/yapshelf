@@ -1,14 +1,23 @@
 import { firstLine } from '../adapters/dom';
+import { matchTarget } from '../highlights/match';
 import { providerForUrl } from '@yapshelf/core/hosts';
-import type { Repository } from '@yapshelf/core/db';
-import type {
-  CaptureResponse,
-  ContentRequest,
-  PageRequest,
-  ProbeResponse,
-  ProbeTabResponse,
-  SaveTabResponse,
-  SelectionResponse,
+import type { ItemPatch, Repository } from '@yapshelf/core/db';
+import { ModelValidationError, type HighlightType } from '@yapshelf/core/model';
+import {
+  captureWarningsSchema,
+  pageTargetSchema,
+  type CaptureResponse,
+  type ContentRequest,
+  type ContentToWorker,
+  type HighlightFromPageResponse,
+  type PageRequest,
+  type PageTargetInput,
+  type ProbeResponse,
+  type ProbeTabResponse,
+  type ResponseMap,
+  type SaveTabResponse,
+  type SelectionResponse,
+  type TargetResponse,
 } from './protocol';
 import {
   cleanTitle,
@@ -35,7 +44,7 @@ export interface ServiceDeps {
   randomId: () => string;
 }
 
-const RELOAD_MESSAGE = 'Reload the page and try again. Pages that were open before Threadkeep was installed need a reload.';
+const RELOAD_MESSAGE = 'Reload the page and try again. Pages that were open before YapShelf was installed need a reload.';
 
 type TabCheck =
   | { ok: true; provider: Provider; url?: URL }
@@ -81,6 +90,11 @@ export async function saveTab(deps: ServiceDeps, tabId: number): Promise<SaveTab
   if (!check.ok) {
     return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : 'Open a ChatGPT or Claude conversation to save it.' };
   }
+  return captureAndSave(deps, tabId, check.provider);
+}
+
+/** Asks the tab's content script for the open conversation, validates it and saves it. */
+async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provider): Promise<SaveTabResponse> {
   let response: CaptureResponse;
   try {
     response = await deps.sendToTab<CaptureResponse>(tabId, { type: 'tk:capture' });
@@ -97,13 +111,16 @@ export async function saveTab(deps: ServiceDeps, tabId: number): Promise<SaveTab
   } catch (error) {
     return { ok: false, error: error instanceof ValidationError ? error.message : 'The captured data was not valid.' };
   }
-  if (conversation.provider !== check.provider || conversation.kind !== 'conversation') {
+  if (conversation.provider !== provider || conversation.kind !== 'conversation') {
     return { ok: false, error: 'The captured conversation does not match this site.' };
   }
+  const parsedWarnings = captureWarningsSchema.safeParse(response.warnings ?? []);
+  const warnings = parsedWarnings.success ? parsedWarnings.data : [];
+  const complete = response.complete !== false && warnings.length === 0;
   try {
     const summary = await deps.repo.save([conversation]);
     const status = summary.added ? 'added' : summary.updated ? 'updated' : 'unchanged';
-    return { ok: true, id: conversation.id, title: conversation.title, messageCount: conversation.messages.length, status };
+    return { ok: true, id: conversation.id, title: conversation.title, messageCount: conversation.messages.length, status, complete, warnings };
   } catch {
     return { ok: false, error: 'Saving failed. Your browser may be out of storage space.' };
   }
@@ -161,17 +178,175 @@ export async function saveSelection(
   try {
     const valid = validateConversation(clip);
     await deps.repo.save([valid]);
-    return { ok: true, id: valid.id, title: valid.title, messageCount: 1, status: 'added' };
+    return { ok: true, id: valid.id, title: valid.title, messageCount: 1, status: 'added', complete: true, warnings: [] };
   } catch (error) {
     return { ok: false, error: error instanceof ValidationError ? error.message : 'Saving the clip failed.' };
   }
 }
 
-export async function handlePageRequest(deps: ServiceDeps, request: PageRequest) {
-  switch (request.type) {
-    case 'tk:probe-tab':
-      return probeTab(deps, request.tabId);
-    case 'tk:save-tab':
-      return saveTab(deps, request.tabId);
+// ---------------------------------------------------------------- highlights from a page
+
+const NOT_A_CHAT = 'Highlights can be saved on ChatGPT and Claude conversations.';
+
+/**
+ * Saves a highlight from the live page: captures and saves the conversation first (the
+ * same flow as the Save button), then finds the selected passage or message in the saved
+ * copy and anchors the highlight to it.
+ */
+export async function highlightFromTarget(
+  deps: ServiceDeps,
+  tabId: number,
+  highlightType: HighlightType,
+  target: PageTargetInput,
+  comment?: string,
+): Promise<HighlightFromPageResponse> {
+  const check = await checkTab(deps, tabId);
+  if (!check.ok) return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : NOT_A_CHAT };
+  const saved = await captureAndSave(deps, tabId, check.provider);
+  if (!saved.ok) return saved;
+  const conversation = await deps.repo.get(saved.id);
+  if (!conversation) return { ok: false, error: 'The conversation could not be saved.' };
+  const match = matchTarget(conversation, target);
+  if (!match.ok) return match;
+  try {
+    const { item, duplicate } = await deps.repo.highlight({
+      conversationId: conversation.id,
+      messageId: match.message.id,
+      type: highlightType,
+      passage: match.passage,
+      comment: comment?.trim() || undefined,
+    });
+    return { ok: true, item, duplicate, conversationId: conversation.id, complete: saved.complete, warnings: saved.warnings };
+  } catch (error) {
+    return failure(error);
   }
+}
+
+/** The right-click menu path: asks the page which message or passage is meant. */
+export async function highlightFromMenu(
+  deps: ServiceDeps,
+  tabId: number,
+  highlightType: HighlightType,
+  mode: 'selection' | 'clicked',
+): Promise<HighlightFromPageResponse> {
+  const check = await checkTab(deps, tabId);
+  if (!check.ok) return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : NOT_A_CHAT };
+  let response: TargetResponse;
+  try {
+    response = await deps.sendToTab<TargetResponse>(tabId, { type: 'ys:target', mode });
+  } catch {
+    return { ok: false, error: RELOAD_MESSAGE };
+  }
+  if (!response || typeof response !== 'object') return { ok: false, error: RELOAD_MESSAGE };
+  if (!response.ok) return { ok: false, error: response.error || 'Select text inside one message first.' };
+  const target = pageTargetSchema.safeParse(response.target);
+  if (!target.success) return { ok: false, error: 'The selection could not be read.' };
+  return highlightFromTarget(deps, tabId, highlightType, target.data);
+}
+
+export async function handleContentRequest(deps: ServiceDeps, tabId: number, request: ContentToWorker): Promise<HighlightFromPageResponse> {
+  switch (request.type) {
+    case 'ys:highlight-from-page':
+      return highlightFromTarget(deps, tabId, request.highlightType, request.target, request.comment);
+  }
+}
+
+// ---------------------------------------------------------------- extension page requests
+
+function failure(error: unknown): { ok: false; error: string } {
+  if (error instanceof ModelValidationError || error instanceof ValidationError) return { ok: false, error: error.message };
+  return { ok: false, error: 'Something went wrong. Your browser may be out of storage space.' };
+}
+
+type Handled<R extends PageRequest> = Promise<ResponseMap[R['type']]>;
+
+async function run<T>(fn: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await fn();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Every request an extension page can make. All writes go through the Repository. */
+export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps, request: R): Handled<R> {
+  const { repo } = deps;
+  const answer = async (): Promise<ResponseMap[keyof ResponseMap]> => {
+    switch (request.type) {
+      case 'tk:probe-tab':
+        return probeTab(deps, request.tabId);
+      case 'tk:save-tab':
+        return saveTab(deps, request.tabId);
+      case 'ys:projects-list': {
+        const [projects, counts] = await Promise.all([repo.listProjects({ includeArchived: request.includeArchived }), repo.projectCounts()]);
+        return { ok: true, projects: projects.map((p) => ({ ...p, conversationCount: counts.get(p.id) ?? 0 })) };
+      }
+      case 'ys:project-create':
+        return { ok: true, project: await repo.createProject({ name: request.name, description: request.description || undefined }) };
+      case 'ys:project-rename':
+        return { ok: true, project: await repo.updateProject(request.projectId, { name: request.name }) };
+      case 'ys:project-archive':
+        return { ok: true, project: await repo.setArchived(request.projectId, request.archived) };
+      case 'ys:project-delete':
+        await repo.deleteProject(request.projectId, { deleteItems: !request.keepKnowledge });
+        return { ok: true };
+      case 'ys:project-assign': {
+        const assigned = await repo.assign(request.projectId, request.conversationIds);
+        if (assigned === 0) return { ok: false, error: 'Save the conversation before adding it to a project.' };
+        return { ok: true, assigned };
+      }
+      case 'ys:project-unassign':
+        if (!(await repo.getProject(request.projectId))) return { ok: false, error: 'That project no longer exists.' };
+        await repo.unassign(request.projectId, request.conversationIds);
+        return { ok: true };
+      case 'ys:conversation-state': {
+        const [conversation, projectIds, items] = await Promise.all([
+          repo.get(request.conversationId),
+          repo.projectIdsFor(request.conversationId),
+          repo.listItems({ conversationId: request.conversationId }),
+        ]);
+        return {
+          ok: true,
+          saved: !!conversation,
+          projectIds,
+          highlightCount: items.filter((i) => i.origin === 'highlight').length,
+          itemCount: items.length,
+        };
+      }
+      case 'ys:highlight-create': {
+        const { item, duplicate } = await repo.highlight({
+          conversationId: request.conversationId,
+          messageId: request.messageId,
+          type: request.highlightType,
+          passage: request.passage,
+          comment: request.comment || undefined,
+          projectId: request.projectId,
+        });
+        return { ok: true, item, duplicate };
+      }
+      case 'ys:items-list':
+        return { ok: true, items: await repo.listItems({ conversationId: request.conversationId, includeSuperseded: request.includeSuperseded }) };
+      case 'ys:item-update': {
+        const { projectId, comment, ...rest } = request.patch;
+        const patch: ItemPatch = { ...rest };
+        if (comment !== undefined) patch.comment = comment || undefined;
+        if (projectId !== undefined) patch.projectId = projectId ?? undefined;
+        return { ok: true, item: await repo.updateItem(request.itemId, patch) };
+      }
+      case 'ys:item-delete':
+        await repo.deleteItem(request.itemId);
+        return { ok: true };
+      case 'ys:decision-supersede':
+        await repo.supersede(request.oldId, request.replacementId);
+        return { ok: true };
+      case 'ys:memory-get': {
+        const project = await repo.getProject(request.projectId);
+        if (!project) return { ok: false, error: 'That project no longer exists.' };
+        return { ok: true, memory: project.memory ?? '', revisions: await repo.memoryRevisions(request.projectId) };
+      }
+      case 'ys:memory-set':
+        return { ok: true, revision: await repo.setProjectMemory(request.projectId, request.content, 'user', request.note || undefined) };
+    }
+  };
+  return (await run(answer)) as ResponseMap[R['type']];
 }

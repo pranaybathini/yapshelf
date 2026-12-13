@@ -15,15 +15,17 @@
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
+    "@yapshelf/core": "workspace:*",
+    "@yapshelf/ui": "workspace:*",
+    "@yapshelf/workspace": "workspace:*",
+    "dexie": "^4.4.7",
     "fflate": "^0.8.4",
+    "minisearch": "^7.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2",
-    "zod": "^4.6.7",
-    "@yapshelf/core": "workspace:*",
-    "dexie": "^4.4.7",
-    "minisearch": "^7.2.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

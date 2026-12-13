@@ -32,6 +32,12 @@ importers:
       '@yapshelf/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@yapshelf/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@yapshelf/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       dexie:
         specifier: ^4.4.7
         version: 4.4.7

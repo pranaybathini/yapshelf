@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { getDb } from '@yapshelf/core/db';
+import { conversationId as toConversationId, PROVIDER_LABELS } from '@yapshelf/core/schema';
 import type { ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
-import { PROVIDER_LABELS } from '@yapshelf/core/schema';
 import { plural } from '../../ui/format';
+import { backupReminder, readPrefs, type BackupReminder } from '../../ui/prefs';
 import { askWorker, openLibrary } from '../../ui/runtime';
+import { ConversationPanel } from './ConversationPanel';
 
 type State =
   | { phase: 'loading' }
@@ -23,9 +25,20 @@ async function activeTabId(): Promise<number | undefined> {
 export function Popup() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [count, setCount] = useState<number | null>(null);
+  const [reminder, setReminder] = useState<BackupReminder | null>(null);
+  // Bumped after a save so the project and highlight panel reloads.
+  const [version, setVersion] = useState(0);
 
   const refreshCount = useCallback(() => {
-    getDb().conversations.count().then(setCount, () => setCount(null));
+    void (async () => {
+      try {
+        const [n, prefs] = await Promise.all([getDb().conversations.count(), readPrefs(browser.storage.local)]);
+        setCount(n);
+        setReminder(backupReminder(n, prefs.lastBackupAt, Date.now()));
+      } catch {
+        setCount(null);
+      }
+    })();
   }, []);
 
   useEffect(() => {
@@ -36,9 +49,7 @@ export function Popup() {
         setState({ phase: 'probe', tabId: -1, probe: { ok: false, reason: 'unsupported' } });
         return;
       }
-      const probe = await askWorker({ type: 'tk:probe-tab', tabId }).catch(
-        () => ({ ok: false, reason: 'unsupported' }) as const,
-      );
+      const probe = await askWorker({ type: 'tk:probe-tab', tabId }).catch(() => ({ ok: false, reason: 'unsupported' }) as const);
       setState({ phase: 'probe', tabId, probe });
     })();
   }, [refreshCount]);
@@ -51,6 +62,7 @@ export function Popup() {
       (): SaveTabResponse => ({ ok: false, error: 'Something went wrong. Try again.' }),
     );
     setState({ phase: 'done', tabId, probe, result });
+    setVersion((v) => v + 1);
     refreshCount();
   };
 
@@ -59,14 +71,16 @@ export function Popup() {
       <header>
         <span className="logo">
           <img src="/icon/32.png" alt="" />
-          Threadkeep
+          YapShelf
         </span>
         <span className="faint" data-testid="saved-count">
           {count === null ? '' : `${plural(count, 'chat')} saved`}
         </span>
       </header>
 
-      <CurrentTab state={state} onSave={save} />
+      {reminder && count !== null && <BackupBanner reminder={reminder} count={count} />}
+
+      <CurrentTab state={state} onSave={save} version={version} />
 
       <footer>
         <button type="button" className="btn" onClick={() => openLibrary()}>
@@ -80,7 +94,25 @@ export function Popup() {
   );
 }
 
-function CurrentTab({ state, onSave }: { state: State; onSave: () => void }) {
+function BackupBanner({ reminder, count }: { reminder: BackupReminder; count: number }) {
+  return (
+    <section className="notice notice-warn stack-tight" data-testid="backup-reminder" aria-label="Backup reminder">
+      <p style={{ margin: 0 }}>
+        {reminder.daysSince === null
+          ? `You have ${plural(count, 'chat')} saved and no backup yet.`
+          : `Your last backup was ${plural(reminder.daysSince, 'day')} ago.`}{' '}
+        Your library lives only in this browser, so keep a backup file somewhere safe.
+      </p>
+      <span>
+        <button type="button" className="btn btn-small" onClick={() => openLibrary('#/settings')} data-testid="backup-now">
+          Back up now
+        </button>
+      </span>
+    </section>
+  );
+}
+
+function CurrentTab({ state, onSave, version }: { state: State; onSave: () => void; version: number }) {
   if (state.phase === 'loading') {
     return <section className="current muted">Checking this tab…</section>;
   }
@@ -90,7 +122,7 @@ function CurrentTab({ state, onSave }: { state: State; onSave: () => void }) {
       <section className="current">
         {probe.reason === 'reload' ? (
           <p className="muted" style={{ margin: 0 }}>
-            Reload this page so Threadkeep can read it. Pages open before the extension was installed need one reload.
+            Reload this page so YapShelf can read it. Pages open before the extension was installed need one reload.
           </p>
         ) : (
           <>
@@ -153,6 +185,17 @@ function CurrentTab({ state, onSave }: { state: State; onSave: () => void }) {
           )}
         </div>
       )}
+      {result?.ok && !result.complete && (
+        <div className="notice notice-warn" role="alert" data-testid="partial-warning">
+          <strong>Some messages may be missing from this copy.</strong>
+          <ul className="warning-list">
+            {result.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ConversationPanel conversationId={toConversationId(probe.provider, probe.conversationId)} version={version} />
     </section>
   );
 }

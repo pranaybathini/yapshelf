@@ -1,22 +1,28 @@
 import { defineConfig } from 'wxt';
 
+// Every permission and host match is explained in PERMISSIONS.md. Keep the two in step.
 export default defineConfig({
   srcDir: 'src',
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'Threadkeep: save and search your AI chats',
-    short_name: 'Threadkeep',
+    name: 'YapShelf: save and organize your AI chats',
+    short_name: 'YapShelf',
     description:
-      'Save, search and export your ChatGPT and Claude conversations. Everything stays in your browser.',
+      'Save, search, highlight and organize your ChatGPT and Claude conversations into projects. Everything stays in your browser.',
     minimum_chrome_version: '120',
-    permissions: ['contextMenus'],
+    permissions: ['contextMenus', 'storage'],
     action: {
-      default_title: 'Threadkeep',
+      default_title: 'YapShelf',
     },
     commands: {
       'save-conversation': {
         suggested_key: { default: 'Alt+Shift+S' },
         description: 'Save the open conversation',
+      },
+      // No default key, so it never clashes with a site's own shortcuts. People who want
+      // one can set it in chrome://extensions/shortcuts.
+      'highlight-selection': {
+        description: 'Save the selected passage as a highlight',
       },
     },
     content_security_policy: {
