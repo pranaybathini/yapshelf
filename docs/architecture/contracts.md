@@ -113,3 +113,74 @@ export function syntheticLibrary(opts: { conversations: number; messagesPerConve
 
 `WorkspaceBackend` and `FolderSyncController` (see the file). The workspace exports
 `WorkspaceApp({ backend })` from `@yapshelf/workspace`.
+
+```ts
+export interface WorkspaceBackend {
+  repo: Repository;
+  platform: 'extension' | 'web';
+  capabilities: { captureTabs: boolean; folderSync: boolean };
+  folderSync?: FolderSyncController;
+  openExternal(url: string): void;
+  download(bytes: Uint8Array | string, fileName: string, mime: string): void;
+  copy(text: string): Promise<void>;
+
+  // Optional, added at integration. A host that leaves one out gets the default.
+  /** Parse an import file, e.g. in a Web Worker. Default: importFromBytes on the main thread. */
+  parseImport?(bytes: Uint8Array, fileName: string): Promise<ImportResult>;
+  /** Called after the user saved a backup or export (and after each folder sync in the extension). */
+  onBackup?(at: number): void;
+  /** Link that opens a conversation on its provider's site at one message; undefined if the host cannot. */
+  liveMessageUrl?(conversation: Conversation, messageId: string): string | undefined;
+}
+
+export interface FolderSyncController {
+  status(): Promise<FolderSyncStatus>;
+  choose(): Promise<FolderSyncStatus>;   // from a click: pick a folder
+  syncNow(): Promise<FolderSyncStatus>;  // from a click when status.needsPermission
+  disconnect(): Promise<void>;
+}
+```
+
+Which host provides what today:
+
+| Member | Extension (`apps/extension/src/workspace-backend.ts`) | Web (`apps/web/src/app/web-backend.ts`) |
+| --- | --- | --- |
+| `capabilities.captureTabs` | true | false |
+| `capabilities.folderSync` / `folderSync` | true when the browser has `showDirectoryPicker` | same |
+| `parseImport` | Web Worker | Web Worker |
+| `onBackup` | Records the time in `chrome.storage.local` for the popup's reminder | Not provided |
+| `liveMessageUrl` | `#yapshelf-msg=<id>` on the conversation's https link; the content script scrolls to it | Not provided (no content script) |
+
+## Folder sync — `@yapshelf/workspace/sync/folder`
+
+Folder sync is shared by every host in `packages/workspace/src/sync/` (`folder.ts`: the
+`FolderSync` controller and `browserDirectoryPicker`; `store.ts`: the folder handle and state in a
+small IndexedDB database). It uses only the File System Access API and IndexedDB, so it works in
+the extension's library page and in the web app (Chromium browsers). Each host passes its own
+repository, settings database (`yapshelf-extension` or `yapshelf-web-settings`) and picker.
+
+Each sync reads `yapshelf-inbox.json`, applies new entries with `applyInbox`, then writes
+`yapshelf-library.json` (a v2 backup plus `appliedInbox`). `start()` syncs on open, shortly after
+any change to the library database, and every 60 seconds while the page is visible; it never
+prompts for permission.
+
+## Inbox — `@yapshelf/core/inbox`
+
+`InboxEntry` is a discriminated union on `op`:
+
+- `create_item`: `item` with `type`, `content`, optional `title`, `projectId`, `conversationId`,
+  `messageId?` (with `conversationId`: the source message, so the item gets a real anchor),
+  `passage?` (with `messageId`: the exact quoted passage) and `tags`.
+- `update_item`: `itemId` and a non-empty `patch` of `title`, `content`, `status`, `tags`.
+  Applied only to items with `origin: 'mcp'`. A change to title, content or tags returns the item
+  to `review: 'suggested'`; a status change alone does not.
+- `create_project`: `project` with `name` and optional `description`.
+
+Everything applied from the inbox is created with origin `mcp`, and items start as `suggested`.
+The full file format is in [data-model.md](data-model.md#yapshelf-inboxjson).
+
+## MCP server — `apps/mcp`
+
+The server's `update_knowledge` tool writes `update_item` entries. It refuses items not created
+through MCP and rejected items, and for items the user approved it allows only a status change;
+the inbox rule above is the second, independent check in the browser.

@@ -1,0 +1,83 @@
+name: Bug report
+description: Something in YapShelf does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do **not** paste private conversation content here; describe it or use a small made-up example.
+        Security problems go through private vulnerability reporting instead (see SECURITY.md).
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of YapShelf?
+      options:
+        - Extension — saving a chat (popup or shortcut)
+        - Extension — highlights, context menu or jump to message
+        - Workspace — projects, knowledge, decisions, memory
+        - Workspace — search or context packages
+        - Import, export or backup
+        - Folder sync
+        - MCP server
+        - Web workspace (/app)
+        - Website
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: site
+    attributes:
+      label: AI site involved
+      options:
+        - Not related to a site
+        - ChatGPT (chatgpt.com)
+        - ChatGPT (chat.openai.com)
+        - Claude (claude.ai)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a Claude conversation with 40 messages
+        2. Click the YapShelf toolbar button and press Save
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Include any message YapShelf showed, word for word.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: YapShelf version or commit
+      placeholder: 0.2.0, or the commit you built from
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 on macOS 15
+    validations:
+      required: true
+  - type: textarea
+    id: mcp
+    attributes:
+      label: MCP details (if relevant)
+      description: AI client and version, the command or config you used (paths can be shortened), and the matching lines from yapshelf-mcp-audit.log (they hold ids, not content).
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: From the extension's service worker or library page (chrome://extensions → YapShelf → Inspect views). Remove any conversation text.
+      render: text

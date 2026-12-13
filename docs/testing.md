@@ -1,32 +1,100 @@
 # Testing
 
-| Layer | Command | What it covers |
+## Layers
+
+| Layer | Command | Runs where | What it covers |
+| --- | --- | --- | --- |
+| Types and lint | `pnpm typecheck && pnpm lint` | Anywhere | Strict TypeScript in every package; ESLint with React hook rules and no stray `console.log` |
+| Unit | `pnpm test` | Anywhere (Node) | Pure logic in every package: schemas and merge rules, export parsers, Markdown, search, context packages, extraction rules and LLM output parsing, decisions, the inbox rules, page adapters against fixture HTML, the worker's message validation, MCP formatting |
+| Integration | `pnpm test` (same run) | Anywhere | IndexedDB through `fake-indexeddb` (repository, v1 → v2 migration, backups, folder sync with an in-memory folder) and React screens in `happy-dom` (workspace, UI components, website pages) |
+| MCP over stdio | `pnpm --filter @yapshelf/mcp test` | Anywhere | `apps/mcp/tests/cli.test.ts` builds the server, starts it as a child process and talks MCP to it over stdin/stdout |
+| Performance bench | `pnpm --filter @yapshelf/core bench` | Anywhere | Search, context packages and knowledge functions on a synthetic 1,000-conversation library |
+| Browser (Playwright) | `pnpm build && pnpm e2e` | A machine with Chromium | The built extension in Chromium and the built website; see below |
+| Manual | [qa/browser-test-plan.md](qa/browser-test-plan.md) | Your machine, live sites | Everything Playwright cannot reach: live ChatGPT and Claude pages, context menus, folder permission prompts, real MCP clients |
+
+Unit and integration counts from the last `pnpm test` run (all passing):
+
+| Package | Test files | Tests |
 | --- | --- | --- |
-| Types and lint | `pnpm typecheck && pnpm lint` | Strict TypeScript, React hook rules, no stray console logs |
-| Unit | `pnpm test` | Export parsers (branches, hidden and tool messages, broken entries), page adapters against fixture HTML, the conversation schema and merge rule, Markdown output, zip import and export, IndexedDB storage, search, and the worker's save logic |
-| Browser | `pnpm build && pnpm e2e` | The built extension loaded in Chromium: manifest permissions, saving from the popup on ChatGPT and Claude pages, refusal while a reply is streaming, unsupported tabs, import, search, filters, Markdown download, delete, export and re-import, and selection to Markdown |
+| `@yapshelf/core` | 18 | 133 |
+| `@yapshelf/ui` | 5 | 196 |
+| `@yapshelf/workspace` | 6 | 46 |
+| `@yapshelf/extension` | 7 | 63 |
+| `@yapshelf/web` | 6 | 73 |
+| `@yapshelf/mcp` | 5 | 48 |
+| **Total** | **47** | **559** |
+
+Run one package with `pnpm --filter <name> test`, one file with
+`pnpm --filter <name> exec vitest run tests/unit/inbox.test.ts`.
+
+## Performance bench
+
+`pnpm --filter @yapshelf/core bench` (`packages/core/bench/library.perf.ts`) builds a synthetic
+library of 1,000 conversations, 30,000 messages, 5,000 items and 20 projects and times the core
+functions. Results from one run on December 13, 2026 (4 vCPU Intel Xeon @ 2.10 GHz, 16 GB RAM,
+Node 22.23.5, Linux x64; heap measured after forced GC):
+
+| Measurement | Result |
+| --- | --- |
+| Generate the synthetic library | 295 ms, heap +19.8 MB |
+| Snapshot as JSON (what folder sync writes) | 13.0 MB, stringify 50 ms |
+| Build `LibraryIndex` (36,000 documents), median of 4 | 1,161 ms (runs: 1,161 / 1,278 / 1,258 / 1,120 ms) |
+| Heap of one index | +60.8 MB |
+| Query latency over 1,250 queries (50 queries × 5 filters × 5 runs) | median 3.04 ms, p95 14.68 ms, max 64.03 ms |
+| Average hits per unfiltered query | 1,626 |
+| Upsert one conversation into the index | 3.15 ms |
+| Build `LibraryView` | 2.97 ms |
+| Context package, largest project (92 conversations, 456 items) | none 18.20 ms, excerpts 20.69 ms, full 26.62 ms (median); excerpts package 23,888 chars, truncated |
+| `draftProjectMemory` | 3.43 ms |
+| `currentDecisions` (all) | 2.84 ms, 1,678 decisions |
+| `findPossibleConflicts` (all) | 27.23 ms, 226 pairs |
+| `planExtraction` with the rules extractor, 1,000 conversations | 384 ms, 12,468 new items, 4 duplicates |
+
+Timings vary between machines and runs; compare against a run on the same machine.
+
+## Browser tests (Playwright)
+
+| Suite | Specs | What it does |
+| --- | --- | --- |
+| `apps/extension/e2e` | `extension.spec.ts`, `yapshelf.spec.ts` | Loads the built extension (`.output/chrome-mv3`) into a fresh Chromium profile. Checks the manifest's permissions; saving ChatGPT and Claude chats from the popup; refusal while a reply is streaming; unsupported tabs; import, search, filters, Markdown download, delete, export and restore; selection to Markdown; the YapShelf name; creating a project from the popup; saving a passage as a decision and jumping to it in the library; the backup reminder and how a backup hides it; backup and folder-sync settings; old library addresses. |
+| `apps/web/e2e` | `navigation.spec.ts`, `theme.spec.ts`, `app-demo.spec.ts` | Serves the built site with `vite preview` on 127.0.0.1:4173. Checks that every request stays on the site, navigation and docs pager, skip link, no sideways scroll at 360px, the 404 page, copy buttons, theme toggle and memory, and the `/app` workspace: demo data load and removal, keyboard search, importing a Claude export, backup and folder-sync settings. |
+
+The extension suite never contacts the real sites: `apps/extension/e2e/fixtures.ts` routes every
+request, answers chatgpt.com and claude.ai with recorded pages from the test fixtures, and
+aborts everything else.
+
+Run locally:
+
+```sh
+pnpm --filter @yapshelf/extension exec playwright install chromium   # once
+pnpm build
+pnpm e2e                    # both suites
+pnpm --filter @yapshelf/extension e2e   # one suite
+```
+
+`CHROME_PATH=/path/to/chrome` uses a specific Chrome for Testing build; `HEADED=1` shows the
+browser.
+
+These suites were **not run in the cloud build environment** used for this version, because no
+browser is installed there and downloading one is not allowed. Run them on your machine before a
+release.
 
 ## On GitHub
 
-The `CI` workflow runs typecheck, lint, unit tests, build and the store zip on pull requests
-only. The browser tests are in the `Browser tests` workflow, which runs only when started by
-hand from the Actions tab. Run it before each release.
-
-## How the browser tests stay offline
-
-`e2e/fixtures.ts` launches Chromium with the built extension and routes every `http(s)` request.
-Tests answer requests for chatgpt.com and claude.ai with recorded fixture pages from
-`tests/fixtures/data.ts`; every other request is aborted. The real sites are never contacted.
-
-To use a specific Chrome build, set `CHROME_PATH` to a Chrome for Testing binary. Set `HEADED=1`
-to watch the run.
+The `CI` workflow (`.github/workflows/ci.yml`) runs on pull requests: install with the frozen
+lockfile, typecheck, lint, unit tests, build and the store zip. The `Browser tests` workflow
+(`browser-tests.yml`) runs both Playwright suites and is started by hand from the Actions tab;
+run it before each release.
 
 ## What the tests cannot prove
 
-- The fixtures copy the structure of the ChatGPT and Claude pages as of December 2026. When either
-  site changes its markup or data format, capture can break even though the tests pass. Test on
-  the live sites before each release.
-- The right-click menu cannot be clicked by Playwright, so the browser tests check the page half
-  of a clip and the unit tests check saving it.
-- Very large real exports (thousands of conversations) are covered by a synthetic performance
-  test, not by a real export.
+- The fixtures copy the structure of the ChatGPT and Claude pages as of December 2026. When a
+  site changes its markup or data, capture can break while the tests still pass. Test on the live
+  sites before each release (the manual plan covers this).
+- Playwright cannot click Chrome's right-click menu or the keyboard command, so the browser
+  tests drive the page half of a highlight and the unit tests cover the worker half.
+- The folder picker and its permission prompt cannot be automated; folder sync is covered by
+  integration tests with an in-memory folder and by the manual plan.
+- Real MCP clients (Claude Desktop, Claude Code) are covered only by the manual plan; the stdio
+  test uses the SDK's client.
+- Very large real exports are covered by the synthetic bench, not by a real export.
