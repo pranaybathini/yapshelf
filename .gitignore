@@ -7,3 +7,6 @@ coverage/
 *.log
 .env*
 .DS_Store
+
+# Build output in every package
+**/dist/

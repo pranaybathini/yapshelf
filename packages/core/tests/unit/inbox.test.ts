@@ -1,5 +1,10 @@
 import { Repository, YapShelfDB } from '../../src/db';
 import { applyInbox, INBOX_FORMAT } from '../../src/inbox';
+import { parseChatGptExport } from '../../src/import/chatgpt';
+import { chatgptExport } from '../fixtures/data';
+
+const conv = parseChatGptExport(chatgptExport, 1).conversations[0]!;
+const file = (...entries: unknown[]) => ({ format: INBOX_FORMAT, version: 1, entries });
 
 let n = 0;
 const repo = () => new Repository(new YapShelfDB(`inbox-${n++}`));
@@ -32,5 +37,39 @@ describe('MCP inbox', () => {
 
   it('rejects a file that is not an inbox', async () => {
     expect((await applyInbox(repo(), { entries: 'x' }, new Set())).rejected).toHaveLength(1);
+  });
+
+  it('anchors an MCP item to the message and passage it names', async () => {
+    const r = repo();
+    await r.save([conv]);
+    const msg = conv.messages.find((m) => m.role === 'assistant')!;
+    const passage = msg.content.slice(0, 40);
+    const a = entry({ op: 'create_item', item: { type: 'decision', content: 'Use the quote hash', conversationId: conv.id, messageId: msg.id, passage } });
+    const res = await applyInbox(r, file(a), new Set());
+    expect(res.rejected).toEqual([]);
+    const [item] = await r.listItems();
+    expect(item).toMatchObject({ origin: 'mcp', review: 'suggested', anchor: { messageId: msg.id, scope: 'passage', quote: passage } });
+  });
+
+  it('sends an MCP item back for review when its text changes, but not for a status change', async () => {
+    const r = repo();
+    const { item } = await r.createItem({ type: 'task', content: 'Write the README', origin: 'mcp' });
+    await r.updateItem(item.id, { review: 'approved' });
+    await applyInbox(r, file(entry({ op: 'update_item', itemId: item.id, patch: { status: 'done' } })), new Set());
+    expect(await r.getItem(item.id)).toMatchObject({ status: 'done', review: 'approved' });
+    await applyInbox(r, file(entry({ op: 'update_item', itemId: item.id, patch: { content: 'Write the README and CONTRIBUTING' } })), new Set());
+    expect(await r.getItem(item.id)).toMatchObject({ content: 'Write the README and CONTRIBUTING', review: 'suggested' });
+  });
+
+  it('files an existing highlight into a project when it is saved again from that project', async () => {
+    const r = repo();
+    await r.save([conv]);
+    const msg = conv.messages[0]!;
+    const first = await r.highlight({ conversationId: conv.id, messageId: msg.id, type: 'idea' });
+    const project = await r.createProject({ name: 'Search' });
+    const again = await r.highlight({ conversationId: conv.id, messageId: msg.id, type: 'idea', projectId: project.id });
+    expect(again.duplicate).toBe(true);
+    expect(again.item.id).toBe(first.item.id);
+    expect((await r.getItem(first.item.id))!.projectId).toBe(project.id);
   });
 });

@@ -423,7 +423,15 @@ export class Repository {
     const human = origin === 'user' || origin === 'highlight';
     const contentHash = itemContentHash(input.type, content, input.conversationId);
     const existing = await this.db.items.where('contentHash').equals(contentHash).first();
-    if (existing && existing.review !== 'rejected') return { item: existing, duplicate: true };
+    if (existing && existing.review !== 'rejected') {
+      // Saving the same thing again from inside a project files the existing item there.
+      if (input.projectId && !existing.projectId) {
+        const filed = { ...existing, projectId: input.projectId, updatedAt: now };
+        await this.db.items.put(filed);
+        return { item: filed, duplicate: true };
+      }
+      return { item: existing, duplicate: true };
+    }
     const item = parseOrThrow(
       knowledgeItemSchema,
       {

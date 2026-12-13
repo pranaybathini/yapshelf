@@ -39,6 +39,10 @@ export const inboxEntrySchema = z.discriminatedUnion('op', [
       content: text(LIMITS_V2.itemContentLength),
       projectId: id.optional(),
       conversationId: z.string().min(3).max(260).optional(),
+      /** With conversationId: the message the item comes from, so it gets a real anchor. */
+      messageId: z.string().min(1).max(200).optional(),
+      /** With messageId: the exact passage quoted from that message. */
+      passage: z.string().max(LIMITS_V2.quoteLength).optional(),
       tags: z.array(text(LIMITS_V2.tagLength)).max(LIMITS_V2.tagsPerItem).optional(),
     }),
   }),
@@ -118,7 +122,10 @@ export async function applyInbox(repo: Repository, raw: unknown, alreadyApplied:
           const item = await repo.getItem(entry.itemId);
           if (!item) throw new ModelValidationError('Item not found');
           if (item.origin !== 'mcp') throw new ModelValidationError('MCP may only edit items it created');
-          await repo.updateItem(entry.itemId, entry.patch, 'mcp');
+          // A change to what the item says sends it back for review, so an AI client can never
+          // silently edit something the user approved.
+          const changesText = entry.patch.title !== undefined || entry.patch.content !== undefined || entry.patch.tags !== undefined;
+          await repo.updateItem(entry.itemId, changesText ? { ...entry.patch, review: 'suggested' } : entry.patch, 'mcp');
           break;
         }
         case 'create_project':

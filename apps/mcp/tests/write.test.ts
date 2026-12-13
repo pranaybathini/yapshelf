@@ -49,9 +49,11 @@ describe('save_knowledge', () => {
       client: 'test-client',
       item: { type: 'learning', title: 'WAL retention', projectId: EVENT_PROJECT, conversationId: EVENT_CONV, tags: ['postgres'] },
     });
-    expect(entry!.op === 'create_item' && entry!.item.content).toBe(
-      'Keep WAL segments long enough to cover the backup interval.\n\n> Keep 30 days of WAL segments.\n\nSource message: `evt-0001-m6`',
-    );
+    expect(entry!.op === 'create_item' && entry!.item).toMatchObject({
+      content: 'Keep WAL segments long enough to cover the backup interval.',
+      messageId: 'evt-0001-m6',
+      passage: 'Keep 30 days of WAL segments.',
+    });
   });
 
   it('reports a second identical save as already saved, against the inbox and the library', async () => {

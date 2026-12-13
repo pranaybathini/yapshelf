@@ -99,6 +99,8 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
           content,
           ...(input.projectId ? { projectId: input.projectId } : {}),
           ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+          ...(input.messageId ? { messageId: input.messageId } : {}),
+          ...(input.messageId && input.quote ? { passage: input.quote } : {}),
           ...(input.tags?.length ? { tags: input.tags } : {}),
         },
       });
@@ -273,8 +275,9 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
 }
 
 /**
- * Checks references against the library and builds the item's content. The inbox format has
- * no anchor fields, so a cited message and quote are kept in the content itself.
+ * Checks references against the library and builds the item's content. A cited message and
+ * passage travel as inbox fields and become a real anchor in YapShelf; a quote cited from a
+ * whole conversation (no message) has no anchor, so it is kept in the content.
  */
 function composeContent(lib: LoadedLibrary, input: SaveInput): string {
   const { view } = lib;
@@ -293,7 +296,6 @@ function composeContent(lib: LoadedLibrary, input: SaveInput): string {
     }
   }
   const parts = [input.content.trim()];
-  if (input.quote) parts.push(blockquote(input.quote));
-  if (message) parts.push(`Source message: ${code(message.id)}`);
+  if (input.quote && !message) parts.push(blockquote(input.quote));
   return parts.join('\n\n');
 }
