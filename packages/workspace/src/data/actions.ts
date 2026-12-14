@@ -128,14 +128,14 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
       run('save the highlight', () => repo.highlight(input), (r) => (r.duplicate ? 'Already highlighted' : 'Highlight saved')),
     createItem: (input: NewItem) => run('save', () => repo.createItem(input), (r) => (r.duplicate ? 'That item already exists' : 'Saved')),
     updateItem: (id: string, patch: ItemPatch, success = 'Saved') => run('save', () => repo.updateItem(id, patch), success),
-    review: (ids: string[], review: 'approved' | 'rejected') =>
+    review: (ids: string[], review: 'approved' | 'rejected' | 'suggested') =>
       run(
-        review === 'approved' ? 'approve' : 'reject',
+        review === 'approved' ? 'approve' : review === 'rejected' ? 'reject' : 'put back',
         async () => {
           for (const id of ids) await repo.updateItem(id, { review });
           return ids.length;
         },
-        (n) => `${review === 'approved' ? 'Approved' : 'Rejected'} ${n === 1 ? 'one item' : `${n} items`}`,
+        (n) => `${review === 'approved' ? 'Approved' : review === 'rejected' ? 'Rejected' : 'Put back in the queue:'} ${n === 1 ? 'one item' : `${n} items`}`,
       ),
     /**
      * Runs the offline rules extractor over conversations and saves what it finds as

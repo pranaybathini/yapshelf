@@ -1,7 +1,7 @@
-import { Badge, Button, Checkbox, EmptyState, Select, SplitView } from '@yapshelf/ui';
+import { Badge, Button, Checkbox, EmptyState, isTypingTarget, Kbd, Select, SplitView } from '@yapshelf/ui';
 import { KNOWLEDGE_TYPES, ORIGINS, REVIEW_STATES, type KnowledgeItem } from '@yapshelf/core/model';
 import { Check, Library, Plus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TypeBadge } from '../components/common';
 import { ItemFormDialog } from '../components/ItemDialogs';
 import { useActions, useLibrary } from '../context';
@@ -22,6 +22,7 @@ export function KnowledgeView({ selectedId, queue }: { selectedId?: string; queu
   const [limit, setLimit] = useState(PAGE);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
+  const [undo, setUndo] = useState<{ id: string; title: string }>();
 
   const suggested = useMemo(() => library.items.filter((i) => i.review === 'suggested'), [library.items]);
   const filtered = useMemo(
@@ -46,6 +47,57 @@ export function KnowledgeView({ selectedId, queue }: { selectedId?: string; queu
       else next.delete(id);
       return next;
     });
+
+  const open = (id: string | undefined) => navigate({ name: 'knowledge', queue: true, id }, { replace: true });
+  const index = selectedId ? page.findIndex((i) => i.id === selectedId) : -1;
+
+  // Keyboard triage: J/K or the arrows move, A approves, X rejects, U undoes the last one.
+  const latest = useRef({ page, index, queue, undo });
+  useEffect(() => {
+    latest.current = { page, index, queue, undo };
+  });
+  const lastKey = useRef({ key: '', at: 0 });
+  useEffect(() => {
+    if (!queue) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      const afterG = lastKey.current.key === 'g' && Date.now() - lastKey.current.at < 1500;
+      lastKey.current = { key: k, at: Date.now() };
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || afterG || isTypingTarget(e.target) || document.querySelector('[role="dialog"]')) return;
+      const { page: rows, index: at, undo: last } = latest.current;
+      if (k === 'j' || k === 'arrowdown') {
+        if (!rows.length) return;
+        e.preventDefault();
+        open(rows[Math.min(at + 1, rows.length - 1)]!.id);
+      } else if (k === 'k' || k === 'arrowup') {
+        if (!rows.length) return;
+        e.preventDefault();
+        open(rows[Math.max(at - 1, 0)]!.id);
+      } else if ((k === 'a' || k === 'x') && at >= 0) {
+        e.preventDefault();
+        const item = rows[at]!;
+        const next = rows[at + 1] ?? rows[at - 1];
+        void actions
+          .review([item.id], k === 'a' ? 'approved' : 'rejected')
+          .then(() => {
+            setUndo({ id: item.id, title: item.title });
+            open(next?.id);
+          })
+          .catch(() => undefined);
+      } else if (k === 'u' && last) {
+        e.preventDefault();
+        void actions
+          .review([last.id], 'suggested')
+          .then(() => {
+            setUndo(undefined);
+            open(last.id);
+          })
+          .catch(() => undefined);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [queue, actions]);
 
   const bulk = async (state: 'approved' | 'rejected') => {
     try {
@@ -92,6 +144,12 @@ export function KnowledgeView({ selectedId, queue }: { selectedId?: string; queu
           </div>
           {!queue ? <Checkbox label="Show replaced decisions" checked={showReplaced} onChange={(e) => setShowReplaced(e.target.checked)} /> : null}
         </div>
+        {queue && page.length ? (
+          <p className="ys-small ys-muted ys-queue-hint" aria-label="Keyboard shortcuts">
+            <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>A</Kbd> approve · <Kbd>X</Kbd> reject{undo ? <> · <Kbd>U</Kbd> undo “{undo.title.slice(0, 28)}”</> : null}
+            {index >= 0 ? ` · ${index + 1} of ${formatNumber(page.length)}` : ''}
+          </p>
+        ) : null}
         {queue && page.length ? (
           <div className="ys-bulk" role="group" aria-label="Bulk review">
             <Checkbox
@@ -195,7 +253,7 @@ function ItemRow({
         />
       ) : null}
       <div className="ys-item-row__body">
-        <a className="ys-item-row__title" href={href({ name: 'knowledge', id: item.id })} aria-current={selected ? 'true' : undefined}>
+        <a className="ys-item-row__title" href={href({ name: 'knowledge', id: item.id, queue })} aria-current={selected ? 'true' : undefined}>
           {item.title}
         </a>
         <span className="ys-item-row__meta">

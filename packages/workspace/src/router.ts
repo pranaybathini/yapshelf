@@ -49,7 +49,7 @@ export function parseHash(hash: string): Route {
       return { name: 'project', id: projectId, tab };
     }
     case 'knowledge':
-      if (id === 'review') return { name: 'knowledge', queue: true };
+      if (id === 'review') return { name: 'knowledge', queue: true, id: dec(sub) };
       return { name: 'knowledge', id: dec(id) };
     case 'search':
       return { name: 'search', q: params.get('q') ?? '' };
@@ -91,7 +91,7 @@ export function href(route: Route): string {
     case 'project':
       return `#/projects/${enc(route.id)}${route.tab === 'overview' ? '' : `/${route.tab}`}`;
     case 'knowledge':
-      return route.queue ? '#/knowledge/review' : `#/knowledge${route.id ? `/${enc(route.id)}` : ''}`;
+      return route.queue ? `#/knowledge/review${route.id ? `/${enc(route.id)}` : ''}` : `#/knowledge${route.id ? `/${enc(route.id)}` : ''}`;
     case 'search':
       return `#/search${route.q ? `?q=${enc(route.q)}` : ''}`;
     case 'context':
