@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { adapterFor, capture, probe } from '../adapters/capture';
+import { loadWholeChat } from '../adapters/load-all';
 import { selectionToMarkdown } from '../adapters/html-to-markdown';
 import { describeMessage, locateMessage, messageIdFromHash, selectionTarget } from '../adapters/locate';
 import { CaptureError, type PageContext } from '../adapters/types';
@@ -121,7 +122,10 @@ export default defineContentScript({
           sendResponse(ensureHighlighter().openPanel());
           return false;
         case 'tk:capture':
-          capture(context()).then(
+          // Older turns load as you scroll up; bring them in first so the whole chat is saved.
+          (adapter ? loadWholeChat(document, { messageSelector: adapter.messageSelector }).catch(() => undefined) : Promise.resolve())
+            .then(() => capture(context()))
+            .then(
             ({ conversation, complete, warnings }) => sendResponse({ ok: true, conversation, complete, warnings } satisfies CaptureResponse),
             (error: unknown) => {
               const known = error instanceof CaptureError || error instanceof ValidationError;

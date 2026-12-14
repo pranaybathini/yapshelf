@@ -45,7 +45,12 @@ export async function capture(ctx: PageContext): Promise<CaptureResult> {
     if (!result) continue;
     try {
       const conversation = validateConversation(result.conversation);
-      const warnings = result.warnings.slice(0, MAX_WARNINGS);
+      const warnings = [...result.warnings];
+      const first = conversation.messages.find((m) => m.role !== 'system');
+      if (conversation.kind === 'conversation' && first && first.role !== 'user') {
+        warnings.push('This chat starts with a reply, so its first messages were probably not loaded on the page. Scroll to the top and save again.');
+      }
+      warnings.splice(MAX_WARNINGS);
       return { conversation, complete: warnings.length === 0, warnings };
     } catch (error) {
       if (error instanceof ValidationError) lastValidation = error;
