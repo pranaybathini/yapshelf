@@ -216,3 +216,49 @@
   letter-spacing: revert;
   text-wrap: revert;
 }
+
+/* ------------------------------------------------------------------ quiet chrome around the workspace */
+
+.app--workspace .app-bar {
+  min-height: 48px;
+  background: var(--ys-bg);
+}
+.app--workspace .app-bar__label {
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-3);
+}
+
+/* One slim line each: no coloured side bars, no boxes. */
+.app-strip .demo-banner,
+.app-strip .app-error,
+.app-strip .app-ok,
+.app-strip .app-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ys-space-3);
+  margin: 0 0 var(--ys-space-2);
+  padding: var(--ys-space-1) var(--ys-space-3);
+  font-size: var(--ys-text-sm);
+  background: var(--ys-surface-2);
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+}
+.app-strip .demo-banner {
+  color: var(--ys-text-2);
+}
+.app-strip .demo-banner strong {
+  color: var(--ys-text);
+}
+.app-strip .app-error {
+  color: var(--ys-danger);
+  background: var(--ys-danger-soft);
+}
+.app-strip .app-ok {
+  color: var(--ys-text);
+}
+.app-strip:has(> :not(.app-status:empty)) {
+  padding: var(--ys-space-2) clamp(var(--ys-space-3), 3vw, var(--ys-space-5)) 0;
+  border-bottom: 0;
+  background: var(--ys-bg);
+}

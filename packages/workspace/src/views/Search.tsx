@@ -1,10 +1,11 @@
-import { EmptyState, Input, PageHeader, Select } from '@yapshelf/ui';
+import { Button, EmptyState, Input, PageHeader, Select } from '@yapshelf/ui';
 import { PROVIDERS, type Provider } from '@yapshelf/core/schema';
-import { Search as SearchIcon } from 'lucide-react';
+import { Bookmark, Search as SearchIcon, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { HighlightTerms, ProviderAvatar } from '../components/common';
 import { useLibrary } from '../context';
 import { createSearchIndex, SEARCH_ADAPTER, SEARCH_KINDS, type LibraryHit } from '../data/search-adapter';
+import { isSaved, removeSavedSearch, saveSearch, useSavedSearches } from '../data/saved-searches';
 import { snapshotOf } from '../data/store';
 import { formatNumber, providerLabel, typeLabel } from '../format';
 import { href, navigate } from '../router';
@@ -18,6 +19,8 @@ export function SearchView({ query }: { query: string }) {
   const [provider, setProvider] = useState<'' | Provider>('');
   const [projectId, setProjectId] = useState('');
   const deferred = useDeferredValue(text);
+  const saved = useSavedSearches();
+  const current = { query: text, provider: provider || undefined, projectId: projectId || undefined };
 
   useEffect(() => {
     input.current?.focus();
@@ -75,6 +78,44 @@ export function SearchView({ query }: { query: string }) {
           />
         </div>
       </form>
+
+      <div className="ys-saved">
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<Bookmark />}
+          disabled={!text.trim() || isSaved(current, saved)}
+          onClick={() => saveSearch(current)}
+        >
+          {isSaved(current, saved) ? 'Saved' : 'Save this search'}
+        </Button>
+        {saved.length ? (
+          <ul className="ys-saved__list" aria-label="Saved searches (on this device)">
+            {saved.map((q) => {
+              const label = [q.query, q.provider ? providerLabel(q.provider) : '', q.projectId ? library.projects.find((p) => p.id === q.projectId)?.name ?? '' : ''].filter(Boolean).join(' · ');
+              return (
+                <li key={q.id}>
+                  <button
+                    type="button"
+                    className="ys-saved__use"
+                    onClick={() => {
+                      setText(q.query);
+                      setProvider(q.provider ?? '');
+                      setProjectId(q.projectId ?? '');
+                      navigate({ name: 'search', q: q.query }, { replace: true });
+                    }}
+                  >
+                    {label}
+                  </button>
+                  <button type="button" className="ys-saved__remove" aria-label={`Remove saved search ${q.query}`} onClick={() => removeSavedSearch(q.id)}>
+                    <X />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
 
       <div aria-live="polite" className="ys-search-count">
         {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > LIMIT ? `, showing the first ${LIMIT}` : ''}` : '') : ''}

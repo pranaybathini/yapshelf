@@ -1,10 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cx } from './cx';
 import { textOf, type HastNode } from './markdown/hast';
 import { rehypeMarks, type MarkSpec } from './markdown/marks';
 import { remarkHtmlAsText, safeUrl } from './markdown/safety';
+import { canHighlight, languageOf, tokenize } from './markdown/syntax';
 
 export type { MarkSpec } from './markdown/marks';
 
@@ -21,6 +22,30 @@ export interface MarkdownProps {
   className?: string;
 }
 
+/** The fence's language and, when the block is plain text, its tokens. Blocks carrying highlights stay as they are. */
+function highlighted(children: ReactNode, code: string): { lang?: string; body: ReactNode } {
+  const only = Children.toArray(children)[0];
+  const props = isValidElement(only) ? (only.props as { className?: string; children?: ReactNode }) : undefined;
+  const lang = languageOf(props?.className);
+  if (!props || !lang || !canHighlight(lang) || typeof props.children !== 'string') return { lang, body: children };
+  return {
+    lang,
+    body: (
+      <code className={props.className}>
+        {tokenize(code + (props.children.endsWith('\n') ? '\n' : ''), lang).map((t, i) =>
+          t.kind ? (
+            <span key={i} className={`ys-syn ys-syn--${t.kind}`}>
+              {t.text}
+            </span>
+          ) : (
+            t.text
+          ),
+        )}
+      </code>
+    ),
+  };
+}
+
 function CodeBlock({ code, children, onCopy }: { code: string; children: ReactNode; onCopy: (code: string) => Promise<void> }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => {
@@ -28,20 +53,26 @@ function CodeBlock({ code, children, onCopy }: { code: string; children: ReactNo
     const t = setTimeout(() => setState('idle'), 2000);
     return () => clearTimeout(t);
   }, [state]);
+  const only = Children.toArray(children)[0];
+  const lang = languageOf(isValidElement(only) ? (only.props as { className?: string }).className : undefined);
+  const { body } = useMemo(() => highlighted(children, code), [children, code]);
   return (
     <div className="ys-md-code">
-      <button
-        type="button"
-        className="ys-md-code__copy"
-        onClick={() => onCopy(code).then(() => setState('copied'), () => setState('failed'))}
-      >
-        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
-        <span className="ys-visually-hidden"> code</span>
-      </button>
+      <div className="ys-md-code__bar">
+        <span className="ys-md-code__lang">{lang ?? 'code'}</span>
+        <button
+          type="button"
+          className="ys-md-code__copy"
+          onClick={() => onCopy(code).then(() => setState('copied'), () => setState('failed'))}
+        >
+          {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
+          <span className="ys-visually-hidden"> code</span>
+        </button>
+      </div>
       <span className="ys-visually-hidden" aria-live="polite">
         {state === 'copied' ? 'Code copied' : ''}
       </span>
-      <pre>{children}</pre>
+      <pre>{body}</pre>
     </div>
   );
 }
@@ -55,7 +86,8 @@ const defaultCopy = (text: string) => navigator.clipboard.writeText(text);
  * - links keep only http(s)/mailto, open in a new tab with rel="noopener noreferrer nofollow";
  * - images are never loaded (a remote image would tell a server you read the chat); the
  *   alt text is shown instead;
- * - code blocks get a copy button. No syntax highlighting, to stay light.
+ * - code blocks get a copy button and light syntax colours from a small built-in tokenizer
+ *   (text spans only, no HTML).
  */
 export const Markdown = memo(function Markdown({
   source,

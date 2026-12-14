@@ -23,13 +23,15 @@ export interface TooltipProps {
    */
   describe?: boolean;
   delay?: number;
+  /** Which side of the element it appears on. */
+  placement?: 'top' | 'right';
 }
 
 /**
  * Shows a short label on hover and on keyboard focus. Escape hides it (WCAG 1.4.13).
  * Never put interactive content or essential information only in a tooltip.
  */
-export function Tooltip({ label, children, describe = true, delay = 400 }: TooltipProps) {
+export function Tooltip({ label, children, describe = true, delay = 400, placement = 'top' }: TooltipProps) {
   const id = useId();
   const [pos, setPos] = useState<Position>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -47,7 +49,7 @@ export function Tooltip({ label, children, describe = true, delay = 400 }: Toolt
 
   const show = (el: HTMLElement, wait: number) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setPos(anchoredPosition(el.getBoundingClientRect(), 'top')), wait);
+    timer.current = setTimeout(() => setPos(anchoredPosition(el.getBoundingClientRect(), placement)), wait);
   };
   const hide = () => {
     clearTimeout(timer.current);
@@ -80,7 +82,7 @@ export function Tooltip({ label, children, describe = true, delay = 400 }: Toolt
       ) : null}
       {pos
         ? createPortal(
-            <span className="ys-tooltip" role="tooltip" aria-hidden="true" style={{ top: pos.top, left: pos.left }}>
+            <span className={placement === 'right' ? 'ys-tooltip ys-tooltip--right' : 'ys-tooltip'} role="tooltip" aria-hidden="true" style={{ top: pos.top, left: pos.left }}>
               {label}
             </span>,
             document.body,

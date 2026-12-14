@@ -11,6 +11,8 @@ export default defineConfig({
       'Save, search, highlight and organize your ChatGPT and Claude conversations into projects. Everything stays in your browser.',
     minimum_chrome_version: '120',
     permissions: ['contextMenus', 'storage'],
+    // Asked for only when someone exports a chat with its images (Export with images).
+    optional_host_permissions: ['https://images.openai.com/*', 'https://chatgpt.com/*', 'https://claude.ai/*'],
     action: {
       default_title: 'YapShelf',
     },

@@ -10,6 +10,8 @@ const LINK_HOSTS = new Set(['github.com', 'chromewebstore.google.com']);
 const JS_TEXT_HOSTS = new Set([
   ...LINK_HOSTS,
   'www.w3.org', // SVG and XML namespaces
+  'schemas.openxmlformats.org', // namespace names the Word (.docx) export must write; never requested
+  'purl.org', // Dublin Core namespace in the .docx document properties; never requested
   'react.dev', // React's error-message links
   'reactjs.org',
   'tinyurl.com', // Dexie's error messages

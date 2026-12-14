@@ -1,9 +1,10 @@
 import type { ItemPatch, NewItem, NewProject, SaveSummary } from '@yapshelf/core/db';
 import { planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
+import { exportConversationWithImages, imageUrls } from '@yapshelf/core/export-images';
 import { exportAllZip, exportZipName } from '@yapshelf/core/export';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
-import type { HighlightType, KnowledgeItem, Project } from '@yapshelf/core/model';
+import type { FolderFilter, HighlightType, KnowledgeItem, Project } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
 import type { ToastInput } from '@yapshelf/ui';
 import type { WorkspaceBackend } from '../backend';
@@ -60,11 +61,47 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
     saveMemory: (projectId: string, content: string, note?: string) =>
       run('save the memory', () => repo.setProjectMemory(projectId, content, 'user', note), 'Memory saved'),
 
+    // ------------------------------------------------------------ what you keep about a conversation
+    setFavorite: (ids: string[], favorite: boolean) =>
+      run(favorite ? 'add to favourites' : 'remove from favourites', () => repo.setFavorite(ids, favorite)),
+    archiveConversations: (ids: string[], archived: boolean) =>
+      run(archived ? 'archive' : 'restore', () => repo.archiveConversations(ids, archived), archived ? (ids.length === 1 ? 'Archived' : `Archived ${ids.length} conversations`) : 'Restored'),
+    addTags: (ids: string[], tags: string[]) => run('add the tag', () => repo.addTags(ids, tags)),
+    removeTag: (ids: string[], tag: string) => run('remove the tag', () => repo.removeTag(ids, tag)),
+    setNote: (id: string, note: string) => run('save the note', () => repo.setNote(id, note)),
+    toggleBookmark: (conversationId: string, messageId: string, label?: string) =>
+      run('change the bookmark', () => repo.toggleBookmark(conversationId, messageId, label)),
+    createFolder: (name: string, filter: FolderFilter) => run('save the folder', () => repo.createFolder({ name, filter }), (f) => `Saved folder “${f.name}”`),
+    renameFolder: (id: string, name: string) => run('rename the folder', () => repo.updateFolder(id, { name }), 'Folder renamed'),
+    updateFolder: (id: string, filter: FolderFilter) => run('update the folder', () => repo.updateFolder(id, { filter }), 'Folder updated'),
+    deleteFolder: (id: string) => run('delete the folder', () => repo.deleteFolder(id), 'Folder deleted'),
+    moveProject: (id: string, parentId: string | undefined) => run('move the project', () => repo.moveProject(id, parentId), 'Project moved'),
+
     // ------------------------------------------------------------ conversations
     deleteConversations: (ids: string[]) =>
       run('delete', () => repo.delete(ids), ids.length === 1 ? 'Conversation deleted' : `Deleted ${ids.length} conversations`),
     exportMarkdown: (c: Conversation) =>
       run('export', async () => backend.download(conversationToMarkdown(c), markdownFileName(c), 'text/markdown'), 'Markdown file saved'),
+    /** Markdown plus the pictures, as a zip. Needs the host's permission to fetch images. */
+    exportWithImages: async (c: Conversation) => {
+      const fetchImage = backend.fetchImage;
+      if (!fetchImage) throw new Error('This app cannot download images.');
+      if (imageUrls(c).length === 0) {
+        notify({ tone: 'info', title: 'This chat has no images', description: 'Use Export Markdown file instead.' });
+        return;
+      }
+      // Asked first, while the click is still fresh, because browsers only show the prompt then.
+      const allowed = (await backend.requestImageAccess?.()) ?? true;
+      if (!allowed) {
+        notify({ tone: 'error', title: 'Images were not downloaded', description: 'Allow access to the image sites and try again.' });
+        return;
+      }
+      return run('export with images', async () => {
+        const r = await exportConversationWithImages(c, fetchImage);
+        backend.download(r.zip, r.fileName, 'application/zip');
+        return r;
+      }, (r) => (r.failed ? `Saved ${r.saved} images. ${r.failed} could not be downloaded and stay as links.` : `Saved with ${r.saved} ${r.saved === 1 ? 'image' : 'images'}`));
+    },
     copyMarkdown: (c: Conversation) => run('copy', () => backend.copy(conversationToMarkdown(c)), 'Copied as Markdown'),
     copyText: (text: string, success = 'Copied') => run('copy', () => backend.copy(text), success),
 

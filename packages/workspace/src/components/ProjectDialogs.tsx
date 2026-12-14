@@ -1,7 +1,8 @@
-import { Button, Checkbox, ConfirmDialog, Dialog, Input, Textarea } from '@yapshelf/ui';
+import { Button, Checkbox, ConfirmDialog, Dialog, Input, Select, Textarea } from '@yapshelf/ui';
 import { projectSchema, type Project } from '@yapshelf/core/model';
 import { useId, useState, type FormEvent } from 'react';
-import { useActions } from '../context';
+import { useActions, useLibrary } from '../context';
+import { projectPath, withDescendants } from '../data/project-tree';
 
 const COLORS = projectSchema.shape.color.unwrap().options;
 type Color = (typeof COLORS)[number];
@@ -31,11 +32,15 @@ export function ProjectFormDialog({
 
 function ProjectForm({ onClose, project, onSaved }: { onClose: () => void; project?: Project; onSaved?: (p: Project) => void }) {
   const actions = useActions();
+  const library = useLibrary();
+  const [parentId, setParentId] = useState(project?.parentId ?? '');
   const [value, setValue] = useState<ProjectFormValue>({
     name: project?.name ?? '',
     description: project?.description ?? '',
     color: project?.color ?? 'moss',
   });
+  const blocked = project ? withDescendants(library.projects, project.id) : new Set<string>();
+  const parentChoices = library.projects.filter((p) => !p.archivedAt && !blocked.has(p.id));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -50,7 +55,8 @@ function ProjectForm({ onClose, project, onSaved }: { onClose: () => void; proje
     setBusy(true);
     try {
       const input = { name: value.name.trim(), description: value.description.trim() || undefined, color: value.color };
-      const saved = project ? await actions.updateProject(project.id, input) : await actions.createProject(input);
+      let saved = project ? await actions.updateProject(project.id, input) : await actions.createProject(input);
+      if ((parentId || undefined) !== (saved.parentId || undefined)) saved = await actions.moveProject(saved.id, parentId || undefined);
       onSaved?.(saved);
       onClose();
     } catch {
@@ -95,6 +101,13 @@ function ProjectForm({ onClose, project, onSaved }: { onClose: () => void; proje
           maxLength={2000}
           rows={3}
           onChange={(e) => setValue({ ...value, description: e.target.value })}
+        />
+        <Select
+          label="Inside"
+          hint="Optional. Nest this project under another."
+          value={parentId}
+          onChange={(e) => setParentId(e.target.value)}
+          options={[{ value: '', label: 'Top level' }, ...parentChoices.map((p) => ({ value: p.id, label: projectPath(library.projects, p.id) }))]}
         />
         <fieldset className="ys-fieldset">
           <legend id={legendId} className="ys-field__label">

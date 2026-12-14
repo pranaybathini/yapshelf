@@ -93,7 +93,7 @@ describe('host hooks', () => {
     const backend = makeBackend(repo, { platform: 'extension', liveMessageUrl });
     const user = userEvent.setup();
     const { unmount } = await renderApp(backend, `#/conversations/${encodeURIComponent(c.id)}`);
-    const aside = await screen.findByRole('complementary', { name: 'Highlights and knowledge' });
+    const aside = await screen.findByRole('complementary', { name: 'Conversation panel' });
     const open = await within(aside).findByRole('button', { name: /^Open on / });
     await user.click(open);
     expect(backend.opened).toEqual([`${c.url}#yapshelf-msg=${message.id}`]);
@@ -101,7 +101,7 @@ describe('host hooks', () => {
 
     // The web app cannot: no button.
     await renderApp(makeBackend(repo), `#/conversations/${encodeURIComponent(c.id)}`);
-    const webAside = await screen.findByRole('complementary', { name: 'Highlights and knowledge' });
+    const webAside = await screen.findByRole('complementary', { name: 'Conversation panel' });
     await within(webAside).findByRole('button', { name: 'Show in conversation' });
     expect(within(webAside).queryByRole('button', { name: /^Open on / })).toBeNull();
   });
@@ -138,7 +138,7 @@ describe('host hooks', () => {
     expect(article.textContent).toContain(conversationDates(withModel));
     expect(article.textContent).toMatch(/from an export file/);
     expect(within(article).getByText('test-model-1')).toBeTruthy();
-    const aside = await screen.findByRole('complementary', { name: 'Highlights and knowledge' });
+    const aside = await screen.findByRole('complementary', { name: 'Conversation panel' });
     expect(within(aside).getByText('Waiting for review')).toBeTruthy();
   });
 

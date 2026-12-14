@@ -23,7 +23,7 @@ No other API permissions are requested. In particular there is no `tabs`, `activ
 
 ## Host access
 
-There are no `host_permissions` and no optional host permissions.
+There are no `host_permissions`. The optional host permissions are `https://images.openai.com/*`, `https://chatgpt.com/*` and `https://claude.ai/*`, requested only when someone picks **Export with images (zip)** on a chat so the library page can download the pictures into the zip. Declining leaves everything else working.
 
 The content script is declared for exactly these matches (from `SUPPORTED_MATCHES` in
 `@yapshelf/core/hosts`):

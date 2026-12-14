@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 import '@yapshelf/ui/tokens.css';
 import '../../ui/styles.css';
 import './popup.css';
+import { initAppearance } from '@yapshelf/workspace/theme';
 import { Popup } from './Popup';
+
+// Same appearance as the library page (same extension origin).
+initAppearance();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

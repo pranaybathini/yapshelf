@@ -99,9 +99,12 @@ test('saves a selected passage as a decision and jumps back to it in the library
   await page.keyboard.press('Enter');
 
   const library = await openLibrary();
-  await openSection(library, 'Conversations');
+  await openSection(library, 'All conversations');
   await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
-  const aside = library.getByRole('complementary', { name: 'Highlights and knowledge' });
+  // Narrow windows keep the side panel closed until it is asked for.
+  const panelToggle = library.getByRole('button', { name: /highlights panel/ });
+  if ((await panelToggle.getAttribute('aria-pressed')) !== 'true') await panelToggle.click();
+  const aside = library.getByRole('complementary', { name: 'Conversation panel' });
   await expect(aside.getByRole('listitem')).toHaveCount(1);
   await expect(aside.getByRole('listitem')).toContainText('Decision');
   await aside.getByRole('listitem').getByRole('link').click();

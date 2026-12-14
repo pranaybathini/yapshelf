@@ -6,7 +6,7 @@ test.describe('theme', () => {
     await page.goto('/');
     await expect(page.locator('html')).not.toHaveAttribute('data-ys-theme');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg).toBe('rgb(20, 20, 19)');
+    expect(bg).toBe('rgb(23, 25, 31)');
   });
 
   test('the toggle switches theme and is remembered across pages', async ({ page }) => {
@@ -15,13 +15,13 @@ test.describe('theme', () => {
     const toggle = page.getByRole('button', { name: 'Switch to dark theme' });
     await expect(toggle).toBeEnabled();
     await toggle.click();
-    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'dark');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(20, 20, 19)');
+    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'midnight');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(23, 25, 31)');
 
     await page.goto('/docs/');
-    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'midnight');
     await page.getByRole('button', { name: 'Switch to light theme' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'light');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(247, 245, 240)');
+    await expect(page.locator('html')).toHaveAttribute('data-ys-theme', 'paper');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(248, 247, 243)');
   });
 });

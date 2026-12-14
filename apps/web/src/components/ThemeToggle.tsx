@@ -6,7 +6,8 @@ const CHANGE_EVENT = 'yapshelf-theme-change';
 
 function effectiveTheme(): Theme {
   const forced = document.documentElement.getAttribute('data-ys-theme');
-  if (forced === 'light' || forced === 'dark') return forced;
+  if (forced === 'midnight' || forced === 'dark') return 'dark';
+  if (forced === 'paper' || forced === 'light' || forced === 'sepia') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
@@ -30,9 +31,10 @@ export function ThemeToggle() {
   const label = theme === null ? 'Switch theme' : `Switch to ${next} theme`;
 
   const toggle = () => {
-    document.documentElement.setAttribute('data-ys-theme', next);
+    // Warm Paper and Midnight are the two themes the website offers; the app has all four.
+    document.documentElement.setAttribute('data-ys-theme', next === 'dark' ? 'midnight' : 'paper');
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(STORAGE_KEY, next === 'dark' ? 'dark' : 'light');
     } catch {
       // Storage can be blocked; the choice then lasts for this page only.
     }

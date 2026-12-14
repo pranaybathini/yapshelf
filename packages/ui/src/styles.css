@@ -1076,8 +1076,8 @@
   background: var(--ys-surface-2);
 }
 .ys-vlist__row.is-selected {
-  background: var(--ys-surface);
-  box-shadow: inset 3px 0 0 var(--ys-accent);
+  background: var(--ys-surface-2);
+  box-shadow: none;
 }
 .ys-vlist:focus-visible .ys-vlist__row.is-active {
   box-shadow: inset 0 0 0 2px var(--ys-accent);
@@ -1253,4 +1253,351 @@
 
 .ys-tooltip-anchor {
   display: contents;
+}
+
+/* ------------------------------------------------------------------ editorial layer
+ * Content first, interface second: soft neutral surfaces, hairlines instead of boxes, a serif
+ * for titles and reading, restrained motion. Loaded last so it refines the rules above.
+ */
+
+.ys-button,
+.ys-icon-button {
+  border-radius: var(--ys-radius);
+  font-weight: 540;
+  letter-spacing: -0.005em;
+}
+.ys-button--sm {
+  height: 28px;
+  border-radius: var(--ys-radius-sm);
+}
+.ys-button--md {
+  height: 34px;
+  padding: 0 var(--ys-space-4);
+}
+.ys-button--lg {
+  height: 42px;
+  font-size: var(--ys-text-md);
+}
+.ys-button--secondary {
+  background: var(--ys-surface);
+  border-color: var(--ys-border-strong);
+}
+.ys-button--secondary:hover:not(:disabled) {
+  background: var(--ys-surface-2);
+}
+.ys-input {
+  height: 36px;
+  border-radius: var(--ys-radius);
+  background: var(--ys-surface);
+}
+
+/* Shell and navigation: a quiet library, not a control panel. */
+.ys-shell {
+  transition: grid-template-columns var(--ys-dur) var(--ys-ease);
+}
+.ys-shell__sidebar {
+  background: var(--ys-surface-2);
+  border-right: 1px solid var(--ys-border);
+}
+.ys-sidebar {
+  gap: var(--ys-space-4);
+  padding: var(--ys-space-5) var(--ys-space-3) var(--ys-space-4);
+}
+.ys-sidebar__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ys-space-4);
+  padding: 0 var(--ys-space-1);
+}
+.ys-sidebar__list {
+  gap: 1px;
+}
+.ys-sidebar__list--secondary {
+  margin-top: auto;
+  padding-top: var(--ys-space-3);
+  border-top: 1px solid var(--ys-border);
+}
+.ys-sidebar__link {
+  height: 34px;
+  padding: 0 var(--ys-space-3);
+  gap: var(--ys-space-3);
+  font-size: var(--ys-text-md);
+  font-weight: 500;
+  color: var(--ys-text-2);
+  border-radius: var(--ys-radius-sm);
+  transition:
+    background-color var(--ys-dur-fast) var(--ys-ease),
+    color var(--ys-dur-fast) var(--ys-ease);
+}
+.ys-sidebar__link:hover {
+  color: var(--ys-text);
+  background: color-mix(in srgb, var(--ys-text) 5%, transparent);
+}
+.ys-sidebar__link.is-active {
+  color: var(--ys-text);
+  background: color-mix(in srgb, var(--ys-text) 8%, transparent);
+  box-shadow: none;
+  font-weight: 560;
+}
+.ys-sidebar__icon svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.6;
+}
+.ys-sidebar__link.is-active .ys-sidebar__icon {
+  color: var(--ys-accent);
+}
+.ys-sidebar__list--secondary .ys-sidebar__link {
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-3);
+}
+.ys-sidebar__count {
+  color: var(--ys-accent);
+  background: var(--ys-accent-soft);
+}
+
+/* Page headers: large, tight, serif. */
+.ys-page-header {
+  align-items: flex-end;
+  margin-bottom: var(--ys-space-6);
+}
+.ys-page-header__eyebrow {
+  display: none;
+}
+.ys-page-header__title {
+  font-family: var(--ys-font-display);
+  font-size: var(--ys-text-3xl);
+  font-weight: 560;
+  line-height: 1.08;
+  letter-spacing: var(--ys-tracking-title);
+}
+.ys-page-header__description {
+  margin-top: var(--ys-space-2);
+  font-size: var(--ys-text-lg);
+  color: var(--ys-text-2);
+}
+
+.ys-card {
+  border-radius: var(--ys-radius);
+  box-shadow: none;
+}
+.ys-badge {
+  font-weight: 600;
+}
+
+/* Tooltips with a side placement, used by the collapsed sidebar. */
+.ys-tooltip--right {
+  transform: translate(0, -50%);
+}
+.ys-tooltip {
+  letter-spacing: 0.01em;
+  box-shadow: var(--ys-shadow-1);
+}
+
+/* Menus and context menus fade in; reduced motion removes the animation through --ys-dur. */
+@keyframes ys-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+.ys-menu {
+  animation: ys-pop var(--ys-dur-fast) var(--ys-ease);
+}
+.ys-menu--context {
+  position: fixed;
+  z-index: 1100;
+  min-width: 220px;
+}
+
+/* Code blocks: header with language and copy, soft by default. */
+.ys-md-code {
+  border-radius: var(--ys-radius);
+  background: var(--ys-code-bg);
+  border: 1px solid var(--ys-code-border);
+  overflow: hidden;
+}
+.ys-md-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 0 var(--ys-space-4);
+  font-family: var(--ys-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--ys-text-3);
+}
+:root[data-ys-code='dark'] .ys-md-code__bar {
+  color: #a3a6b4;
+}
+.ys-md-code pre {
+  padding: var(--ys-space-2) var(--ys-space-4) var(--ys-space-4);
+  font-family: var(--ys-mono);
+  font-size: 0.86em;
+  line-height: 1.6;
+  color: var(--ys-code-text);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  tab-size: 2;
+}
+.ys-md-code__copy {
+  position: static;
+  height: 24px;
+  color: var(--ys-text-3);
+  background: transparent;
+  border-color: transparent;
+  opacity: 0;
+  transition: opacity var(--ys-dur-fast) var(--ys-ease);
+}
+:root[data-ys-code='dark'] .ys-md-code__copy {
+  color: #c6c8d4;
+}
+.ys-md-code:hover .ys-md-code__copy,
+.ys-md-code__copy:focus-visible {
+  opacity: 1;
+}
+.ys-syn--keyword {
+  color: var(--ys-syn-keyword);
+}
+.ys-syn--string {
+  color: var(--ys-syn-string);
+}
+.ys-syn--number {
+  color: var(--ys-syn-number);
+}
+.ys-syn--comment {
+  color: var(--ys-syn-comment);
+  font-style: italic;
+}
+.ys-syn--fn {
+  color: var(--ys-syn-fn);
+}
+
+/* Markdown set like an article. */
+.ys-markdown {
+  max-width: none;
+  font-size: var(--ys-read-size);
+  line-height: var(--ys-read-leading);
+  letter-spacing: -0.003em;
+  font-feature-settings: 'kern', 'liga', 'onum';
+  text-wrap: pretty;
+}
+.ys-markdown > * + * {
+  margin-top: var(--ys-read-gap);
+}
+.ys-markdown h1,
+.ys-markdown h2,
+.ys-markdown h3,
+.ys-markdown h4 {
+  font-family: var(--ys-font-reading);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+.ys-markdown h1 {
+  font-size: 1.55em;
+  margin-top: 1.6em;
+}
+.ys-markdown h2 {
+  font-size: 1.32em;
+  margin-top: 1.5em;
+}
+.ys-markdown h3 {
+  font-size: 1.12em;
+  margin-top: 1.3em;
+}
+.ys-markdown h4 {
+  font-size: 1em;
+  margin-top: 1.2em;
+}
+.ys-markdown ul,
+.ys-markdown ol {
+  padding-left: 1.35em;
+}
+.ys-markdown ul {
+  list-style: none;
+}
+.ys-markdown ul > li {
+  position: relative;
+}
+.ys-markdown ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.05em;
+  top: 0.72em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ys-accent-base);
+}
+.ys-markdown ol > li::marker {
+  color: var(--ys-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ys-markdown li + li {
+  margin-top: 0.35em;
+}
+.ys-markdown li > ul,
+.ys-markdown li > ol {
+  margin-top: 0.35em;
+}
+.ys-markdown blockquote {
+  padding: 0 0 0 1.1em;
+  font-style: italic;
+  color: var(--ys-text-2);
+  border-left: 2px solid var(--ys-accent-base);
+}
+.ys-markdown code {
+  font-family: var(--ys-mono);
+  font-size: 0.84em;
+  padding: 0.12em 0.4em;
+  background: color-mix(in srgb, var(--ys-text) 6%, transparent);
+  border: 0;
+  border-radius: 4px;
+}
+.ys-markdown .ys-md-code code {
+  padding: 0;
+  background: none;
+}
+.ys-markdown strong {
+  font-weight: 650;
+}
+.ys-markdown hr {
+  margin-block: 1.8em;
+  border-top: 1px solid var(--ys-border-strong);
+}
+.ys-md-table {
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+}
+.ys-md-table table {
+  width: 100%;
+  font-family: var(--ys-font);
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+.ys-md-table th {
+  font-weight: 600;
+  color: var(--ys-text-2);
+  background: var(--ys-surface-2);
+}
+.ys-md-table th,
+.ys-md-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--ys-border);
+}
+.ys-md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Rows of a long list: no separators between lines, a soft hover instead. */
+.ys-vlist__row {
+  border-bottom: 0;
+}
+.ys-vlist__row:hover,
+.ys-vlist__row.is-selected {
+  background: color-mix(in srgb, var(--ys-text) 4%, transparent);
 }

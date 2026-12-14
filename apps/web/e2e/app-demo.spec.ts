@@ -25,20 +25,26 @@ test.describe('web workspace', () => {
     await page.getByRole('button', { name: 'Load demo data' }).click();
     await expect(page.getByText('You are looking at demo data.')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Your shelf' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Your library' })).toBeVisible();
     // One main landmark: the workspace's.
     await expect(page.getByRole('main')).toHaveCount(1);
 
-    await openSection(page, 'Conversations');
-    await expect(page.getByText(`${DEMO_COUNT} conversations`)).toBeVisible();
+    await openSection(page, 'All conversations');
+    await expect(page.getByRole('listbox', { name: 'Conversations' })).toBeVisible();
+    await expect(page.getByText(`${DEMO_COUNT} conversations`, { exact: true })).toBeVisible();
     await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
-    await expect(page.getByRole('complementary', { name: 'Highlights and knowledge' })).toBeVisible();
+    // Narrow windows keep the side panel closed until it is asked for.
+    const panelToggle = page.getByRole('button', { name: /highlights panel/ });
+    if ((await panelToggle.getAttribute('aria-pressed')) !== 'true') await panelToggle.click();
+    await expect(page.getByRole('complementary', { name: 'Conversation panel' })).toBeVisible();
     // The workspace, its fonts and the conversation's Markdown load nothing from other hosts.
     expect(foreign).toEqual([]);
 
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
-    await expect(page.getByText(`${DEMO_COUNT} conversations`)).toBeVisible();
+    // The address is kept, so the same conversation is still open; the library behind it is intact.
+    await openSection(page, 'All conversations');
+    await expect(page.getByText(`${DEMO_COUNT} conversations`, { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove demo data' }).click();
     await expect(page.getByRole('heading', { name: 'Start your shelf' })).toBeVisible();
@@ -77,7 +83,7 @@ test.describe('web workspace', () => {
       buffer: Buffer.from(exportJson),
     });
     await expect(page.getByText(/From the Claude export: 1 new/)).toBeVisible();
-    await openSection(page, 'Conversations');
+    await openSection(page, 'All conversations');
     await expect(page.getByText('1 conversation', { exact: true })).toBeVisible();
     await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option', { name: /Imported in the browser/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Imported in the browser' })).toBeVisible();

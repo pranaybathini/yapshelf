@@ -1,11 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from './cx';
 
 export interface VirtualListboxProps {
   /** Accessible name of the list. */
   label: string;
   count: number;
-  rowHeight: number;
+  /** One height for every row, or a function when rows differ (e.g. a row that starts a date group). */
+  rowHeight: number | ((index: number) => number);
   /** Stable key for a row. */
   getKey: (index: number) => string;
   renderRow: (index: number, state: { active: boolean; selected: boolean }) => ReactNode;
@@ -13,6 +14,8 @@ export interface VirtualListboxProps {
   selectedIndex?: number;
   /** Called with Enter or a click. */
   onActivate: (index: number) => void;
+  /** Called with the X key on the active row, for bulk selection. */
+  onToggleSelect?: (index: number) => void;
   /** Rows rendered above and below the visible window. */
   overscan?: number;
   /**
@@ -30,6 +33,18 @@ export function visibleRange(scrollTop: number, viewport: number, rowHeight: num
   return { first, last };
 }
 
+/** Index of the row that contains `offset`, given row start offsets (offsets[count] is the total height). */
+function rowAt(offsets: readonly number[], offset: number): number {
+  let lo = 0;
+  let hi = offsets.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (offsets[mid]! <= offset) lo = mid;
+    else hi = mid - 1;
+  }
+  return Math.max(0, lo);
+}
+
 /**
  * A windowed listbox for long lists (thousands of conversations). Only visible rows are in
  * the DOM. Keyboard: the list is one tab stop; arrows, Page Up/Down, Home and End move the
@@ -43,6 +58,7 @@ export function VirtualListbox({
   renderRow,
   selectedIndex,
   onActivate,
+  onToggleSelect,
   overscan = 6,
   fallbackHeight = 640,
   className,
@@ -72,14 +88,27 @@ export function VirtualListbox({
   }
 
   const clamped = Math.min(Math.max(0, active), Math.max(0, count - 1));
-  const { first, last } = visibleRange(scrollTop, viewport, rowHeight, count, overscan);
+  const heightOf = typeof rowHeight === 'number' ? () => rowHeight : rowHeight;
+  const offsets = useMemo(() => {
+    const out = new Array<number>(count + 1);
+    out[0] = 0;
+    for (let i = 0; i < count; i++) out[i + 1] = out[i]! + heightOf(i);
+    return out;
+    // heightOf is rebuilt every render; rowHeight is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, rowHeight]);
+  const total = offsets[count] ?? 0;
+  const first = Math.max(0, rowAt(offsets, scrollTop) - overscan);
+  const last = Math.min(count, rowAt(offsets, scrollTop + viewport) + 1 + overscan);
+  const avg = count ? total / count : 1;
 
   const reveal = (index: number) => {
     const el = scroller.current;
     if (!el) return;
-    const top = index * rowHeight;
+    const top = offsets[index] ?? 0;
+    const bottom = offsets[index + 1] ?? top;
     if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + rowHeight > el.scrollTop + viewport) el.scrollTop = top + rowHeight - viewport;
+    else if (bottom > el.scrollTop + viewport) el.scrollTop = bottom - viewport;
     setScrollTop(el.scrollTop);
   };
 
@@ -91,7 +120,7 @@ export function VirtualListbox({
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!count) return;
-    const page = Math.max(1, Math.floor(viewport / rowHeight) - 1);
+    const page = Math.max(1, Math.floor(viewport / (avg || 1)) - 1);
     const map: Record<string, number> = {
       ArrowDown: clamped + 1,
       ArrowUp: clamped - 1,
@@ -103,6 +132,9 @@ export function VirtualListbox({
     if (e.key in map) {
       e.preventDefault();
       go(map[e.key]!);
+    } else if ((e.key === 'x' || e.key === 'X') && onToggleSelect && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      onToggleSelect(clamped);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onActivate(clamped);
@@ -120,7 +152,7 @@ export function VirtualListbox({
         aria-posinset={i + 1}
         aria-setsize={count}
         className={cx('ys-vlist__row', i === clamped && 'is-active', i === selectedIndex && 'is-selected')}
-        style={{ transform: `translateY(${i * rowHeight}px)`, height: rowHeight }}
+        style={{ transform: `translateY(${offsets[i]}px)`, height: heightOf(i) }}
         onClick={() => {
           setActive(i);
           onActivate(i);
@@ -142,7 +174,7 @@ export function VirtualListbox({
       onKeyDown={onKeyDown}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
     >
-      <div className="ys-vlist__spacer" style={{ height: count * rowHeight }}>
+      <div className="ys-vlist__spacer" style={{ height: total }}>
         {rows}
       </div>
     </div>

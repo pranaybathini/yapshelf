@@ -6,6 +6,7 @@ export { Badge, KnowledgeTypeBadge, KNOWLEDGE_TONES, Tag, type BadgeProps, type 
 export { Card, Panel, type CardProps, type PanelProps } from './Card';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { ConfirmDialog, Dialog, type ConfirmDialogProps, type DialogProps } from './Dialog';
+export { ContextMenu, type ContextMenuProps } from './ContextMenu';
 export { Menu, Popover, type MenuItem, type MenuProps, type MenuTriggerProps, type PopoverProps } from './Menu';
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { ToastProvider, useToast, type ToastInput, type ToastTone } from './Toast';

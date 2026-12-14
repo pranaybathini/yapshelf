@@ -51,7 +51,7 @@ test('saves a ChatGPT conversation from the popup and shows it in the library', 
   await expect(popup.getByTestId('save-result')).toContainText(/Updated|Already saved/);
 
   const library = await openLibrary();
-  await openSection(library, 'Conversations');
+  await openSection(library, 'All conversations');
   await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
   const reader = library.getByRole('article');
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Counting words in Python');
@@ -126,7 +126,7 @@ test('popup explains unsupported tabs', async ({ context, extensionId }) => {
 
 test('imports ChatGPT and Claude exports, searches, filters and exports everything', async ({ openLibrary }) => {
   const library = await openLibrary();
-  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
+  await expect(library.getByRole('heading', { level: 1, name: 'A quiet place for the conversations worth keeping.' })).toBeVisible();
 
   const chatgptZip = zipSync({ 'conversations.json': strToU8(JSON.stringify(chatgptExport)), 'chat.html': strToU8('<html/>') });
   await importFile(library, { name: 'chatgpt-export.zip', mimeType: 'application/zip', buffer: Buffer.from(chatgptZip) });
@@ -136,7 +136,7 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
   await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
   await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
 
-  await openSection(library, 'Conversations');
+  await openSection(library, 'All conversations');
   await expect(library.getByText('4 conversations', { exact: true })).toBeVisible();
   await library.getByRole('combobox', { name: 'Source' }).selectOption('claude');
   await expect(library.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -169,14 +169,14 @@ test('rejects files that are not exports, with a clear message', async ({ openLi
   await importFile(library, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(library.getByRole('alert')).toContainText('notes.txt is not a .zip or JSON file');
   await openSection(library, 'Home');
-  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
+  await expect(library.getByRole('heading', { level: 1, name: 'A quiet place for the conversations worth keeping.' })).toBeVisible();
 });
 
 test('downloads one conversation as Markdown, deletes one, then clears everything', async ({ openLibrary }) => {
   const library = await openLibrary();
   await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
   await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
-  await openSection(library, 'Conversations');
+  await openSection(library, 'All conversations');
   const list = library.getByRole('listbox', { name: 'Conversations' });
   await expect(list.getByRole('option')).toHaveCount(2);
   await list.getByRole('option', { name: /Trip plan for Lisbon/ }).click();
@@ -201,7 +201,7 @@ test('downloads one conversation as Markdown, deletes one, then clears everythin
   await dialog.getByRole('textbox').fill('delete my library');
   await dialog.getByRole('button', { name: 'Clear library' }).click();
   await openSection(library, 'Home');
-  await expect(library.getByRole('heading', { level: 1, name: 'Your shelf is empty' })).toBeVisible();
+  await expect(library.getByRole('heading', { level: 1, name: 'A quiet place for the conversations worth keeping.' })).toBeVisible();
 });
 
 test('restores from its own export file', async ({ openLibrary }) => {
@@ -218,9 +218,10 @@ test('restores from its own export file', async ({ openLibrary }) => {
   await dialog.getByRole('button', { name: 'Clear library' }).click();
   await expect(dialog).toHaveCount(0);
 
+  // The download is saved under a temporary name, so the result is matched without it.
   await library.getByLabel('Choose a file to import').setInputFiles(zipPath);
-  await expect(library.getByRole('status').filter({ hasText: /Imported yapshelf-export/ })).toContainText('2 new conversations');
-  await openSection(library, 'Conversations');
+  await expect(library.getByRole('status').filter({ hasText: /^Imported / })).toContainText('2 new conversations');
+  await openSection(library, 'All conversations');
   await expect(library.getByRole('listbox', { name: 'Conversations' }).getByRole('option')).toHaveCount(2);
 });
 

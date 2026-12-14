@@ -1,6 +1,7 @@
 import { Badge, Button, EmptyState, PageHeader } from '@yapshelf/ui';
 import { FolderKanban, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { projectRows } from '../data/project-tree';
 import { ProjectDot } from '../components/common';
 import { ProjectFormDialog } from '../components/ProjectDialogs';
 import { useLibrary, useView } from '../context';
@@ -14,7 +15,7 @@ export function ProjectsView() {
   const [creating, setCreating] = useState(false);
   const active = library.projects.filter((p) => !p.archivedAt);
   const old = library.projects.filter((p) => p.archivedAt);
-  const list = archived ? old : active;
+  const rows = useMemo(() => projectRows(archived ? old : active), [archived, old, active]);
 
   return (
     <div className="ys-page">
@@ -50,16 +51,16 @@ export function ProjectsView() {
           Archived <Badge>{old.length}</Badge>
         </a>
       </nav>
-      {list.length ? (
+      {rows.length ? (
         <ul className="ys-project-list">
-          {list.map((p) => {
+          {rows.map(({ project: p, depth, children }) => {
             const items = view.itemsFor(p.id).filter((i) => i.review === 'approved' && !i.supersededBy).length;
             return (
-              <li key={p.id}>
+              <li key={p.id} style={{ paddingInlineStart: `${depth * 22}px` }} data-depth={depth}>
                 <a className="ys-project-row" href={href({ name: 'project', id: p.id, tab: 'overview' })}>
                   <ProjectDot color={p.color} />
                   <span className="ys-project-row__body">
-                    <span className="ys-project-row__name">{p.name}</span>
+                    <span className="ys-project-row__name">{p.name}{children ? <span className="ys-project-row__kids"> · {plural(children, 'sub-project')}</span> : null}</span>
                     {p.description ? <span className="ys-project-row__desc">{p.description}</span> : null}
                   </span>
                   <span className="ys-project-row__meta">

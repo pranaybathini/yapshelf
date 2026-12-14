@@ -39,7 +39,11 @@ export function locateMessage(adapter: ProviderAdapter, doc: Document, node: Nod
 }
 
 export function describeMessage(adapter: ProviderAdapter, element: Element, index: number): MessageTarget {
-  const domMessageId = adapter.messageIdAttribute ? element.getAttribute(adapter.messageIdAttribute) || undefined : undefined;
+  const domMessageId = adapter.messageIdOf
+    ? adapter.messageIdOf(element) || undefined
+    : adapter.messageIdAttribute
+      ? element.getAttribute(adapter.messageIdAttribute) || undefined
+      : undefined;
   return {
     index,
     role: adapter.messageRole(element),
@@ -69,7 +73,10 @@ export function selectionTarget(adapter: ProviderAdapter, doc: Document, selecti
  */
 export function findMessageElement(adapter: ProviderAdapter, doc: Document, messageId: string, sourceId: string | null): Element | null {
   const all = messageElements(adapter, doc);
-  if (adapter.messageIdAttribute) {
+  if (adapter.messageIdOf) {
+    const byId = all.find((el) => adapter.messageIdOf!(el) === messageId);
+    if (byId) return byId;
+  } else if (adapter.messageIdAttribute) {
     const byId = all.find((el) => el.getAttribute(adapter.messageIdAttribute!) === messageId);
     if (byId) return byId;
   }

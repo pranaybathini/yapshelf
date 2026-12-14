@@ -1,0 +1,123 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
+import { ContextMeter, windowLabel } from '../src/components/ContextMeter';
+import { changedSince, LAST_EXPORT_KEY, lastExportAt, noteExport } from '../src/data/export-state';
+import { APPEARANCE_KEY } from '../src/theme';
+import { go, makeBackend, newRepo, renderApp, seedFixtures } from './helpers';
+
+describe('context meter', () => {
+  it('says it is an estimate and reports the share of the window', () => {
+    render(<ContextMeter tokens={12_800} window={128_000} />);
+    expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('10');
+    expect(screen.getByText(/≈ 12,800 tokens, 10% of 128K/)).toBeTruthy();
+    expect(screen.getByText(/Estimated/)).toBeTruthy();
+  });
+
+  it('warns near and over the limit', () => {
+    const { rerender } = render(<ContextMeter tokens={100_000} window={128_000} />);
+    expect(screen.getByText(/Close to the limit/)).toBeTruthy();
+    rerender(<ContextMeter tokens={200_000} window={128_000} />);
+    expect(screen.getByText(/Too long to paste whole/)).toBeTruthy();
+    expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  it('remembers the window you pick', async () => {
+    const user = userEvent.setup();
+    const { updateAppearance } = await import('../src/theme');
+    let picked = 0;
+    render(<ContextMeter tokens={10} window={128_000} onChange={(w) => { picked = w; updateAppearance({ contextWindow: w }); }} />);
+    await user.selectOptions(screen.getByLabelText('Context window size'), '200000');
+    expect(picked).toBe(200_000);
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY)!).contextWindow).toBe(200_000);
+    expect(windowLabel(1_000_000)).toBe('1M');
+  });
+});
+
+describe('incremental export', () => {
+  it('counts everything when nothing was exported yet, then only later changes', () => {
+    expect(lastExportAt()).toBeUndefined();
+    expect(changedSince({ savedAt: 5 }, undefined)).toBe(true);
+    noteExport(100);
+    expect(localStorage.getItem(LAST_EXPORT_KEY)).toBe('100');
+    expect(lastExportAt()).toBe(100);
+    expect(changedSince({ savedAt: 50 }, 100)).toBe(false);
+    expect(changedSince({ savedAt: 50, updatedAt: 150 }, 100)).toBe(true);
+    expect(changedSince({ savedAt: 200 }, 100)).toBe(true);
+  });
+
+  it('the Export Center exports only what changed, and remembers when', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    const backend = makeBackend(repo);
+    const user = userEvent.setup();
+    await renderApp(backend);
+    await go('#/export');
+    const scope = await screen.findByLabelText('Scope');
+    await user.selectOptions(scope, 'changed');
+    const status = await screen.findByText(/tokens \(estimate\)/);
+    expect(status.textContent).toMatch(/conversations?, .* words/);
+
+    await user.click(screen.getByRole('button', { name: /Download/ }));
+    await waitFor(() => expect(backend.downloads).toHaveLength(1));
+    expect(lastExportAt()).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText(/Nothing new or changed/)).toBeTruthy());
+    expect(screen.getByRole('button', { name: /Download/ }).hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('Insights', () => {
+  it('shows totals, sources and the longest conversations', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    await renderApp(makeBackend(repo));
+    await go('#/insights');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Insights' })).toBeTruthy();
+    const tiles = screen.getByText('Conversations', { selector: 'dt' }).closest('dl')!;
+    expect(within(tiles).getByText('Tokens')).toBeTruthy();
+    expect(screen.getByRole('list', { name: /saved in each of the last twelve months/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Longest conversations' })).toBeTruthy();
+    expect(screen.getByText(/Nothing is sent anywhere/)).toBeTruthy();
+  });
+
+  it('explains itself on an empty library', async () => {
+    await renderApp(makeBackend(newRepo()));
+    await go('#/insights');
+    expect(await screen.findByText('Nothing to measure yet')).toBeTruthy();
+  });
+});
+
+describe('saved searches', () => {
+  it('saves a search, reuses it, and removes it', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    const user = userEvent.setup();
+    await renderApp(makeBackend(repo));
+    await go('#/search');
+    const box = await screen.findByRole('searchbox', { name: 'Search' });
+    await user.type(box, 'closure');
+    await user.click(screen.getByRole('button', { name: 'Save this search' }));
+    expect(screen.getByRole('button', { name: 'Saved' }).hasAttribute('disabled')).toBe(true);
+    const list = screen.getByRole('list', { name: /Saved searches/ });
+    expect(JSON.parse(localStorage.getItem('yapshelf.savedSearches')!)).toHaveLength(1);
+
+    await user.clear(box);
+    await user.click(within(list).getByRole('button', { name: 'closure' }));
+    expect((box as HTMLInputElement).value).toBe('closure');
+
+    await user.click(screen.getByRole('button', { name: 'Remove saved search closure' }));
+    expect(screen.queryByRole('list', { name: /Saved searches/ })).toBeNull();
+  });
+
+  it('keeps one copy of the same search and ignores empty ones', async () => {
+    const { saveSearch, resetSavedSearches } = await import('../src/data/saved-searches');
+    saveSearch({ query: '  ' });
+    saveSearch({ query: 'Kafka' }, 1);
+    saveSearch({ query: 'kafka ' }, 2);
+    saveSearch({ query: 'kafka', provider: 'claude' }, 3);
+    resetSavedSearches();
+    const stored = JSON.parse(localStorage.getItem('yapshelf.savedSearches')!);
+    expect(stored.map((s: { query: string }) => s.query)).toEqual(['kafka', 'kafka']);
+  });
+});

@@ -1,27 +1,20 @@
 import { Button, ConfirmDialog, PageHeader, Panel } from '@yapshelf/ui';
 import { Download, FileArchive, Upload } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FolderSyncPanel } from '../components/SyncStatus';
 import { useActions, useLibrary } from '../context';
 import type { ImportSummary } from '../data/actions';
 import { lastBackupAt } from '../data/actions';
 import { formatDateTime, plural } from '../format';
-import type { ThemeChoice } from '../theme';
+import { AppearanceSettings } from '../components/AppearanceSettings';
 
-const THEMES: { value: ThemeChoice; label: string; hint: string }[] = [
-  { value: 'system', label: 'System', hint: 'Follow your device' },
-  { value: 'light', label: 'Light', hint: 'Paper' },
-  { value: 'dark', label: 'Dark', hint: 'Ink' },
-];
-
-export function SettingsView({ theme, setTheme }: { theme: ThemeChoice; setTheme: (t: ThemeChoice) => void }) {
+export function SettingsView() {
   const library = useLibrary();
   const actions = useActions();
   const fileInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [summary, setSummary] = useState<ImportSummary>();
   const [clearing, setClearing] = useState(false);
-  const themeName = useId();
   const last = lastBackupAt();
 
   const onFile = async (file: File | undefined) => {
@@ -41,23 +34,10 @@ export function SettingsView({ theme, setTheme }: { theme: ThemeChoice; setTheme
 
   return (
     <div className="ys-page ys-page--narrow">
-      <PageHeader eyebrow="Settings" title="Settings" />
+      <PageHeader title="Settings" description="How YapShelf looks, and how your library is kept safe." />
       <div className="ys-stack-lg">
-        <Panel title="Appearance">
-          <fieldset className="ys-fieldset">
-            <legend className="ys-field__label">Theme</legend>
-            <div className="ys-choice-row">
-              {THEMES.map((t) => (
-                <label key={t.value} className="ys-choice">
-                  <input type="radio" name={themeName} value={t.value} checked={theme === t.value} onChange={() => setTheme(t.value)} />
-                  <span>
-                    <span className="ys-choice__label">{t.label}</span>
-                    <span className="ys-choice__hint">{t.hint}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <Panel title="Appearance" id="appearance">
+          <AppearanceSettings />
         </Panel>
 
         <Panel title="Backup and import">

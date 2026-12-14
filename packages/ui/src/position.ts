@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
-export type Placement = 'bottom-start' | 'bottom-end' | 'top';
+export type Placement = 'bottom-start' | 'bottom-end' | 'top' | 'right';
 
 export interface Position {
   top: number;
@@ -15,6 +15,8 @@ export function anchoredPosition(rect: DOMRect, placement: Placement, gap = 6): 
   switch (placement) {
     case 'bottom-end':
       return { top: rect.bottom + gap, left: rect.right };
+    case 'right':
+      return { top: rect.top + rect.height / 2, left: rect.right + gap + 2 };
     case 'top':
       return { top: rect.top - gap, left: rect.left + rect.width / 2 };
     default:

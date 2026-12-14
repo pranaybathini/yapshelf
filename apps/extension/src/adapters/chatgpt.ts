@@ -11,10 +11,20 @@ import { CaptureError, type PageContext, type ProviderAdapter, type StrategyResu
  */
 
 const HOSTS = new Set(['chatgpt.com', 'chat.openai.com']);
-const CONVERSATION_PATH = /\/c\/([A-Za-z0-9-]{8,100})(?:\/|$)/;
+const CONVERSATION_PATH = /\/(c|share)\/([A-Za-z0-9-]{8,100})(?:\/|$)/;
+
+/** Messages as ChatGPT marked them before its 2026 layout change. Still matched in case it is shown again. */
+const LEGACY_MESSAGE = '[data-message-author-role][data-message-id]';
+/** Current layout: a user turn carries `data-accepted-prompt-id`, a reply carries `data-chatgpt-assistant-response`. */
+const USER_MESSAGE = '[data-accepted-prompt-id]';
+const ASSISTANT_MESSAGE = '[data-chatgpt-assistant-response]';
 
 export const SELECTORS = {
-  message: '[data-message-author-role][data-message-id]',
+  message: `${LEGACY_MESSAGE}, ${USER_MESSAGE}, ${ASSISTANT_MESSAGE}`,
+  user: USER_MESSAGE,
+  assistant: ASSISTANT_MESSAGE,
+  userBubble: '[data-user-message-bubble]',
+  responseBody: '[data-response-body]',
   stop: '[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"]',
   streaming: '.result-streaming',
   markdown: '.markdown',
@@ -58,6 +68,23 @@ export function chatgptGaps(doc: Document): string[] {
   return warnings;
 }
 
+type Role = Message['role'];
+
+function roleOf(el: Element): Role {
+  const legacy = el.getAttribute('data-message-author-role');
+  if (legacy) return legacy === 'user' ? 'user' : legacy === 'system' ? 'system' : legacy === 'tool' ? 'tool' : 'assistant';
+  return el.matches(SELECTORS.assistant) ? 'assistant' : 'user';
+}
+
+/** ChatGPT's id for a message. A reply can list more than one id; the first is its own. */
+export function messageIdOf(el: Element): string | null {
+  const direct = el.getAttribute('data-message-id') ?? el.getAttribute('data-accepted-prompt-id');
+  if (direct) return direct;
+  const body = el.getAttribute('data-response-body') ?? el.querySelector(SELECTORS.responseBody)?.getAttribute('data-response-body');
+  if (body) return body;
+  return el.getAttribute('data-chatgpt-search-message-ids')?.split(/\s+/)[0] || null;
+}
+
 function readMessages(doc: Document): Message[] {
   const elements = outermost(Array.from(doc.querySelectorAll(SELECTORS.message)));
   if (elements.length === 0) {
@@ -67,13 +94,13 @@ function readMessages(doc: Document): Message[] {
     );
   }
   return elements.map((el, i) => {
-    const role = el.getAttribute('data-message-author-role');
-    const id = el.getAttribute('data-message-id') ?? `message-${i + 1}`;
+    const role = roleOf(el);
+    const id = messageIdOf(el) ?? `message-${i + 1}`;
     let content: string;
     if (role === 'user') {
-      content = plainText(el);
+      content = plainText(el.querySelector(SELECTORS.userBubble) ?? el);
     } else {
-      const body = el.querySelector(SELECTORS.markdown) ?? el;
+      const body = el.querySelector(SELECTORS.responseBody) ?? el.querySelector(SELECTORS.markdown) ?? el;
       content = elementToMarkdown(body);
     }
     if (!content.trim()) {
@@ -81,7 +108,7 @@ function readMessages(doc: Document): Message[] {
     }
     return {
       id,
-      role: role === 'user' ? 'user' : role === 'system' ? 'system' : role === 'tool' ? 'tool' : 'assistant',
+      role,
       content,
       model: el.getAttribute('data-message-model-slug')?.slice(0, 100) || undefined,
     } satisfies Message;
@@ -91,7 +118,7 @@ function readMessages(doc: Document): Message[] {
 export const chatgptAdapter: ProviderAdapter = {
   provider: 'chatgpt',
   matches: (url) => HOSTS.has(url.hostname),
-  conversationIdFromUrl: (url) => CONVERSATION_PATH.exec(url.pathname)?.[1] ?? null,
+  conversationIdFromUrl: (url) => CONVERSATION_PATH.exec(url.pathname)?.[2] ?? null,
   title: (ctx) => stripTitleSuffix(ctx.document.title, ['ChatGPT']),
   assertReady(ctx) {
     if (ctx.document.querySelector(SELECTORS.stop) || ctx.document.querySelector(SELECTORS.streaming)) {
@@ -112,7 +139,7 @@ export const chatgptAdapter: ProviderAdapter = {
           sourceId,
           kind: 'conversation',
           title: cleanTitle(chatgptAdapter.title(ctx) || (firstUser ? firstLine(firstUser.content) : '')),
-          url: `https://chatgpt.com/c/${encodeURIComponent(sourceId)}`,
+          url: `https://chatgpt.com/${CONVERSATION_PATH.exec(ctx.url.pathname)?.[1] === 'share' ? 'share' : 'c'}/${encodeURIComponent(sourceId)}`,
           savedAt: ctx.now(),
           capturedVia: 'page-dom',
           messages,
@@ -123,6 +150,6 @@ export const chatgptAdapter: ProviderAdapter = {
     },
   ],
   messageSelector: SELECTORS.message,
-  messageIdAttribute: 'data-message-id',
-  messageRole: (el) => (el.getAttribute('data-message-author-role') === 'user' ? 'user' : 'assistant'),
+  messageIdOf,
+  messageRole: (el) => (roleOf(el) === 'user' ? 'user' : 'assistant'),
 };

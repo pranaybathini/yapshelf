@@ -1,41 +1,91 @@
-import { Badge, Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
+import { Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
 import { roleHeading } from '@yapshelf/core/markdown';
 import type { KnowledgeItem } from '@yapshelf/core/model';
 import type { Conversation, Message } from '@yapshelf/core/schema';
-import { Copy, Download, ExternalLink, Highlighter, Lightbulb, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookText, Bookmark, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Highlighter, Lightbulb, MessagesSquare, MoreHorizontal, PanelRightClose, PanelRightOpen, Search, Star, Trash2, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssignMenu } from '../components/AssignMenu';
 import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
 import { HighlightComposer, type HighlightDraft } from '../components/HighlightComposer';
-import { OpenAtMessage } from '../components/OpenAtMessage';
+import { ReaderPanel } from '../components/ReaderPanel';
 import { useActions, useBackend, useLibrary, useView } from '../context';
 import { placeHighlights } from '../data/highlights';
+import { useKept } from '../data/kept';
+import { noteOpened } from '../data/local-state';
 import { passageFromSelection } from '../data/selection';
-import { conversationDates, displayQuote, formatDateTime, plural, providerLabel, REVIEW_LABELS } from '../format';
+import { conversationDates, formatDateTime, plural, providerLabel } from '../format';
 import { href, navigate } from '../router';
+import { useAppearance, type ReadingMode } from '../theme';
 
 const PAGE = 150;
+/** Messages longer than this start collapsed, so one huge paste does not bury the chat. */
+export const LONG_MESSAGE = 1600;
+
+/** Indexes of messages whose text contains every word of the query (case-insensitive). */
+export function findMessages(messages: readonly Message[], query: string): number[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits: number[] = [];
+  messages.forEach((m, i) => {
+    const hay = m.content.toLowerCase();
+    if (words.every((w) => hay.includes(w))) hits.push(i);
+  });
+  return hits;
+}
+
+/** True while the window is at least this wide; used to decide whether the side panel sits beside the text. */
+function useWide(query = '(min-width: 1320px)'): boolean {
+  const [wide, setWide] = useState(() => (typeof matchMedia === 'function' ? matchMedia(query).matches : true));
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(query);
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [query]);
+  return wide;
+}
 
 export function Reader({ conversation: c, messageId }: { conversation: Conversation; messageId?: string }) {
   const library = useLibrary();
   const view = useView();
   const actions = useActions();
   const backend = useBackend();
+  const kept = useKept();
+  const [appearance, setAppearance] = useAppearance();
+  const wide = useWide();
   const transcript = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(PAGE);
   const [draft, setDraft] = useState<HighlightDraft>();
   const [floating, setFloating] = useState<{ top: number; left: number; draft: HighlightDraft }>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [unplaced, setUnplaced] = useState<Record<string, string[]>>({});
+  // Beside the text on wide screens (a saved preference); a drawer you open on narrow ones.
+  const [drawer, setDrawer] = useState(false);
+  const panelOpen = wide ? appearance.contextPanel : drawer;
+  const [mode, setMode] = useState<ReadingMode>(appearance.readingMode);
+  const [find, setFind] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const matches = useMemo(() => findMessages(c.messages, find), [c.messages, find]);
+  const current = matches.length ? matches[((cursor % matches.length) + matches.length) % matches.length] : undefined;
+  const matchSet = useMemo(() => new Set(matches), [matches]);
+  const togglePanel = () => (wide ? setAppearance({ contextPanel: !appearance.contextPanel }) : setDrawer((d) => !d));
+  const clean = mode === 'clean';
+
+  useEffect(() => noteOpened(c.id), [c.id]);
 
   const items = useMemo(() => (library.itemsByConversation.get(c.id) ?? []).filter((i) => i.review !== 'rejected'), [library.itemsByConversation, c.id]);
   const placed = useMemo(() => placeHighlights(c, items), [c, items]);
   const projects = view.projectIdsFor(c.id).map((id) => view.projectsById.get(id)).filter((p) => p !== undefined);
   const notInline = new Set(Object.values(unplaced).flat());
+  const favorite = kept.isFavorite(c.id);
+  const bookmarkedIds = useMemo(() => new Set((library.meta.get(c.id)?.bookmarks ?? []).map((b) => b.messageId)), [library.meta, c.id]);
+  const toggleBookmark = useCallback((m: Message) => void actions.toggleBookmark(c.id, m.id).catch(() => undefined), [actions, c.id]);
 
   // Jump to a message from a link (#/conversations/<id>?m=<messageId>).
   const targetIndex = messageId ? c.messages.findIndex((m) => m.id === messageId) : -1;
-  const visible = Math.max(shown, targetIndex + 1);
+  const visible = Math.max(shown, targetIndex + 1, (current ?? -1) + 1);
   useEffect(() => {
     if (!messageId) return;
     const el = transcript.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageId)}"]`);
@@ -43,6 +93,14 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
     el.scrollIntoView?.({ block: 'start' });
     el.focus({ preventScroll: true });
   }, [messageId, visible]);
+
+  // Scroll to the current find result.
+  useEffect(() => {
+    if (current === undefined) return;
+    const id = c.messages[current]?.id;
+    if (!id) return;
+    transcript.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'center' });
+  }, [current, c.messages]);
 
   const onReport = useCallback((message: string, missing: string[]) => {
     setUnplaced((prev) => {
@@ -82,13 +140,27 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
     [c.id],
   );
   const openItem = useCallback((id: string) => navigate({ name: 'knowledge', id }), []);
+  const copyMessage = useCallback((m: Message) => actions.copyText(m.content, 'Message copied').then(() => undefined), [actions]);
   const copyCode = useCallback((code: string) => actions.copyText(code, 'Code copied').then(() => undefined), [actions]);
+
+  const jumpTo = (id: string) => {
+    const index = c.messages.findIndex((m) => m.id === id);
+    if (index >= visible) setShown(index + 1);
+    // Wait for a message beyond the first page to be drawn before scrolling to it.
+    requestAnimationFrame(() => {
+      const el = transcript.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+      el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+    });
+    if (!wide) setDrawer(false);
+  };
 
   const showItem = (item: KnowledgeItem) => {
     const mark = transcript.current?.querySelector<HTMLElement>(`[data-mark-id="${CSS.escape(item.id)}"]`);
     if (mark) {
       mark.scrollIntoView?.({ block: 'center' });
       mark.focus();
+      if (!wide) setDrawer(false);
       return;
     }
     const msgId = placed.messageOf.get(item.id);
@@ -96,142 +168,165 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
   };
 
   return (
-    <article className="ys-reader" aria-labelledby="ys-reader-title">
-      <header className="ys-reader__header">
-        <div className="ys-reader__eyebrow">
-          <ProviderAvatar provider={c.provider} />
-          <span>
-            {providerLabel(c.provider)}
-            {c.kind === 'clip' ? ' clip' : ''} · {plural(c.messages.length, 'message')}
-          </span>
-        </div>
-        <h1 id="ys-reader-title" className="ys-reader__title">
-          {c.title}
-        </h1>
-        <p className="ys-reader__dates">{conversationDates(c)}</p>
-        <div className="ys-reader__toolbar">
-          <div className="ys-reader__projects" aria-label="Projects">
-            {projects.map((p) => (
-              <ProjectTag key={p.id} project={p} onRemove={() => void actions.unassign(p.id, [c.id]).catch(() => undefined)} />
-            ))}
-            <AssignMenu conversationId={c.id} />
-          </div>
-          <div className="ys-button-row">
-            {c.url ? (
-              <Button size="sm" variant="ghost" icon={<ExternalLink />} onClick={() => backend.openExternal(c.url!)}>
-                Open original
-              </Button>
+    <article className={`ys-reader ys-reader--${mode}`} aria-labelledby="ys-reader-title">
+      <div className="ys-reader__bar">
+        <a className="ys-reader__back" href={href({ name: 'conversations' })}>
+          <ArrowLeft aria-hidden="true" /> All conversations
+        </a>
+        <div className="ys-reader__bar-actions">
+          <div className="ys-find" role="search" aria-label="Find in this conversation">
+            <Search className="ys-find__icon" aria-hidden="true" />
+            <input
+              className="ys-find__input"
+              type="text"
+              placeholder="Find in chat"
+              aria-label="Find in this conversation"
+              value={find}
+              onChange={(e) => {
+                setFind(e.currentTarget.value);
+                setCursor(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  setCursor((n) => n + (e.shiftKey ? -1 : 1));
+                } else if (e.key === 'Escape') {
+                  setFind('');
+                }
+              }}
+            />
+            {find.trim() ? (
+              <>
+                <span className="ys-find__count" role="status" aria-live="polite">
+                  {matches.length ? `${matches.indexOf(current!) + 1} of ${matches.length}` : 'No matches'}
+                </span>
+                <IconButton size="sm" label="Previous match" icon={<ChevronUp />} disabled={!matches.length} onClick={() => setCursor((n) => n - 1)} />
+                <IconButton size="sm" label="Next match" icon={<ChevronDown />} disabled={!matches.length} onClick={() => setCursor((n) => n + 1)} />
+                <IconButton size="sm" label="Clear search" icon={<X />} onClick={() => setFind('')} />
+              </>
             ) : null}
-            <Menu
-              label="Conversation actions"
-              placement="bottom-end"
-              items={[
-                {
-                  id: 'find-knowledge',
-                  label: 'Suggest knowledge from this chat',
-                  icon: <Lightbulb />,
-                  onSelect: () => void actions.findKnowledge([c]).catch(() => undefined),
-                },
-                { id: 'copy', label: 'Copy as Markdown', icon: <Copy />, onSelect: () => void actions.copyMarkdown(c).catch(() => undefined) },
-                { id: 'export', label: 'Export Markdown file', icon: <Download />, onSelect: () => void actions.exportMarkdown(c).catch(() => undefined) },
-                { id: 'delete', label: 'Delete…', icon: <Trash2 />, danger: true, separatorBefore: true, onSelect: () => setConfirmDelete(true) },
-              ]}
-              renderTrigger={(props) => <IconButton {...props} label="More actions" icon={<MoreHorizontal />} size="sm" />}
-            />
+          </div>
+          <div className="ys-segmented" role="group" aria-label="Reading mode">
+            <button type="button" aria-pressed={!clean} onClick={() => setMode('conversation')}>
+              <MessagesSquare aria-hidden="true" /> Conversation
+            </button>
+            <button type="button" aria-pressed={clean} onClick={() => setMode('clean')}>
+              <BookText aria-hidden="true" /> Clean
+            </button>
+          </div>
+          <IconButton
+            label={favorite ? 'Remove from favourites' : 'Add to favourites'}
+            icon={<Star className={favorite ? 'ys-star is-on' : 'ys-star'} />}
+            size="sm"
+            aria-pressed={favorite}
+            onClick={() => kept.toggleFavorite(c.id)}
+          />
+          <IconButton
+            label={panelOpen ? 'Hide highlights panel' : 'Show highlights panel'}
+            icon={panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
+            size="sm"
+            aria-pressed={panelOpen}
+            onClick={togglePanel}
+          />
+        </div>
+      </div>
+
+      <div className={`ys-reader__body${panelOpen ? '' : ' is-aside-hidden'}${panelOpen && !wide ? ' is-drawer' : ''}`}>
+        <div className="ys-reader__main">
+          <header className="ys-reader__header">
+            <div className="ys-reader__eyebrow">
+              <ProviderAvatar provider={c.provider} />
+              <span>
+                {providerLabel(c.provider)}
+                {c.kind === 'clip' ? ' clip' : ''}
+              </span>
+            </div>
+            <h1 id="ys-reader-title" className="ys-reader__title">
+              {c.title}
+            </h1>
+            <p className="ys-reader__dates">
+              {conversationDates(c)} {plural(c.messages.length, 'message')}.
+            </p>
+            <div className="ys-reader__toolbar">
+              <div className="ys-reader__projects" aria-label="Projects">
+                {projects.map((p) => (
+                  <ProjectTag key={p.id} project={p} onRemove={() => void actions.unassign(p.id, [c.id]).catch(() => undefined)} />
+                ))}
+                <AssignMenu conversationId={c.id} />
+              </div>
+              <div className="ys-button-row">
+                {c.url ? (
+                  <Button size="sm" variant="ghost" icon={<ExternalLink />} onClick={() => backend.openExternal(c.url!)}>
+                    Open original
+                  </Button>
+                ) : null}
+                <Button size="sm" icon={<Download />} onClick={() => navigate({ name: 'export', ids: [c.id] })}>
+                  Export
+                </Button>
+                <Menu
+                  label="Conversation actions"
+                  placement="bottom-end"
+                  items={[
+                    {
+                      id: 'find-knowledge',
+                      label: 'Suggest knowledge from this chat',
+                      icon: <Lightbulb />,
+                      onSelect: () => void actions.findKnowledge([c]).catch(() => undefined),
+                    },
+                    { id: 'copy', label: 'Copy as Markdown', icon: <Copy />, onSelect: () => void actions.copyMarkdown(c).catch(() => undefined) },
+                    { id: 'export', label: 'Export Markdown file', icon: <Download />, onSelect: () => void actions.exportMarkdown(c).catch(() => undefined) },
+                    { id: 'export-more', label: 'Export in other formats…', icon: <Download />, onSelect: () => navigate({ name: 'export', ids: [c.id] }) },
+                    ...(backend.fetchImage
+                      ? [{ id: 'export-images', label: 'Export with images (zip)', icon: <Download />, onSelect: () => void actions.exportWithImages(c).catch(() => undefined) }]
+                      : []),
+                    { id: 'delete', label: 'Delete…', icon: <Trash2 />, danger: true, separatorBefore: true, onSelect: () => setConfirmDelete(true) },
+                  ]}
+                  renderTrigger={(props) => <IconButton {...props} label="More actions" icon={<MoreHorizontal />} size="sm" />}
+                />
+              </div>
+            </div>
+          </header>
+
+          <div
+            ref={transcript}
+            className="ys-transcript"
+            onMouseUp={checkSelection}
+            onKeyUp={(e) => {
+              if (e.shiftKey || e.key === 'Shift') checkSelection();
+            }}
+          >
+            {c.messages.slice(0, visible).map((m, i) => (
+              <MessageView
+                key={m.id}
+                conversation={c}
+                message={m}
+                index={i}
+                clean={clean}
+                marks={placed.marksByMessage.get(m.id)}
+                whole={placed.wholeMessage.get(m.id)}
+                targeted={m.id === messageId}
+                match={current === i ? 'current' : matchSet.has(i) ? 'match' : 'none'}
+                onCopy={copyMessage}
+                onHighlight={highlightMessage}
+                onReport={onReport}
+                bookmarked={bookmarkedIds.has(m.id)}
+                onBookmark={toggleBookmark}
+                onMarkActivate={openItem}
+                onCopyCode={copyCode}
+              />
+            ))}
+            {visible < c.messages.length ? (
+              <div className="ys-transcript__more">
+                <Button onClick={() => setShown(visible + PAGE)}>
+                  Show {Math.min(PAGE, c.messages.length - visible)} more of {c.messages.length - visible} remaining
+                </Button>
+              </div>
+            ) : null}
           </div>
         </div>
-      </header>
 
-      <div className="ys-reader__body">
-        <div
-          ref={transcript}
-          className="ys-transcript"
-          onMouseUp={checkSelection}
-          onKeyUp={(e) => {
-            if (e.shiftKey || e.key === 'Shift') checkSelection();
-          }}
-        >
-          {c.messages.slice(0, visible).map((m, i) => (
-            <MessageView
-              key={m.id}
-              conversation={c}
-              message={m}
-              index={i}
-              marks={placed.marksByMessage.get(m.id)}
-              whole={placed.wholeMessage.get(m.id)}
-              targeted={m.id === messageId}
-              onHighlight={highlightMessage}
-              onReport={onReport}
-              onMarkActivate={openItem}
-              onCopyCode={copyCode}
-            />
-          ))}
-          {visible < c.messages.length ? (
-            <div className="ys-transcript__more">
-              <Button onClick={() => setShown(visible + PAGE)}>
-                Show {Math.min(PAGE, c.messages.length - visible)} more of {c.messages.length - visible} remaining
-              </Button>
-            </div>
-          ) : null}
-        </div>
-
-        <aside className="ys-reader__aside" aria-labelledby="ys-reader-aside-title">
-          <h2 id="ys-reader-aside-title" className="ys-section__title">
-            Highlights and knowledge
-          </h2>
-          <p className="ys-muted ys-small">Select text in a message to highlight it.</p>
-          {items.length ? (
-            <ul className="ys-hl-list">
-              {items
-                .filter((i) => !placed.unavailable.includes(i))
-                .map((item) => (
-                  <li key={item.id} className="ys-hl-item">
-                    <span className="ys-inline">
-                      <TypeBadge item={item} />
-                      {item.review === 'suggested' ? <Badge tone="warn">{REVIEW_LABELS.suggested}</Badge> : null}
-                      {item.supersededBy ? <Badge>Replaced</Badge> : null}
-                    </span>
-                    <a className="ys-hl-item__title" href={href({ name: 'knowledge', id: item.id })}>
-                      {item.title}
-                    </a>
-                    {item.comment ? <p className="ys-hl-item__comment">{item.comment}</p> : null}
-                    {notInline.has(item.id) ? <p className="ys-small ys-muted">Could not be marked inline; the message is shown instead.</p> : null}
-                    {placed.messageOf.has(item.id) ? (
-                      <div className="ys-button-row">
-                        <Button size="sm" variant="ghost" onClick={() => showItem(item)}>
-                          Show in conversation
-                        </Button>
-                        <OpenAtMessage conversation={c} messageId={placed.messageOf.get(item.id)!} />
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="ys-muted ys-small">Nothing highlighted yet.</p>
-          )}
-          {placed.unavailable.length ? (
-            <section className="ys-hl-unavailable" aria-labelledby="ys-hl-unavailable-title">
-              <h3 id="ys-hl-unavailable-title" className="ys-section__title">
-                Source text changed
-              </h3>
-              <p className="ys-small ys-muted">
-                These came from text that is no longer in this conversation, usually because it was saved again after an edit. They are kept with
-                their original quote.
-              </p>
-              <ul className="ys-hl-list">
-                {placed.unavailable.map((item) => (
-                  <li key={item.id} className="ys-hl-item">
-                    <TypeBadge item={item} />
-                    <a className="ys-hl-item__title" href={href({ name: 'knowledge', id: item.id })}>
-                      {item.title}
-                    </a>
-                    <blockquote className="ys-quote ys-quote--small">{displayQuote(item.anchor?.quote ?? item.content)}</blockquote>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+        <aside className="ys-reader__aside" aria-label="Conversation panel" hidden={!panelOpen}>
+          <ReaderPanel conversation={c} items={items} placed={placed} notInline={notInline} onJump={jumpTo} onShowItem={showItem} />
         </aside>
       </div>
 
@@ -277,11 +372,16 @@ interface MessageViewProps {
   conversation: Conversation;
   message: Message;
   index: number;
+  clean: boolean;
   marks: MarkSpec[] | undefined;
   whole: KnowledgeItem[] | undefined;
   targeted: boolean;
+  match: 'none' | 'match' | 'current';
+  onCopy: (m: Message) => Promise<void>;
   onHighlight: (m: Message) => void;
   onReport: (messageId: string, missing: string[]) => void;
+  bookmarked: boolean;
+  onBookmark: (m: Message) => void;
   onMarkActivate: (id: string) => void;
   onCopyCode: (code: string) => Promise<void>;
 }
@@ -290,22 +390,33 @@ const MessageView = memo(function MessageView({
   conversation,
   message: m,
   index,
+  clean,
   marks,
   whole,
   targeted,
+  match,
+  onCopy,
   onHighlight,
   onReport,
   onMarkActivate,
+  bookmarked,
+  onBookmark,
   onCopyCode,
 }: MessageViewProps) {
   const headingId = `ys-msg-${index}`;
+  const long = m.content.length > LONG_MESSAGE;
+  const [expanded, setExpanded] = useState(false);
+  // A message you jumped to or searched for is always opened.
+  // In clean reading a prompt is folded to its first line, unless you are looking for it or it carries a highlight.
+  const foldPrompt = clean && m.role === 'user' && !expanded && !targeted && match === 'none' && !marks?.length && !whole?.length;
+  const open = (!long || expanded || targeted || match !== 'none') && !foldPrompt;
   const onPlaced = useCallback(
     (ids: Set<string>) => onReport(m.id, (marks ?? []).filter((s) => !ids.has(s.id)).map((s) => s.id)),
     [m.id, marks, onReport],
   );
   return (
     <section
-      className={`ys-message ys-message--${m.role}${targeted ? ' is-targeted' : ''}${whole?.length ? ` is-highlighted ys-tone-${whole[0]!.type}` : ''}`}
+      className={`ys-message ys-message--${m.role}${targeted ? ' is-targeted' : ''}${match === 'current' ? ' is-current-match' : match === 'match' ? ' is-match' : ''}${(long && !open) || foldPrompt ? ' is-collapsed' : ''}${foldPrompt ? ' is-folded' : ''}${whole?.length ? ` is-highlighted ys-tone-${whole[0]!.type}` : ''}`}
       data-message-id={m.id}
       aria-labelledby={headingId}
       tabIndex={-1}
@@ -321,9 +432,26 @@ const MessageView = memo(function MessageView({
             <TypeBadge item={item} />
           </a>
         ))}
-        <IconButton className="ys-message__action" size="sm" label="Highlight this message or the selected text" icon={<Highlighter />} onClick={() => onHighlight(m)} />
+        <span className="ys-message__actions">
+          <IconButton
+            size="sm"
+            label={bookmarked ? 'Remove bookmark' : 'Bookmark this message'}
+            icon={<Bookmark className={bookmarked ? 'ys-star is-on' : 'ys-star'} />}
+            aria-pressed={bookmarked}
+            onClick={() => onBookmark(m)}
+          />
+          <IconButton size="sm" label="Copy this message" icon={<Copy />} onClick={() => void onCopy(m).catch(() => undefined)} />
+          <IconButton size="sm" label="Highlight this message or the selected text" icon={<Highlighter />} onClick={() => onHighlight(m)} />
+        </span>
       </header>
-      <Markdown source={m.content} marks={marks} onMarksPlaced={marks?.length ? onPlaced : undefined} onMarkActivate={onMarkActivate} onCopyCode={onCopyCode} />
+      <div className="ys-message__content">
+        <Markdown source={m.content} marks={marks} onMarksPlaced={marks?.length ? onPlaced : undefined} onMarkActivate={onMarkActivate} onCopyCode={onCopyCode} />
+      </div>
+      {(long || (clean && m.role === 'user')) && !targeted && match === 'none' ? (
+        <button type="button" className="ys-message__toggle" aria-expanded={open} onClick={() => setExpanded((v) => !v)}>
+          {foldPrompt ? 'Show full prompt' : !long ? 'Fold prompt' : open ? 'Show less' : `Show all ${Math.round(m.content.length / 100) / 10}k characters`}
+        </button>
+      ) : null}
     </section>
   );
 });

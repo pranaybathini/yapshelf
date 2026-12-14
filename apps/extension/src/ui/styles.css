@@ -69,10 +69,10 @@ h2,
   min-height: 34px;
   padding: 6px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   transition: background var(--ys-dur-fast) var(--ys-ease);
 }
@@ -126,29 +126,18 @@ h2,
 }
 
 .badge-chatgpt {
-  background: #e7f3ee;
-  color: #10664a;
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  color: var(--ok);
 }
 
 .badge-claude {
-  background: #f8ebe3;
-  color: #9a4a1f;
-}
-
-@media (prefers-color-scheme: dark) {
-  .badge-chatgpt {
-    background: #1d3329;
-    color: #86d4b2;
-  }
-  .badge-claude {
-    background: #3a271c;
-    color: #eeb08c;
-  }
+  background: color-mix(in srgb, #d97757 16%, var(--surface));
+  color: color-mix(in srgb, #d97757 70%, var(--text));
 }
 
 .notice {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--surface-2);
   font-size: 13px;
 }
@@ -165,7 +154,6 @@ h2,
 .notice-warn {
   background: var(--warn-soft);
   color: var(--text);
-  border-left: 3px solid var(--warn);
 }
 
 .warning-list {

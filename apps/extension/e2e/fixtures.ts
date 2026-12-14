@@ -61,6 +61,8 @@ export async function openSection(page: Page, name: string): Promise<void> {
 /** Imports a file from the workspace's Settings page. */
 export async function importFile(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
   await openSection(page, 'Settings');
+  // Home's empty state has an input with the same name; wait until Settings has replaced it.
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await page.getByLabel('Choose a file to import').setInputFiles(file);
 }
 

@@ -35,6 +35,14 @@ export interface WorkspaceBackend {
    */
   parseImport?(bytes: Uint8Array, fileName: string): Promise<ImportResult>;
   /**
+   * Asks the browser for permission to download images, if it needs any. Must be called
+   * straight from a click. Resolves true when images can be fetched. Hosts that leave
+   * `fetchImage` out do not offer exporting with images.
+   */
+  requestImageAccess?(): Promise<boolean>;
+  /** Fetches one image for an export, or null when it cannot be read. */
+  fetchImage?(url: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /**
    * Called after the user saved a backup or export from the workspace, with its time, so
    * the host can remember it (the extension's popup shows a backup reminder).
    */

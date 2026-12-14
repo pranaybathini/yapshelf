@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx';
+import { Tooltip } from './Tooltip';
 
 export interface AppShellProps {
   sidebar: ReactNode;
@@ -36,6 +37,8 @@ export interface SidebarNavItem {
   /** A number shown after the label, e.g. items waiting for review. */
   count?: number;
   countLabel?: string;
+  /** Shown as a hint in the tooltip, e.g. "G H". */
+  shortcut?: string;
 }
 
 export interface SidebarProps {
@@ -43,37 +46,56 @@ export interface SidebarProps {
   header?: ReactNode;
   label: string;
   items: readonly SidebarNavItem[];
+  /** A quieter second group below the main one (settings, connections). */
+  secondaryItems?: readonly SidebarNavItem[];
   footer?: ReactNode;
   children?: ReactNode;
+  /** Icons only; each label moves into a tooltip and stays as the accessible name. */
+  collapsed?: boolean;
 }
 
-export function Sidebar({ header, label, items, footer, children }: SidebarProps) {
+export function Sidebar({ header, label, items, secondaryItems, footer, children, collapsed = false }: SidebarProps) {
   return (
-    <nav className="ys-sidebar" aria-label={label}>
+    <nav className={cx('ys-sidebar', collapsed && 'is-collapsed')} aria-label={label}>
       {header ? <div className="ys-sidebar__header">{header}</div> : null}
-      <ul className="ys-sidebar__list">
-        {items.map((item) => (
-          <li key={item.href}>
-            <a href={item.href} className={cx('ys-sidebar__link', item.active && 'is-active')} aria-current={item.active ? 'page' : undefined}>
-              {item.icon ? (
-                <span className="ys-sidebar__icon" aria-hidden="true">
-                  {item.icon}
-                </span>
-              ) : null}
-              <span className="ys-sidebar__label">{item.label}</span>
-              {item.count ? (
-                <span className="ys-sidebar__count">
-                  {item.count}
-                  {item.countLabel ? <span className="ys-visually-hidden"> {item.countLabel}</span> : null}
-                </span>
-              ) : null}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <NavList items={items} />
+      {secondaryItems?.length ? <NavList items={secondaryItems} secondary /> : null}
       {children}
       {footer ? <div className="ys-sidebar__footer">{footer}</div> : null}
     </nav>
+  );
+}
+
+function NavList({ items, secondary = false }: { items: readonly SidebarNavItem[]; secondary?: boolean }) {
+  return (
+    <ul className={cx('ys-sidebar__list', secondary && 'ys-sidebar__list--secondary')}>
+      {items.map((item) => {
+        const link = (
+          <a href={item.href} className={cx('ys-sidebar__link', item.active && 'is-active')} aria-current={item.active ? 'page' : undefined} aria-keyshortcuts={item.shortcut ? item.shortcut.replace(/\s+/g, ' ') : undefined}>
+            {item.icon ? (
+              <span className="ys-sidebar__icon" aria-hidden="true">
+                {item.icon}
+              </span>
+            ) : null}
+            <span className="ys-sidebar__label">{item.label}</span>
+            {item.count ? (
+              <span className="ys-sidebar__count">
+                {item.count}
+                {item.countLabel ? <span className="ys-visually-hidden"> {item.countLabel}</span> : null}
+              </span>
+            ) : null}
+          </a>
+        );
+        const tip = item.shortcut ? `${item.label}  ·  ${item.shortcut}` : item.label;
+        return (
+          <li key={item.href}>
+            <Tooltip label={tip} describe={false} placement="right">
+              {link}
+            </Tooltip>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

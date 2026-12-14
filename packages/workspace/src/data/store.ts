@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie';
 import type { Repository } from '@yapshelf/core/db';
-import type { Activity, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
+import type { Activity, ConversationMeta, SmartFolder, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
 import { LibraryView, type LibrarySnapshot } from '@yapshelf/core/snapshot';
 
@@ -19,10 +19,14 @@ export interface LibraryState {
   memoryRevisions: MemoryRevision[];
   /** The most recent activity, newest first. */
   activity: Activity[];
+  /** Star, archive, tags, note and bookmarks per conversation id. Conversations with none have no entry. */
+  meta: Map<string, ConversationMeta>;
+  /** Saved library views, by name. */
+  folders: SmartFolder[];
 }
 
-type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity';
-const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity'];
+type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity' | 'meta' | 'folders';
+const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity', 'meta', 'folders'];
 export const ACTIVITY_LIMIT = 60;
 
 export function conversationTime(c: Conversation): number {
@@ -40,6 +44,8 @@ function emptyState(): LibraryState {
     itemsByConversation: new Map(),
     memoryRevisions: [],
     activity: [],
+    meta: new Map(),
+    folders: [],
   };
 }
 
@@ -63,6 +69,8 @@ export function snapshotOf(state: LibraryState): LibrarySnapshot {
     items: state.items,
     memoryRevisions: state.memoryRevisions,
     activity: state.activity,
+    meta: [...state.meta.values()],
+    folders: state.folders,
   };
 }
 
@@ -95,6 +103,8 @@ export class LibraryStore {
       items: () => this.repo.listItems({ includeSuperseded: true }),
       memoryRevisions: () => this.repo.allMemoryRevisions(),
       activity: () => this.repo.recentActivity(ACTIVITY_LIMIT),
+      meta: () => this.repo.allMeta(),
+      folders: () => this.repo.listFolders(),
     };
     this.subs = SLICES.map((slice) =>
       liveQuery(queries[slice]).subscribe({
@@ -149,6 +159,12 @@ export class LibraryStore {
         break;
       case 'activity':
         next.activity = rows as Activity[];
+        break;
+      case 'folders':
+        next.folders = rows as SmartFolder[];
+        break;
+      case 'meta':
+        next.meta = new Map((rows as ConversationMeta[]).map((m) => [m.conversationId, m]));
         break;
     }
     this.loaded.add(slice);

@@ -21,7 +21,7 @@ export function plainText(element: Element): string {
     }
     if (node.nodeType !== 1) return;
     const el = node as Element;
-    if (SKIP.has(el.nodeName) || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('hidden') || el.classList.contains('sr-only')) {
+    if (SKIP.has(el.nodeName) || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('hidden') || el.classList.contains('sr-only') || el.getAttribute('data-markdown-copy') === 'exclude') {
       return;
     }
     if (el.nodeName === 'BR') {

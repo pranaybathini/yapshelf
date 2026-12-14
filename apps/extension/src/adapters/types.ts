@@ -48,6 +48,8 @@ export interface ProviderAdapter {
   messageSelector: string;
   /** The attribute holding the provider's own message id, when the page shows one. */
   messageIdAttribute?: string;
+  /** Reads the provider's message id from a message element, for pages where it is not one plain attribute. */
+  messageIdOf?(element: Element): string | null;
   /** Who wrote a message element (one matched by `messageSelector`). */
   messageRole(element: Element): 'user' | 'assistant';
 }

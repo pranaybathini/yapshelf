@@ -3,6 +3,7 @@ import { captureConversation, probe } from '../../src/adapters/capture';
 import { CaptureError, type PageContext } from '../../src/adapters/types';
 import {
   chatgptPageHtml,
+  chatgptPageHtmlV2,
   CLAUDE_ORG,
   CLAUDE_PAGE_ID,
   claudeOrganizations,
@@ -34,6 +35,24 @@ function claudeFetch(routes: Record<string, unknown>): { fetch: typeof fetch; ca
 
 const CHATGPT_URL = 'https://chatgpt.com/c/6759e1a2-3b4c-8000-9d1e-0f1a2b3c4d5e';
 const CLAUDE_URL = `https://claude.ai/chat/${CLAUDE_PAGE_ID}`;
+
+describe('ChatGPT page capture (2026 layout)', () => {
+  it('reads messages without the old author-role attributes', async () => {
+    const c = await captureConversation(pageContext(CHATGPT_URL, chatgptPageHtmlV2()));
+    expect(c.messages.map((m) => [m.id, m.role])).toEqual([
+      ['uuu-1', 'user'],
+      ['aaa-2', 'assistant'],
+    ]);
+    expect(c.messages[0]!.content).toBe('How do I count words?\nKeep it short.');
+    expect(c.messages[1]!.content).toContain('**HashMap**');
+    expect(c.messages[1]!.content).not.toContain('ChatGPT said');
+    expect(c.messages[1]!.content).not.toContain('Copy');
+    expect(c.messages[1]!.content).toContain('```python\ncounts = {}\nprint(counts)\n```');
+    expect(c.messages[1]!.content).toContain('# Plan\n\n- one\n- two');
+    expect(c.messages[1]!.content).not.toContain('Open editor');
+    expect(c.messages[1]!.content).toContain('![A chart](https://images.openai.com/static/a.png)');
+  });
+});
 
 describe('ChatGPT page capture', () => {
   it('reads messages from stable attributes and converts the reply to Markdown', async () => {

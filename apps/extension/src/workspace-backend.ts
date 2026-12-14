@@ -18,6 +18,11 @@ import { recordBackup, type StorageArea } from './ui/prefs';
  */
 export const EXTENSION_SETTINGS_DB_NAME = 'yapshelf-extension';
 
+/** Where chat images live. Asked for only when someone exports a chat with its images. */
+export const IMAGE_ORIGINS = ['https://images.openai.com/*', 'https://chatgpt.com/*', 'https://claude.ai/*'];
+const IMAGE_HOSTS = new Set(['images.openai.com', 'chatgpt.com', 'claude.ai']);
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+
 /** Only https links to the supported chat sites, the ones conversations come from. */
 export function providerLink(url: string): string | undefined {
   const safe = safeHttpsUrl(url);
@@ -76,6 +81,23 @@ export function createExtensionBackend(options: ExtensionBackendOptions = {}): E
     },
     copy(text) {
       return navigator.clipboard.writeText(text);
+    },
+    async requestImageAccess() {
+      try {
+        if (await browser.permissions.contains({ origins: IMAGE_ORIGINS })) return true;
+        return await browser.permissions.request({ origins: IMAGE_ORIGINS });
+      } catch {
+        return false;
+      }
+    },
+    async fetchImage(url) {
+      const u = new URL(url);
+      if (u.protocol !== 'https:' || !IMAGE_HOSTS.has(u.hostname)) return null;
+      const res = await fetch(u, { credentials: 'include', referrerPolicy: 'no-referrer' });
+      const type = res.headers.get('content-type') ?? '';
+      if (!res.ok || !type.startsWith('image/')) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return bytes.length > MAX_IMAGE_BYTES ? null : { bytes, type };
     },
     parseImport: options.parse ?? parseImportBytes,
     onBackup,

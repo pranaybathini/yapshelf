@@ -5,11 +5,14 @@ export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 export type Route =
   | { name: 'home' }
-  | { name: 'conversations'; id?: string; messageId?: string }
+  | { name: 'conversations'; id?: string; messageId?: string; tag?: string; folder?: string }
   | { name: 'projects' }
   | { name: 'project'; id: string; tab: ProjectTab }
   | { name: 'knowledge'; id?: string; queue?: boolean }
   | { name: 'search'; q: string }
+  | { name: 'insights' }
+  | { name: 'graph' }
+  | { name: 'export'; ids?: string[]; project?: string }
   | { name: 'settings' }
   | { name: 'connections' }
   | { name: 'notFound' };
@@ -36,7 +39,7 @@ export function parseHash(hash: string): Route {
     case undefined:
       return { name: 'home' };
     case 'conversations':
-      return { name: 'conversations', id: dec(id), messageId: params.get('m') ?? undefined };
+      return { name: 'conversations', id: dec(id), messageId: params.get('m') ?? undefined, tag: params.get('tag') ?? undefined, folder: params.get('folder') ?? undefined };
     case 'projects': {
       const projectId = dec(id);
       if (!projectId) return { name: 'projects' };
@@ -48,6 +51,14 @@ export function parseHash(hash: string): Route {
       return { name: 'knowledge', id: dec(id) };
     case 'search':
       return { name: 'search', q: params.get('q') ?? '' };
+    case 'export': {
+      const ids = (params.get('c') ?? '').split(',').map(dec).filter((x): x is string => !!x);
+      return { name: 'export', ids: ids.length ? ids : undefined, project: params.get('p') ?? undefined };
+    }
+    case 'insights':
+      return { name: 'insights' };
+    case 'graph':
+      return { name: 'graph' };
     case 'settings':
       return { name: 'settings' };
     case 'connections':
@@ -61,8 +72,14 @@ export function href(route: Route): string {
   switch (route.name) {
     case 'home':
       return '#/';
-    case 'conversations':
-      return `#/conversations${route.id ? `/${enc(route.id)}` : ''}${route.messageId ? `?m=${enc(route.messageId)}` : ''}`;
+    case 'conversations': {
+      const q = new URLSearchParams();
+      if (route.messageId) q.set('m', route.messageId);
+      if (route.tag) q.set('tag', route.tag);
+      if (route.folder) q.set('folder', route.folder);
+      const query = q.toString();
+      return `#/conversations${route.id ? `/${enc(route.id)}` : ''}${query ? `?${query}` : ''}`;
+    }
     case 'projects':
       return '#/projects';
     case 'project':
@@ -71,6 +88,14 @@ export function href(route: Route): string {
       return route.queue ? '#/knowledge/review' : `#/knowledge${route.id ? `/${enc(route.id)}` : ''}`;
     case 'search':
       return `#/search${route.q ? `?q=${enc(route.q)}` : ''}`;
+    case 'export': {
+      const q = [route.ids?.length ? `c=${route.ids.map(enc).join(',')}` : '', route.project ? `p=${enc(route.project)}` : ''].filter(Boolean).join('&');
+      return `#/export${q ? `?${q}` : ''}`;
+    }
+    case 'insights':
+      return '#/insights';
+    case 'graph':
+      return '#/graph';
     case 'settings':
       return '#/settings';
     case 'connections':
