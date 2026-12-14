@@ -1,10 +1,11 @@
-import { Button, ConfirmDialog, PageHeader, Panel } from '@yapshelf/ui';
+import { Button, ConfirmDialog, PageHeader, Panel, Select } from '@yapshelf/ui';
 import { Download, FileArchive, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FolderSyncPanel } from '../components/SyncStatus';
 import { useActions, useLibrary } from '../context';
 import type { ImportSummary } from '../data/actions';
 import { lastBackupAt } from '../data/actions';
+import { REMINDER_CHOICES, useReminderSettings, writeReminderSettings } from '../data/backup-reminder';
 import { formatDateTime, plural } from '../format';
 import { AppearanceSettings } from '../components/AppearanceSettings';
 
@@ -16,6 +17,7 @@ export function SettingsView() {
   const [summary, setSummary] = useState<ImportSummary>();
   const [clearing, setClearing] = useState(false);
   const last = lastBackupAt();
+  const reminder = useReminderSettings();
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -47,6 +49,13 @@ export function SettingsView() {
               has no cloud copy.
               {last ? ` Last backup from here: ${formatDateTime(last)}.` : ''}
             </p>
+            <Select
+              label="Backup reminder"
+              hint="Shown on Home when you have not backed up for a while. Nothing runs in the background."
+              value={String(reminder.everyDays)}
+              onChange={(e) => writeReminderSettings({ everyDays: Number(e.target.value) })}
+              options={REMINDER_CHOICES.map((c) => ({ value: String(c.days), label: c.label }))}
+            />
             <div className="ys-button-row">
               <Button variant="primary" icon={<Download />} onClick={() => void actions.exportBackup().catch(() => undefined)}>
                 Export backup (.json)

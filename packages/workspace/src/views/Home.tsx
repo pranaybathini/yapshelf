@@ -1,6 +1,7 @@
 import { Button, Kbd } from '@yapshelf/ui';
 import { ArrowRight, Check, Plug, Search, Star, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { BackupReminder } from '../components/BackupReminder';
 import { ImportButton } from '../components/ImportButton';
 import { ProjectDot, ProviderAvatar, Section, TypeBadge } from '../components/common';
 import { SyncStatusLine } from '../components/SyncStatus';
@@ -52,6 +53,7 @@ export function HomeView() {
 
   return (
     <div className="ys-page ys-home2">
+      <BackupReminder />
       <header className="ys-home2__hero">
         <p className="ys-home2__eyebrow">{greeting()}</p>
         <h1 className="ys-home2__title">Your library</h1>

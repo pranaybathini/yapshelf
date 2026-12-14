@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useBackend, useLibrary } from '../context';
 import { conversationStats } from '@yapshelf/core/stats';
 import { changedSince, lastExportAt, noteExport } from '../data/export-state';
+import { noteBackup } from '../data/actions';
 import { formatDateTime, formatNumber, plural } from '../format';
 import { conversationTime } from '../data/store';
 
@@ -81,8 +82,8 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
         : buildExport({ entries, formats, options, baseName: name });
       backend.download(file.data, file.name, file.mime);
       const at = Date.now();
-      backend.onBackup?.(at);
       if (scope === 'all' || scope === 'changed') {
+        noteBackup(at, backend);
         noteExport(at);
         setSince(at);
       }

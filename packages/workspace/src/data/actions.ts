@@ -2,6 +2,7 @@ import type { ItemPatch, NewItem, NewProject, SaveSummary } from '@yapshelf/core
 import { planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
 import { exportConversationWithImages, imageUrls } from '@yapshelf/core/export-images';
 import { exportAllZip, exportZipName } from '@yapshelf/core/export';
+import { announceBackup } from './backup-reminder';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
 import type { FolderFilter, HighlightType, KnowledgeItem, Project, Prompt } from '@yapshelf/core/model';
@@ -210,6 +211,7 @@ export function noteBackup(at: number, backend?: Pick<WorkspaceBackend, 'onBacku
   } catch {
     // The host's bookkeeping must never turn a finished backup into an error.
   }
+  announceBackup();
 }
 
 export function lastBackupAt(): number | undefined {

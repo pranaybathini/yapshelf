@@ -2087,3 +2087,42 @@ a.ys-shelf__row:hover {
     padding: var(--ys-space-4) var(--ys-space-3);
   }
 }
+
+/* ------------------------------------------------------------------ backup reminder */
+.ys-reminder {
+  display: flex;
+  align-items: center;
+  gap: var(--ys-space-4);
+  margin-bottom: var(--ys-space-5);
+  padding: var(--ys-space-3) var(--ys-space-4);
+  background: var(--ys-accent-soft);
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+}
+.ys-reminder > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ys-accent-text, var(--ys-text-2));
+}
+.ys-reminder__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  font-size: var(--ys-text-sm);
+}
+.ys-reminder__actions {
+  display: flex;
+  gap: var(--ys-space-2);
+  flex: none;
+}
+@media (max-width: 700px) {
+  .ys-reminder {
+    flex-wrap: wrap;
+  }
+  .ys-reminder__actions {
+    width: 100%;
+  }
+}
