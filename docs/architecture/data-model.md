@@ -1,4 +1,4 @@
-# Data model (v4)
+# Data model (v5)
 
 Source of truth: `packages/core/src/model.ts` (types and zod schemas), `schema.ts`
 (conversations), `db.ts` (Dexie database and `Repository`), `anchors.ts`, `snapshot.ts`,
@@ -18,7 +18,7 @@ Folder-sync state (the folder handle and the ids of inbox entries already applie
 separate small database per host: `yapshelf-extension` or `yapshelf-web-settings`
 (`packages/workspace/src/sync/store.ts`).
 
-### Tables (version 4)
+### Tables (version 5)
 
 | Table | Primary key | Indexes | Holds |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ separate small database per host: `yapshelf-extension` or `yapshelf-web-settings
 | `memoryRevisions` | `id` | `projectId`, `createdAt` | Every saved version of a project's memory, with its author |
 | `activity` | `id` | `at`, `projectId` | Short log of changes, with the actor |
 | `conversationMeta` | `conversationId` | `updatedAt`, `favoritedAt`, `archivedAt`, `*tags` | What the user keeps about a conversation: star, archive, tags, a private note, bookmarks |
+| `prompts` | `id` | `updatedAt`, `favoritedAt`, `lastUsedAt`, `*tags` | Reusable prompts: name, body with `{{placeholders}}`, tags, star, use count and, when saved from a chat, the message it came from |
 | `smartFolders` | `id` | `updatedAt` | Saved library views: a name and a filter (text, source, project, tag, favourites, highlights, archived). Holds no conversations |
 
 ### Conversations
@@ -73,6 +74,17 @@ Version 4 adds `smartFolders` and changes nothing else. A smart folder stores on
 what it shows is always current (`matchesFolder` in `folders.ts`). Backups carry `folders`
 (optional); `mergeExtras` keeps the newer `updatedAt`. Test: "migration from version 3" in
 `folders.test.ts`.
+
+## Migration v4 → v5
+
+Version 5 adds `prompts` and changes nothing else. Backups carry `prompts` (optional); `mergeExtras`
+keeps the newer `updatedAt`, and `clear()` empties the table. `promptVariables` and `fillPrompt` in
+`model.ts` read and fill `{{name}}`; a name with no value is left as written. Test: "migration from
+version 4" in `prompts.test.ts`.
+
+Import sources added alongside: `claude-code` (a `.jsonl` session, text only) and `other` (a
+Markdown or text transcript read by its speaker lines). The `Provider` list grew from two to four;
+stored smart folders that name `chatgpt` or `claude` keep working.
 
 ## Projects
 
