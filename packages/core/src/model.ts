@@ -15,7 +15,7 @@ import { z } from 'zod';
  *   marked `sourceStatus: 'unavailable'`.
  */
 
-export const MODEL_VERSION = 4 as const;
+export const MODEL_VERSION = 5 as const;
 
 export const KNOWLEDGE_TYPES = [
   'decision',
@@ -157,6 +157,43 @@ export const smartFolderSchema = z.object({
   updatedAt: ts,
 });
 export type SmartFolder = z.infer<typeof smartFolderSchema>;
+
+/**
+ * A reusable prompt. Placeholders written as {{name}} become fields to fill in before copying.
+ * `source` remembers the conversation message it was saved from, when there was one.
+ */
+export const PROMPT_LIMITS = { title: 120, body: 50_000, tags: 20, tagLength: 40 } as const;
+
+export const promptSchema = z.object({
+  id: uuidLike,
+  title: z.string().trim().min(1, 'Name the prompt').max(PROMPT_LIMITS.title),
+  body: z.string().trim().min(1, 'Write the prompt').max(PROMPT_LIMITS.body),
+  tags: z.array(z.string().trim().min(1).max(PROMPT_LIMITS.tagLength)).max(PROMPT_LIMITS.tags).optional(),
+  favoritedAt: ts.optional(),
+  usedCount: ts,
+  lastUsedAt: ts.optional(),
+  source: z.object({ conversationId: conversationRef, messageId: z.string().min(1).max(200) }).optional(),
+  createdAt: ts,
+  updatedAt: ts,
+});
+export type Prompt = z.infer<typeof promptSchema>;
+
+const PLACEHOLDER = /\{\{\s*([A-Za-z_][A-Za-z0-9_ -]{0,39}?)\s*\}\}/g;
+
+/** The placeholder names in a prompt, in the order they first appear. */
+export function promptVariables(body: string): string[] {
+  const seen = new Set<string>();
+  for (const m of body.matchAll(PLACEHOLDER)) seen.add(m[1]!.trim());
+  return [...seen];
+}
+
+/** Replaces each {{name}} with its value. A name with no value is left as written, so nothing silently disappears. */
+export function fillPrompt(body: string, values: Readonly<Record<string, string>>): string {
+  return body.replace(PLACEHOLDER, (all, name: string) => {
+    const v = values[name.trim()];
+    return v !== undefined && v !== '' ? v : all;
+  });
+}
 
 export const projectConversationSchema = z.object({
   projectId: uuidLike,

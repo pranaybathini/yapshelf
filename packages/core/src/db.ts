@@ -19,6 +19,8 @@ import {
   type Origin,
   type ConversationMeta,
   type FolderFilter,
+  type Prompt,
+  promptSchema,
   type SmartFolder,
   smartFolderSchema,
   conversationMetaSchema,
@@ -48,6 +50,7 @@ export class YapShelfDB extends Dexie {
   activity!: EntityTable<Activity, 'id'>;
   conversationMeta!: EntityTable<ConversationMeta, 'conversationId'>;
   smartFolders!: EntityTable<SmartFolder, 'id'>;
+  prompts!: EntityTable<Prompt, 'id'>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -87,6 +90,18 @@ export class YapShelfDB extends Dexie {
       activity: 'id, at, projectId',
       conversationMeta: 'conversationId, updatedAt, favoritedAt, archivedAt, *tags',
       smartFolders: 'id, updatedAt',
+    });
+    // Version 5: the prompt library. Additive again.
+    this.version(5).stores({
+      conversations: 'id, provider, kind, savedAt, updatedAt',
+      projects: 'id, updatedAt',
+      projectConversations: '[projectId+conversationId], projectId, conversationId',
+      items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
+      memoryRevisions: 'id, projectId, createdAt',
+      activity: 'id, at, projectId',
+      conversationMeta: 'conversationId, updatedAt, favoritedAt, archivedAt, *tags',
+      smartFolders: 'id, updatedAt',
+      prompts: 'id, updatedAt, favoritedAt, lastUsedAt, *tags',
     });
   }
 }
@@ -276,9 +291,10 @@ export class Repository {
   async clear(): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders, this.db.prompts],
       async () => {
         await Promise.all([
+          this.db.prompts.clear(),
           this.db.conversationMeta.clear(),
           this.db.smartFolders.clear(),
           this.db.conversations.clear(),
@@ -724,6 +740,55 @@ export class Repository {
     });
   }
 
+  // ---------------------------------------------------------------- prompt library
+
+  async listPrompts(): Promise<Prompt[]> {
+    return (await this.db.prompts.toArray()).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async createPrompt(input: { title: string; body: string; tags?: string[]; source?: Prompt['source'] }): Promise<Prompt> {
+    const now = this.clock();
+    const tags = input.tags ? normalizeTags(input.tags) : undefined;
+    const prompt = parseOrThrow(
+      promptSchema,
+      { id: newId(), title: input.title, body: input.body, tags: tags?.length ? tags : undefined, source: input.source, usedCount: 0, createdAt: now, updatedAt: now },
+      'Prompt',
+    );
+    await this.db.prompts.add(prompt);
+    return prompt;
+  }
+
+  async updatePrompt(id: string, patch: { title?: string; body?: string; tags?: string[] }): Promise<Prompt> {
+    const prev = await this.db.prompts.get(id);
+    if (!prev) throw new ModelValidationError('That prompt no longer exists.');
+    const tags = patch.tags ? normalizeTags(patch.tags) : prev.tags;
+    const next = parseOrThrow(promptSchema, { ...prev, ...patch, tags: tags?.length ? tags : undefined, updatedAt: this.clock() }, 'Prompt');
+    await this.db.prompts.put(next);
+    return next;
+  }
+
+  async setPromptFavorite(id: string, favorite: boolean): Promise<void> {
+    const now = this.clock();
+    await this.db.prompts.where('id').equals(id).modify((p) => {
+      if (favorite) p.favoritedAt = now;
+      else delete p.favoritedAt;
+      p.updatedAt = now;
+    });
+  }
+
+  /** Counts a copy of the prompt as a use, so the ones you reach for float to the top. */
+  async markPromptUsed(id: string): Promise<void> {
+    const now = this.clock();
+    await this.db.prompts.where('id').equals(id).modify((p) => {
+      p.usedCount += 1;
+      p.lastUsedAt = now;
+    });
+  }
+
+  async deletePrompt(id: string): Promise<void> {
+    await this.db.prompts.delete(id);
+  }
+
   // ---------------------------------------------------------------- smart folders
 
   async listFolders(): Promise<SmartFolder[]> {
@@ -752,7 +817,7 @@ export class Repository {
   // ---------------------------------------------------------------- snapshot
 
   async snapshot(): Promise<LibrarySnapshot> {
-    const [conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders] = await Promise.all([
+    const [conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts] = await Promise.all([
       this.db.conversations.toArray(),
       this.db.projects.toArray(),
       this.db.projectConversations.toArray(),
@@ -761,8 +826,9 @@ export class Repository {
       this.db.activity.toArray(),
       this.db.conversationMeta.toArray(),
       this.db.smartFolders.toArray(),
+      this.db.prompts.toArray(),
     ]);
-    return { conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders };
+    return { conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts };
   }
 
   /**
@@ -774,7 +840,7 @@ export class Repository {
     const result = { projects: 0, items: 0 };
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.conversationMeta, this.db.smartFolders],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.conversationMeta, this.db.smartFolders, this.db.prompts],
       async () => {
         const prevProjects = await this.db.projects.bulkGet(extras.projects.map((p) => p.id));
         const projects = extras.projects.filter((p, i) => !prevProjects[i] || prevProjects[i]!.updatedAt < p.updatedAt);
@@ -795,6 +861,9 @@ export class Repository {
         const metaIn = (extras.meta ?? []).filter((m) => convIds.has(m.conversationId));
         const prevMeta = await this.db.conversationMeta.bulkGet(metaIn.map((m) => m.conversationId));
         await this.db.conversationMeta.bulkPut(metaIn.filter((m, i) => !prevMeta[i] || prevMeta[i]!.updatedAt < m.updatedAt));
+        const promptsIn = extras.prompts ?? [];
+        const prevPrompts = await this.db.prompts.bulkGet(promptsIn.map((p) => p.id));
+        await this.db.prompts.bulkPut(promptsIn.filter((p, i) => !prevPrompts[i] || prevPrompts[i]!.updatedAt < p.updatedAt));
         const foldersIn = extras.folders ?? [];
         const prevFolders = await this.db.smartFolders.bulkGet(foldersIn.map((f) => f.id));
         await this.db.smartFolders.bulkPut(foldersIn.filter((f, i) => !prevFolders[i] || prevFolders[i]!.updatedAt < f.updatedAt));

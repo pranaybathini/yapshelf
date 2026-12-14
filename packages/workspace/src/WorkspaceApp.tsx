@@ -1,5 +1,5 @@
 import { AppShell, Button, EmptyState, IconButton, isTypingTarget, Kbd, Sidebar, Skeleton, ToastProvider } from '@yapshelf/ui';
-import { BarChart3, BookOpen, Network, Download, FolderKanban, Highlighter, Home, Monitor, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings, Sun } from 'lucide-react';
+import { BarChart3, BookOpen, Network, NotebookPen, Download, FolderKanban, Highlighter, Home, Monitor, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings, Sun } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import type { WorkspaceBackend } from './backend';
@@ -13,6 +13,7 @@ import { ExportCenter } from './views/ExportCenter';
 import { HomeView } from './views/Home';
 import { GraphView } from './views/Graph';
 import { InsightsView } from './views/Insights';
+import { PromptsView } from './views/Prompts';
 import { KnowledgeView } from './views/Knowledge';
 import { ProjectPage } from './views/ProjectPage';
 import { ProjectsView } from './views/Projects';
@@ -46,6 +47,7 @@ const GO_KEYS: Record<string, Route> = {
   k: { name: 'knowledge' },
   s: { name: 'search', q: '' },
   g: { name: 'graph' },
+  r: { name: 'prompts' },
   i: { name: 'insights' },
   e: { name: 'export' },
   n: { name: 'connections' },
@@ -107,6 +109,7 @@ function Shell() {
       go('Highlights and knowledge', { name: 'knowledge' }, <Highlighter />, 'G K'),
       go('Search', { name: 'search', q: '' }, <Search />, '/'),
       go('Graph', { name: 'graph' }, <Network />, 'G G'),
+      go('Prompts', { name: 'prompts' }, <NotebookPen />, 'G R'),
       go('Insights', { name: 'insights' }, <BarChart3 />, 'G I'),
       go('Export Center', { name: 'export' }, <Download />, 'G E'),
       go('Connections', { name: 'connections' }, <Plug />, 'G N'),
@@ -130,6 +133,7 @@ function Shell() {
     { href: href({ name: 'projects' }), label: 'Projects', icon: <FolderKanban />, active: section === 'projects', shortcut: 'G P' },
     { href: href({ name: 'knowledge' }), label: 'Highlights', icon: <Highlighter />, active: section === 'knowledge', count: review, countLabel: 'waiting for review', shortcut: 'G K' },
     { href: href({ name: 'search', q: '' }), label: 'Search', icon: <Search />, active: section === 'search', shortcut: '/' },
+    { href: href({ name: 'prompts' }), label: 'Prompts', icon: <NotebookPen />, active: section === 'prompts', shortcut: 'G R' },
     { href: href({ name: 'graph' }), label: 'Graph', icon: <Network />, active: section === 'graph', shortcut: 'G G' },
     { href: href({ name: 'insights' }), label: 'Insights', icon: <BarChart3 />, active: section === 'insights', shortcut: 'G I' },
     { href: href({ name: 'export' }), label: 'Export Center', icon: <Download />, active: section === 'export', shortcut: 'G E' },
@@ -217,6 +221,8 @@ function View({ route }: { route: Route }): ReactNode {
       return <SearchView query={route.q} />;
     case 'settings':
       return <SettingsView />;
+    case 'prompts':
+      return <PromptsView selectedId={route.id} />;
     case 'insights':
       return <InsightsView />;
     case 'graph':

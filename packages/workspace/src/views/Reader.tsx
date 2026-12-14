@@ -1,8 +1,8 @@
 import { Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
 import { roleHeading } from '@yapshelf/core/markdown';
-import type { KnowledgeItem } from '@yapshelf/core/model';
+import { deriveTitle, PROMPT_LIMITS, type KnowledgeItem } from '@yapshelf/core/model';
 import type { Conversation, Message } from '@yapshelf/core/schema';
-import { ArrowLeft, BookText, Bookmark, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Highlighter, Lightbulb, MessagesSquare, MoreHorizontal, PanelRightClose, PanelRightOpen, Search, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookText, Bookmark, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Highlighter, Lightbulb, MessagesSquare, MoreHorizontal, NotebookPen, PanelRightClose, PanelRightOpen, Search, Star, Trash2, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AssignMenu } from '../components/AssignMenu';
 import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
@@ -81,6 +81,13 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
   const notInline = new Set(Object.values(unplaced).flat());
   const favorite = kept.isFavorite(c.id);
   const bookmarkedIds = useMemo(() => new Set((library.meta.get(c.id)?.bookmarks ?? []).map((b) => b.messageId)), [library.meta, c.id]);
+  const savePrompt = useCallback(
+    (m: Message) =>
+      void actions
+        .createPrompt({ title: deriveTitle(m.content), body: m.content.slice(0, PROMPT_LIMITS.body), source: { conversationId: c.id, messageId: m.id } })
+        .catch(() => undefined),
+    [actions, c.id],
+  );
   const toggleBookmark = useCallback((m: Message) => void actions.toggleBookmark(c.id, m.id).catch(() => undefined), [actions, c.id]);
 
   // Jump to a message from a link (#/conversations/<id>?m=<messageId>).
@@ -311,6 +318,7 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
                 onReport={onReport}
                 bookmarked={bookmarkedIds.has(m.id)}
                 onBookmark={toggleBookmark}
+                onSavePrompt={savePrompt}
                 onMarkActivate={openItem}
                 onCopyCode={copyCode}
               />
@@ -382,6 +390,7 @@ interface MessageViewProps {
   onReport: (messageId: string, missing: string[]) => void;
   bookmarked: boolean;
   onBookmark: (m: Message) => void;
+  onSavePrompt: (m: Message) => void;
   onMarkActivate: (id: string) => void;
   onCopyCode: (code: string) => Promise<void>;
 }
@@ -401,6 +410,7 @@ const MessageView = memo(function MessageView({
   onMarkActivate,
   bookmarked,
   onBookmark,
+  onSavePrompt,
   onCopyCode,
 }: MessageViewProps) {
   const headingId = `ys-msg-${index}`;
@@ -440,6 +450,7 @@ const MessageView = memo(function MessageView({
             aria-pressed={bookmarked}
             onClick={() => onBookmark(m)}
           />
+          {m.role === 'user' ? <IconButton size="sm" label="Save as a prompt" icon={<NotebookPen />} onClick={() => onSavePrompt(m)} /> : null}
           <IconButton size="sm" label="Copy this message" icon={<Copy />} onClick={() => void onCopy(m).catch(() => undefined)} />
           <IconButton size="sm" label="Highlight this message or the selected text" icon={<Highlighter />} onClick={() => onHighlight(m)} />
         </span>

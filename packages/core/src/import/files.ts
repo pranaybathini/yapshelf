@@ -38,6 +38,7 @@ export function makeBackup(library: LibrarySnapshot | Conversation[], now = new 
     memoryRevisions: snap.memoryRevisions,
     meta: snap.meta ?? [],
     folders: snap.folders ?? [],
+    prompts: snap.prompts ?? [],
   };
 }
 
@@ -117,6 +118,7 @@ function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
           memoryRevisions: withExtras.flatMap((r) => r.extras!.memoryRevisions),
           meta: withExtras.flatMap((r) => r.extras!.meta ?? []),
           folders: withExtras.flatMap((r) => r.extras!.folders ?? []),
+          prompts: withExtras.flatMap((r) => r.extras!.prompts ?? []),
         }
       : undefined,
   };

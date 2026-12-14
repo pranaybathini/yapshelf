@@ -10,6 +10,7 @@ export type Route =
   | { name: 'project'; id: string; tab: ProjectTab }
   | { name: 'knowledge'; id?: string; queue?: boolean }
   | { name: 'search'; q: string }
+  | { name: 'prompts'; id?: string }
   | { name: 'insights' }
   | { name: 'graph' }
   | { name: 'export'; ids?: string[]; project?: string }
@@ -55,6 +56,8 @@ export function parseHash(hash: string): Route {
       const ids = (params.get('c') ?? '').split(',').map(dec).filter((x): x is string => !!x);
       return { name: 'export', ids: ids.length ? ids : undefined, project: params.get('p') ?? undefined };
     }
+    case 'prompts':
+      return { name: 'prompts', id: dec(id) };
     case 'insights':
       return { name: 'insights' };
     case 'graph':
@@ -92,6 +95,8 @@ export function href(route: Route): string {
       const q = [route.ids?.length ? `c=${route.ids.map(enc).join(',')}` : '', route.project ? `p=${enc(route.project)}` : ''].filter(Boolean).join('&');
       return `#/export${q ? `?${q}` : ''}`;
     }
+    case 'prompts':
+      return `#/prompts${route.id ? `/${enc(route.id)}` : ''}`;
     case 'insights':
       return '#/insights';
     case 'graph':

@@ -4,7 +4,7 @@ import { exportConversationWithImages, imageUrls } from '@yapshelf/core/export-i
 import { exportAllZip, exportZipName } from '@yapshelf/core/export';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
-import type { FolderFilter, HighlightType, KnowledgeItem, Project } from '@yapshelf/core/model';
+import type { FolderFilter, HighlightType, KnowledgeItem, Project, Prompt } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
 import type { ToastInput } from '@yapshelf/ui';
 import type { WorkspaceBackend } from '../backend';
@@ -71,6 +71,23 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
     setNote: (id: string, note: string) => run('save the note', () => repo.setNote(id, note)),
     toggleBookmark: (conversationId: string, messageId: string, label?: string) =>
       run('change the bookmark', () => repo.toggleBookmark(conversationId, messageId, label)),
+    // ------------------------------------------------------------ prompt library
+    createPrompt: (input: { title: string; body: string; tags?: string[]; source?: Prompt['source'] }) =>
+      run('save the prompt', () => repo.createPrompt(input), 'Saved to Prompts'),
+    updatePrompt: (id: string, patch: { title?: string; body?: string; tags?: string[] }) => run('save the prompt', () => repo.updatePrompt(id, patch), 'Prompt saved'),
+    setPromptFavorite: (id: string, favorite: boolean) => run('change the star', () => repo.setPromptFavorite(id, favorite)),
+    deletePrompt: (id: string) => run('delete the prompt', () => repo.deletePrompt(id), 'Prompt deleted'),
+    /** Copies the finished prompt and counts the use. */
+    usePrompt: (id: string, text: string) =>
+      run(
+        'copy the prompt',
+        async () => {
+          await backend.copy(text);
+          await repo.markPromptUsed(id);
+        },
+        'Prompt copied',
+      ),
+
     createFolder: (name: string, filter: FolderFilter) => run('save the folder', () => repo.createFolder({ name, filter }), (f) => `Saved folder “${f.name}”`),
     renameFolder: (id: string, name: string) => run('rename the folder', () => repo.updateFolder(id, { name }), 'Folder renamed'),
     updateFolder: (id: string, filter: FolderFilter) => run('update the folder', () => repo.updateFolder(id, { filter }), 'Folder updated'),

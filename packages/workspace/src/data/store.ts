@@ -1,6 +1,6 @@
 import { liveQuery, type Subscription } from 'dexie';
 import type { Repository } from '@yapshelf/core/db';
-import type { Activity, ConversationMeta, SmartFolder, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
+import type { Activity, ConversationMeta, Prompt, SmartFolder, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
 import { LibraryView, type LibrarySnapshot } from '@yapshelf/core/snapshot';
 
@@ -23,10 +23,12 @@ export interface LibraryState {
   meta: Map<string, ConversationMeta>;
   /** Saved library views, by name. */
   folders: SmartFolder[];
+  /** The prompt library, most recently changed first. */
+  prompts: Prompt[];
 }
 
-type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity' | 'meta' | 'folders';
-const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity', 'meta', 'folders'];
+type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity' | 'meta' | 'folders' | 'prompts';
+const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity', 'meta', 'folders', 'prompts'];
 export const ACTIVITY_LIMIT = 60;
 
 export function conversationTime(c: Conversation): number {
@@ -46,6 +48,7 @@ function emptyState(): LibraryState {
     activity: [],
     meta: new Map(),
     folders: [],
+    prompts: [],
   };
 }
 
@@ -71,6 +74,7 @@ export function snapshotOf(state: LibraryState): LibrarySnapshot {
     activity: state.activity,
     meta: [...state.meta.values()],
     folders: state.folders,
+    prompts: state.prompts,
   };
 }
 
@@ -105,6 +109,7 @@ export class LibraryStore {
       activity: () => this.repo.recentActivity(ACTIVITY_LIMIT),
       meta: () => this.repo.allMeta(),
       folders: () => this.repo.listFolders(),
+      prompts: () => this.repo.listPrompts(),
     };
     this.subs = SLICES.map((slice) =>
       liveQuery(queries[slice]).subscribe({
@@ -159,6 +164,9 @@ export class LibraryStore {
         break;
       case 'activity':
         next.activity = rows as Activity[];
+        break;
+      case 'prompts':
+        next.prompts = rows as Prompt[];
         break;
       case 'folders':
         next.folders = rows as SmartFolder[];

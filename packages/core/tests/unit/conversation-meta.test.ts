@@ -38,7 +38,7 @@ describe('migration from version 2', () => {
     const db = new YapShelfDB(name);
     const repo = new Repository(db);
     expect(await repo.count()).toBe(2);
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     expect((await repo.listProjects()).map((p) => p.name)).toEqual(['Old project']);
     expect(await repo.allMeta()).toEqual([]);
     await repo.setFavorite([a.id], true);

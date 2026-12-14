@@ -58,7 +58,7 @@ describe('migration from version 3', () => {
     const repo = new Repository(db);
     expect(await repo.count()).toBe(2);
     expect((await repo.getMeta(a.id))!.tags).toEqual(['keep']);
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
     expect(await repo.listFolders()).toEqual([]);
   });
 });

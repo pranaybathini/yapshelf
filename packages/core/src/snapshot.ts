@@ -7,6 +7,7 @@ import {
   memoryRevisionSchema,
   projectConversationSchema,
   projectSchema,
+  promptSchema,
   smartFolderSchema,
   type Activity,
   type ConversationMeta,
@@ -14,6 +15,7 @@ import {
   type MemoryRevision,
   type Project,
   type ProjectConversation,
+  type Prompt,
   type SmartFolder,
 } from './model';
 
@@ -33,12 +35,14 @@ export interface LibrarySnapshot {
   meta?: ConversationMeta[];
   /** Saved library views (data model 4). */
   folders?: SmartFolder[];
+  /** The prompt library (data model 5). */
+  prompts?: Prompt[];
 }
 
 export type LibraryExtras = Omit<LibrarySnapshot, 'conversations'>;
 
 export function emptySnapshot(): LibrarySnapshot {
-  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [], meta: [], folders: [] };
+  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [], meta: [], folders: [], prompts: [] };
 }
 
 /** Validates the non-conversation parts of a snapshot, dropping (and counting) bad rows. */
@@ -65,6 +69,7 @@ export function validateExtras(input: Partial<Record<keyof LibraryExtras, unknow
     activity: keep(activitySchema, input.activity),
     meta: keep(conversationMetaSchema, input.meta),
     folders: keep(smartFolderSchema, input.folders),
+    prompts: keep(promptSchema, input.prompts),
   };
   return { extras, skipped };
 }
