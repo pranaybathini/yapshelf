@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
-export const PROVIDERS = ['chatgpt', 'claude'] as const;
+export const PROVIDERS = ['chatgpt', 'claude', 'claude-code', 'other'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export const PROVIDER_LABELS: Record<Provider, string> = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
+  'claude-code': 'Claude Code',
+  other: 'Other chats',
 };
 
 export const ROLES = ['user', 'assistant', 'system', 'tool', 'excerpt'] as const;

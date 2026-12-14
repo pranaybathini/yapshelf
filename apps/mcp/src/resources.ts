@@ -142,7 +142,10 @@ export function registerResources(server: McpServer, ctx: ServerContext): void {
 function renderProfile(ctx: ServerContext, view: LibraryView, lib: LoadedLibrary, pending: number | undefined): string {
   const s = view.snapshot;
   const messages = s.conversations.reduce((n, c) => n + c.messages.length, 0);
-  const byProvider = PROVIDERS.map((p) => `${PROVIDER_LABELS[p]} ${s.conversations.filter((c) => c.provider === p).length}`).join(', ');
+  const byProvider = PROVIDERS.map((p) => [p, s.conversations.filter((c) => c.provider === p).length] as const)
+    .filter(([p, n]) => n > 0 || p === 'chatgpt' || p === 'claude')
+    .map(([p, n]) => `${PROVIDER_LABELS[p]} ${n}`)
+    .join(', ');
   const newest = s.conversations.reduce<number | undefined>((max, c) => Math.max(max ?? 0, convTime(c)), undefined);
   const archived = s.projects.filter((p) => p.archivedAt).length;
   const typeCounts = KNOWLEDGE_TYPES.map((t) => [t, s.items.filter((i) => i.type === t).length] as const).filter(([, n]) => n > 0);

@@ -3,6 +3,8 @@ import { validateConversation, type Conversation } from '../schema';
 import { emptySnapshot, validateExtras, type LibraryExtras, type LibrarySnapshot } from '../snapshot';
 import { looksLikeChatGptExport, parseChatGptExport } from './chatgpt';
 import { looksLikeClaudeExport, parseClaudeExport } from './claude';
+import { looksLikeClaudeCodeSession, parseClaudeCodeSession } from './claude-code';
+import { looksLikeTranscript, parseTranscript } from './transcript';
 
 export const BACKUP_FORMAT = 'yapshelf-backup';
 /** Backups made before the rename. They hold conversations only. */
@@ -42,7 +44,7 @@ export function makeBackup(library: LibrarySnapshot | Conversation[], now = new 
   };
 }
 
-export type ImportKind = 'chatgpt' | 'claude' | 'backup';
+export type ImportKind = 'chatgpt' | 'claude' | 'claude-code' | 'transcript' | 'backup';
 
 export interface ImportResult {
   kind: ImportKind;
@@ -64,12 +66,24 @@ export const MAX_IMPORT_BYTES = 1024 * 1024 * 1024;
 export function importFromBytes(bytes: Uint8Array, fileName: string, savedAt = Date.now()): ImportResult {
   if (bytes.byteLength > MAX_IMPORT_BYTES) throw new ImportError('That file is larger than 1 GB.');
   if (isZip(bytes)) return importFromZip(bytes, savedAt);
+  const text = strFromU8(bytes);
   let data: unknown;
   try {
-    data = JSON.parse(strFromU8(bytes));
+    data = JSON.parse(text);
   } catch {
+    // Not one JSON document: a Claude Code session (one JSON event per line) or a Markdown or text transcript.
+    if (looksLikeClaudeCodeSession(text)) {
+      const parsed = parseClaudeCodeSession(text, savedAt);
+      if (!parsed.conversations.length) throw new ImportError('No messages were found in that Claude Code session.');
+      return keepValid('claude-code', parsed.conversations, parsed.skipped);
+    }
+    if (looksLikeTranscript(text)) {
+      const parsed = parseTranscript(text, fileName, savedAt);
+      if (!parsed.conversations.length) throw new ImportError('No messages were found in that file.');
+      return keepValid('transcript', parsed.conversations, parsed.skipped);
+    }
     throw new ImportError(
-      `${fileName} is not a .zip or JSON file. Choose the .zip from ChatGPT or Claude, or its conversations.json.`,
+      `${fileName} was not recognised. Choose a .zip or conversations.json from ChatGPT or Claude, a Claude Code session (.jsonl), or a chat saved as Markdown or text with lines such as "You:" and "Assistant:".`,
     );
   }
   return importFromJson(data, savedAt);

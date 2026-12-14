@@ -50,7 +50,7 @@ describe('importFile', () => {
 
   it('refuses files that are not exports', async () => {
     const repo = freshRepo();
-    await expect(importFile(repo, file('notes.txt', 'hello'), undefined, parseOnMainThread)).rejects.toThrow(/not a .zip or JSON/);
+    await expect(importFile(repo, file('notes.txt', 'hello'), undefined, parseOnMainThread)).rejects.toThrow(/was not recognised/);
     await expect(importFile(repo, file('x.json', { hello: 1 }), undefined, parseOnMainThread)).rejects.toThrow(/not a ChatGPT or Claude export/);
     expect(await repo.count()).toBe(0);
   });

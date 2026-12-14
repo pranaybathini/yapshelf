@@ -39,6 +39,8 @@ export function providerLabel(p: Provider): string {
 const PROVIDER_AVATAR: Record<Provider, Pick<AvatarProps, 'monogram' | 'tone'>> = {
   chatgpt: { monogram: 'GP', tone: 'accent' },
   claude: { monogram: 'Cl', tone: 'warm' },
+  'claude-code': { monogram: 'CC', tone: 'warm' },
+  other: { monogram: 'Ot', tone: 'neutral' },
 };
 
 export function providerAvatar(p: Provider): Pick<AvatarProps, 'monogram' | 'tone' | 'label'> {

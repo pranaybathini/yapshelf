@@ -167,7 +167,7 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
 test('rejects files that are not exports, with a clear message', async ({ openLibrary }) => {
   const library = await openLibrary();
   await importFile(library, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(library.getByRole('alert')).toContainText('notes.txt is not a .zip or JSON file');
+  await expect(library.getByRole('alert')).toContainText('notes.txt was not recognised');
   await openSection(library, 'Home');
   await expect(library.getByRole('heading', { level: 1, name: 'A quiet place for the conversations worth keeping.' })).toBeVisible();
 });

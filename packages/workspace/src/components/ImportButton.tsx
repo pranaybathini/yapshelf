@@ -40,7 +40,7 @@ export function ImportButton({ children = 'Import a file', variant = 'secondary'
       <input
         ref={input}
         type="file"
-        accept=".json,.zip,application/json,application/zip"
+        accept=".json,.zip,.jsonl,.md,.markdown,.txt,application/json,application/zip,text/markdown,text/plain"
         aria-label="Choose a file to import"
         tabIndex={-1}
         className="ys-visually-hidden"

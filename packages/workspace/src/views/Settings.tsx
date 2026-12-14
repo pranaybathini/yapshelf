@@ -57,7 +57,7 @@ export function SettingsView() {
             </div>
             <div className="ys-divider" />
             <p>
-              Import a YapShelf or Threadkeep backup, or the export file from ChatGPT or Claude (.zip or conversations.json). Existing items are kept;
+              Import a YapShelf or Threadkeep backup, or the export file from ChatGPT or Claude (.zip or conversations.json). Claude Code sessions (.jsonl) and chats saved as Markdown or text also work. Existing items are kept;
               the newer copy of anything that appears twice wins.
             </p>
             <div>
@@ -65,7 +65,7 @@ export function SettingsView() {
                 ref={fileInput}
                 id="ys-import-file"
                 type="file"
-                accept=".json,.zip,application/json,application/zip"
+                accept=".json,.zip,.jsonl,.md,.markdown,.txt,application/json,application/zip,text/markdown,text/plain"
                 aria-label="Choose a file to import"
                 tabIndex={-1}
                 className="ys-visually-hidden"

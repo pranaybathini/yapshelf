@@ -14,7 +14,7 @@ import {
   type Project,
   type ProjectConversation,
 } from '../../src/model';
-import { PROVIDERS, conversationId, type Conversation, type Message, type Provider } from '../../src/schema';
+import { conversationId, type Conversation, type Message, type Provider } from '../../src/schema';
 import type { LibrarySnapshot } from '../../src/snapshot';
 
 export interface SyntheticOptions {
@@ -119,7 +119,7 @@ function assistantMessage(rng: Rng, topic: Topic): string {
 
 function makeConversation(rng: Rng, index: number, messages: number): Conversation {
   const topic = TOPICS[index % TOPICS.length]!;
-  const provider: Provider = PROVIDERS[index % PROVIDERS.length]!;
+  const provider: Provider = (['chatgpt', 'claude'] as const)[index % 2]!;
   const sourceId = `syn-${String(index).padStart(5, '0')}-${hex(rng, 8)}`;
   const created = BASE_TIME + index * 7 * HOUR;
   const msgs: Message[] = [];

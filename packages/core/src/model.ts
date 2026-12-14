@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROVIDERS } from './schema';
 
 /**
  * YapShelf's organising model, layered on top of saved conversations (see schema.ts).
@@ -139,7 +140,7 @@ export function normalizeTags(tags: readonly string[]): string[] {
  */
 export const folderFilterSchema = z.object({
   text: z.string().max(200).optional(),
-  provider: z.enum(['chatgpt', 'claude', 'clips']).optional(),
+  provider: z.enum([...PROVIDERS, 'clips']).optional(),
   /** A project id, or `none` for conversations that are in no project. */
   projectId: z.string().min(1).max(64).optional(),
   tag: z.string().trim().min(1).max(LIMITS_V2.tagLength).optional(),
