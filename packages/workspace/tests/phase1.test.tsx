@@ -158,7 +158,7 @@ describe('Context package from the library', () => {
     await seedFixtures(repo);
     const user = userEvent.setup();
     await renderApp(makeBackend(repo), '#/conversations');
-    await user.click((await screen.findAllByLabelText(/^Select /))[0]!);
+    await user.click((await screen.findAllByTestId('row-pick'))[0]!);
     await user.click(await screen.findByRole('button', { name: 'Context' }));
     await waitFor(() => expect(location.hash).toMatch(/^#\/context\?c=/));
   });

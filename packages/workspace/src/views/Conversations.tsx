@@ -265,6 +265,7 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
           getKey={(i) => entries[i]!.c.id}
           onActivate={(i) => navigate({ name: 'conversations', id: entries[i]!.c.id })}
           onToggleSelect={(i) => toggle(entries[i]!.c.id)}
+          isChecked={(i) => picked.has(entries[i]!.c.id)}
           renderRow={(i) => {
             const entry = entries[i]!;
             return (
@@ -359,9 +360,19 @@ function ConversationRow({
         </span>
       ) : null}
       <div className="ys-conv-row__line">
-        <label className="ys-conv-row__pick" onClick={(e) => e.stopPropagation()}>
-          <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Select ${c.title}`} tabIndex={-1} />
-        </label>
+        {/* A mouse shortcut only: the row itself is the control (X key, context menu), so this is
+            not a second interactive element inside the list option. */}
+        <span
+          className="ys-conv-row__pick"
+          aria-hidden="true"
+          data-testid="row-pick"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPick();
+          }}
+        >
+          <span className={`ys-conv-row__box${picked ? ' is-on' : ''}`} />
+        </span>
         <ProviderAvatar provider={c.provider} />
         <div className="ys-conv-row__body">
           <span className="ys-conv-row__title">{c.title}</span>
@@ -393,19 +404,19 @@ function ConversationRow({
         <time className="ys-conv-row__date" dateTime={new Date(conversationTime(c)).toISOString()}>
           {formatDate(conversationTime(c))}
         </time>
-        <button
-          type="button"
+        {/* Not a nested button: the list row is the control. Favouriting by keyboard is in the row's menu. */}
+        <span
           className={`ys-conv-row__fav${favorite ? ' is-on' : ''}`}
-          aria-pressed={favorite}
-          aria-label={favorite ? `Remove ${c.title} from favourites` : `Add ${c.title} to favourites`}
-          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="row-favorite"
           onClick={(e) => {
             e.stopPropagation();
             onFavorite();
           }}
         >
           <Star aria-hidden="true" />
-        </button>
+        </span>
+        {favorite ? <span className="ys-visually-hidden">Favourite</span> : null}
       </div>
     </div>
   );

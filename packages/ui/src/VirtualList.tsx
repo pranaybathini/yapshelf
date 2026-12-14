@@ -16,6 +16,8 @@ export interface VirtualListboxProps {
   onActivate: (index: number) => void;
   /** Called with the X key on the active row, for bulk selection. */
   onToggleSelect?: (index: number) => void;
+  /** Rows that are ticked for bulk actions; exposed as aria-checked on the row. */
+  isChecked?: (index: number) => boolean;
   /** Rows rendered above and below the visible window. */
   overscan?: number;
   /**
@@ -59,6 +61,7 @@ export function VirtualListbox({
   selectedIndex,
   onActivate,
   onToggleSelect,
+  isChecked,
   overscan = 6,
   fallbackHeight = 640,
   className,
@@ -149,6 +152,7 @@ export function VirtualListbox({
         id={`${id}-row-${i}`}
         role="option"
         aria-selected={i === selectedIndex}
+        aria-checked={isChecked ? isChecked(i) : undefined}
         aria-posinset={i + 1}
         aria-setsize={count}
         className={cx('ys-vlist__row', i === clamped && 'is-active', i === selectedIndex && 'is-selected')}

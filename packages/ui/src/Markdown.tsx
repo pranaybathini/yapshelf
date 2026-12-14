@@ -72,7 +72,7 @@ function CodeBlock({ code, children, onCopy }: { code: string; children: ReactNo
       <span className="ys-visually-hidden" aria-live="polite">
         {state === 'copied' ? 'Code copied' : ''}
       </span>
-      <pre>{body}</pre>
+      <pre tabIndex={0}>{body}</pre>
     </div>
   );
 }

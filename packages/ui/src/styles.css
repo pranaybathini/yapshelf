@@ -849,7 +849,8 @@
   background: var(--ys-accent-soft);
 }
 .ys-avatar--warm {
-  color: var(--ys-project-clay);
+  /* Pulled toward the text colour so the initials reach 4.5:1 on every theme. */
+  color: color-mix(in srgb, var(--ys-project-clay) 78%, var(--ys-text));
   background: color-mix(in srgb, var(--ys-project-clay) 14%, var(--ys-surface));
 }
 .ys-avatar--cool {

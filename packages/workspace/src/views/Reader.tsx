@@ -428,6 +428,8 @@ const MessageView = memo(function MessageView({
     <section
       className={`ys-message ys-message--${m.role}${targeted ? ' is-targeted' : ''}${match === 'current' ? ' is-current-match' : match === 'match' ? ' is-match' : ''}${(long && !open) || foldPrompt ? ' is-collapsed' : ''}${foldPrompt ? ' is-folded' : ''}${whole?.length ? ` is-highlighted ys-tone-${whole[0]!.type}` : ''}`}
       data-message-id={m.id}
+      // A group, not a region: a long chat would otherwise list hundreds of identically named landmarks.
+      role="group"
       aria-labelledby={headingId}
       tabIndex={-1}
     >

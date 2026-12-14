@@ -51,7 +51,7 @@ export function InsightsView() {
           <div key={label} className="ys-tile">
             <dt>{label}</dt>
             <dd>{value}</dd>
-            {hint ? <span className="ys-tile__hint">{hint}</span> : null}
+            {hint ? <dd className="ys-tile__hint">{hint}</dd> : null}
           </div>
         ))}
       </dl>

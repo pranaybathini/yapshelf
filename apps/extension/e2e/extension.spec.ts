@@ -56,7 +56,7 @@ test('saves a ChatGPT conversation from the popup and shows it in the library', 
   const reader = library.getByRole('article');
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Counting words in Python');
   // One region per message, named by who wrote it.
-  await expect(reader.getByRole('region', { name: /^(You|ChatGPT)$/ })).toHaveCount(2);
+  await expect(reader.getByRole('group', { name: /^(You|ChatGPT)$/ })).toHaveCount(2);
   await expect(reader.locator('pre code').first()).toContainText('counts[w] = counts.get(w, 0) + 1');
   await expect(reader).toContainText('from the open chat');
   await chat.close();

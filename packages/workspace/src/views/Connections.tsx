@@ -27,7 +27,7 @@ export function ConnectionsView() {
               <li>Turn on folder sync below and choose a folder.</li>
               <li>
                 Add the server to your AI client’s MCP settings as a local (stdio) command:
-                <pre className="ys-code-line">
+                <pre className="ys-code-line" tabIndex={0}>
                   <code>npx @yapshelf/mcp --library &lt;folder&gt;</code>
                 </pre>
                 <span className="ys-small ys-muted">The MCP server is not released yet; this command works once it is published.</span>

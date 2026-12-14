@@ -118,7 +118,7 @@ test('saves a selected passage as a decision and jumps back to it in the library
   await library.goto(library.url().replace(/#.*$/, `#/c/${conversationId}/m/${messageId}`));
   await expect(library).toHaveURL(new RegExp(`#/conversations/${conversationId}\\?m=${messageId}$`));
   const focused = library.locator(':focus');
-  await expect(focused).toHaveRole('region');
+  await expect(focused).toHaveRole('group');
   await expect(focused).toContainText('Fast lookups');
 });
 
