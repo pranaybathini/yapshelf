@@ -98,3 +98,39 @@ describe('a chat that starts with a reply', () => {
     expect(r.complete).toBe(true);
   });
 });
+
+describe('loadWholeChat timing', () => {
+  it('finishes quickly when the whole chat is already on the page, and still loads older parts when it is not', async () => {
+    lazyPage(2);
+    let t = performance.now();
+    const done = await loadWholeChat(document, { messageSelector: '.msg' });
+    expect(done).toMatchObject({ before: 2, after: 2, stopped: 'done', rounds: 1 });
+    expect(performance.now() - t).toBeLessThan(600);
+
+    // A page that adds older messages after a short delay, as the real sites do.
+    lazyPage(6);
+    const list = document.getElementById('list')!;
+    const scroller = document.scrollingElement as HTMLElement;
+    const original = Object.getOwnPropertyDescriptor(scroller, 'scrollTop')!;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: original.get,
+      set(v: number) {
+        original.set!.call(scroller, v);
+        if (v === 0 && list.children.length < 6) {
+          setTimeout(() => {
+            for (let i = 0; i < 3 && list.children.length < 6; i++) {
+              const m = document.createElement('div');
+              m.className = 'msg';
+              list.prepend(m);
+            }
+          }, 40);
+        }
+      },
+    });
+    t = performance.now();
+    const r = await loadWholeChat(document, { messageSelector: '.msg' });
+    expect(r.after).toBe(6);
+    expect(performance.now() - t).toBeLessThan(3_000);
+  });
+});

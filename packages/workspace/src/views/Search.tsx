@@ -3,8 +3,8 @@ import { PROVIDERS, type Provider } from '@yapshelf/core/schema';
 import { Bookmark, Search as SearchIcon, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { HighlightTerms, ProviderAvatar } from '../components/common';
-import { useLibrary } from '../context';
-import { createSearchIndex, SEARCH_ADAPTER, SEARCH_KINDS, type LibraryHit } from '../data/search-adapter';
+import { useLibrary, useSearchIndexHolder } from '../context';
+import { SEARCH_ADAPTER, SEARCH_KINDS, type LibraryHit } from '../data/search-adapter';
 import { isSaved, removeSavedSearch, saveSearch, useSavedSearches } from '../data/saved-searches';
 import { snapshotOf } from '../data/store';
 import { formatNumber, providerLabel, typeLabel } from '../format';
@@ -26,15 +26,25 @@ export function SearchView({ query }: { query: string }) {
     input.current?.focus();
   }, []);
 
-  // Rebuilt only when conversations or items change, not on every keystroke.
-  const index = useMemo(
-    () => createSearchIndex(snapshotOf(library)),
+  // The index is kept up to date in slices, and only for what changed, so a save while Search is open
+  // re-indexes one conversation instead of the library. `built` counts finished updates.
+  const index = useSearchIndexHolder();
+  const [built, setBuilt] = useState(0);
+  useEffect(() => {
+    const token = { aborted: false };
+    void index.syncAsync(snapshotOf(library), { signal: token }).then((done) => {
+      if (!done) return;
+      setBuilt((n) => n + 1);
+    });
+    return () => {
+      token.aborted = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [library.conversations, library.items, library.projectConversations],
-  );
+  }, [index, library.conversations, library.items, library.projectConversations]);
   const result = useMemo(
-    () => (deferred.trim() ? index.search(deferred, { provider: provider || undefined, projectId: projectId || undefined, limit: LIMIT }) : undefined),
-    [index, deferred, provider, projectId],
+    () => (deferred.trim() && built > 0 ? index.search(deferred, { provider: provider || undefined, projectId: projectId || undefined, limit: LIMIT }) : undefined),
+    // `built` re-runs the search once the index has caught up with the library.
+    [index, built, deferred, provider, projectId],
   );
 
   const scope = SEARCH_ADAPTER === 'conversation-fallback' ? 'Searching conversation titles and text.' : 'Searching conversations, messages and knowledge.';
@@ -121,7 +131,11 @@ export function SearchView({ query }: { query: string }) {
         {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > LIMIT ? `, showing the first ${LIMIT}` : ''}` : '') : ''}
       </div>
 
-      {!result ? (
+      {!result && deferred.trim() && built === 0 ? (
+        <p className="ys-muted" role="status">
+          Getting your library ready to search…
+        </p>
+      ) : !result ? (
         <EmptyState icon={<SearchIcon />} title="Find anything you saved" description={`Type to search. ${SEARCH_KINDS.length < 3 ? 'Knowledge items are listed in Knowledge.' : ''}`} />
       ) : result.hits.length ? (
         <ol className="ys-results">

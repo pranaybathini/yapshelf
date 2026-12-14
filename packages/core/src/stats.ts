@@ -1,3 +1,4 @@
+import { ConversationCache } from './memo';
 import type { Conversation, Provider } from './schema';
 
 /**
@@ -124,7 +125,7 @@ function messageStats(m: Conversation['messages'][number]): TextStats {
   return s;
 }
 
-export function conversationStats(c: CountedConversation): ConversationStats {
+function computeConversationStats(c: CountedConversation): ConversationStats {
   let yours: TextStats = { ...EMPTY_STATS };
   let theirs: TextStats = { ...EMPTY_STATS };
   let prompts = 0;
@@ -140,6 +141,25 @@ export function conversationStats(c: CountedConversation): ConversationStats {
   }
   const total = addStats(yours, theirs);
   return { ...total, messages: c.messages.length, prompts, replies, yours, theirs, minutes: readingMinutes(total.words) };
+}
+
+/** Stats and distinct words per conversation, kept until that conversation changes. */
+const facts = new ConversationCache<{ stats: ConversationStats; words: string[] }>();
+
+export function conversationStats(c: CountedConversation): ConversationStats {
+  return computeConversationStats(c);
+}
+
+function distinctWords(c: Conversation): string[] {
+  const seen = new Set<string>();
+  for (const msg of c.messages) {
+    const prose = splitCode(msg.content).prose.replace(CJK, ' ');
+    for (const w of prose.toLowerCase().match(WORD) ?? []) {
+      if (w.length < 4 || STOP.has(w) || /^\d/.test(w)) continue;
+      seen.add(w);
+    }
+  }
+  return [...seen];
 }
 
 /** Context windows people ask about. They are sizes, not model names, which change too often to list. */
@@ -217,7 +237,7 @@ export function libraryStats(conversations: readonly Conversation[], opts: Libra
   }
 
   for (const c of conversations) {
-    const s = conversationStats(c);
+    const { stats: s, words } = facts.get(c, () => ({ stats: computeConversationStats(c), words: distinctWords(c) }));
     total = addStats(total, s);
     messages += s.messages;
 
@@ -235,16 +255,10 @@ export function libraryStats(conversations: readonly Conversation[], opts: Libra
     }
     rows.push({ id: c.id, title: c.title, words: s.words, tokens: s.tokens, messages: s.messages });
 
-    const seen = new Set<string>();
-    for (const msg of c.messages) {
-      const prose = splitCode(msg.content).prose.replace(CJK, ' ');
-      for (const w of prose.toLowerCase().match(WORD) ?? []) {
-        if (w.length < 4 || STOP.has(w) || /^\d/.test(w)) continue;
-        seen.add(w);
-      }
-    }
-    for (const w of seen) df.set(w, (df.get(w) ?? 0) + 1);
+    for (const w of words) df.set(w, (df.get(w) ?? 0) + 1);
   }
+
+  facts.retain(new Set(conversations.map((c) => c.id)));
 
   const topTerms = [...df.entries()]
     .filter(([, n]) => n >= 2)

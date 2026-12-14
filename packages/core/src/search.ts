@@ -1,3 +1,4 @@
+import { fingerprint } from './memo';
 import MiniSearch from 'minisearch';
 import type { Conversation, Provider } from './schema';
 import type { KnowledgeItem, KnowledgeType, ProjectConversation } from './model';
@@ -229,9 +230,73 @@ export class LibraryIndex {
   private readonly conversations = new Map<string, { title: string; provider: Provider }>();
   private readonly projectsByConversation = new Map<string, Set<string>>();
 
+  /** What each indexed conversation and item looked like, so a later `sync` touches only what changed. */
+  private readonly printed = new Map<string, string>();
+
   constructor(snapshot: LibrarySnapshot) {
-    for (const c of snapshot.conversations) this.upsertConversation(c);
-    for (const i of snapshot.items) this.upsertItem(i);
+    this.sync(snapshot);
+  }
+
+  /**
+   * Brings the index in line with a snapshot by adding, replacing and removing only what changed.
+   * Re-reading the library after one save then costs one chat, not the whole library.
+   */
+  sync(snapshot: LibrarySnapshot): void {
+    for (const _ of this.syncSteps(snapshot)) void _;
+  }
+
+  /**
+   * `sync` in slices: it waits for the browser between slices (about every `sliceMs`), so building
+   * a large index does not freeze the page. Resolves false if `signal` aborted first.
+   */
+  async syncAsync(snapshot: LibrarySnapshot, opts: { sliceMs?: number; signal?: { aborted: boolean } } = {}): Promise<boolean> {
+    const sliceMs = opts.sliceMs ?? 12;
+    let sliceStart = performance.now();
+    for (const _ of this.syncSteps(snapshot)) {
+      void _;
+      if (opts.signal?.aborted) return false;
+      if (performance.now() - sliceStart >= sliceMs) {
+        await new Promise<void>((r) => setTimeout(r, 0));
+        sliceStart = performance.now();
+      }
+    }
+    return !opts.signal?.aborted;
+  }
+
+  private *syncSteps(snapshot: LibrarySnapshot): Generator<void> {
+    const liveConversations = new Set<string>();
+    for (const c of snapshot.conversations) {
+      liveConversations.add(c.id);
+      const key = `c:${c.id}`;
+      const print = fingerprint(c);
+      if (this.printed.get(key) !== print || !this.conversations.has(c.id)) {
+        this.upsertConversation(c);
+        this.printed.set(key, print);
+        yield;
+      }
+    }
+    for (const key of [...this.printed.keys()]) {
+      if (key.startsWith('c:') && !liveConversations.has(key.slice(2))) {
+        this.removeConversation(key.slice(2));
+        this.printed.delete(key);
+      }
+    }
+    const liveItems = new Set<string>();
+    for (const i of snapshot.items) {
+      liveItems.add(i.id);
+      const key = `i:${i.id}`;
+      const print = `${i.updatedAt}|${i.review}|${i.supersededBy ?? ''}|${i.title.length}|${i.content.length}`;
+      if (this.printed.get(key) !== print) {
+        this.upsertItem(i);
+        this.printed.set(key, print);
+      }
+    }
+    for (const key of [...this.printed.keys()]) {
+      if (key.startsWith('i:') && !liveItems.has(key.slice(2))) {
+        this.removeItem(key.slice(2));
+        this.printed.delete(key);
+      }
+    }
     this.setProjectLinks(snapshot.projectConversations);
   }
 

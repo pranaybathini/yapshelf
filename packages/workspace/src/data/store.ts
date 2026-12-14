@@ -1,4 +1,5 @@
 import { liveQuery, type Subscription } from 'dexie';
+import type { SearchIndex } from './search-adapter';
 import type { Repository } from '@yapshelf/core/db';
 import type { Activity, ConversationMeta, Prompt, SmartFolder, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
@@ -88,6 +89,8 @@ export class LibraryStore {
   private readonly listeners = new Set<() => void>();
   private subs: Subscription[] = [];
   private readonly loaded = new Set<Slice>();
+  /** The search index lives with the store, so leaving and re-opening Search does not rebuild it. */
+  searchIndex?: SearchIndex;
 
   constructor(private readonly repo: Repository) {}
 

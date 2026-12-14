@@ -10,15 +10,17 @@
 export interface LoadAllOptions {
   /** Matches every message element on the page. */
   messageSelector: string;
-  /** Wait after each scroll for the page to add messages. Default 350 ms. */
+  /** How long the page must stay unchanged after a scroll before it counts as settled. Default 120 ms. */
   settleMs?: number;
+  /** The longest to wait for one scroll to settle. Default 1,500 ms. */
+  maxSettleMs?: number;
   /** Quiet rounds in a row, at the top, before it counts as fully loaded. Default 2. */
   quietRounds?: number;
   maxRounds?: number;
   maxMs?: number;
   signal?: AbortSignal;
   onProgress?: (messages: number) => void;
-  /** For tests. */
+  /** For tests: replaces the wait for the page to settle. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 }
@@ -41,8 +43,7 @@ export function scrollerOf(el: Element | null): HTMLElement | null {
 }
 
 export async function loadWholeChat(doc: Document, opts: LoadAllOptions): Promise<LoadAllResult> {
-  const { messageSelector, settleMs = 350, quietRounds = 2, maxRounds = 120, maxMs = 30_000 } = opts;
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const { messageSelector, settleMs = 120, maxSettleMs = 1_500, quietRounds = 2, maxRounds = 120, maxMs = 30_000 } = opts;
   const now = opts.now ?? (() => Date.now());
   const count = () => doc.querySelectorAll(messageSelector).length;
   const before = count();
@@ -67,17 +68,47 @@ export async function loadWholeChat(doc: Document, opts: LoadAllOptions): Promis
       }
       rounds++;
       scroller.scrollTop = 0;
-      await sleep(settleMs);
+      const changes = opts.sleep ? (await opts.sleep(settleMs), 1) : await settled(doc, settleMs, maxSettleMs);
       const n = count();
       opts.onProgress?.(n);
       if (n > last) {
         last = n;
         quiet = 0;
-      } else if (scroller.scrollTop <= 1 && ++quiet >= quietRounds) break;
+      } else if (scroller.scrollTop <= 1) {
+        // Nothing changed at all after the first scroll: the whole chat was already on the page.
+        if (rounds === 1 && changes === 0) break;
+        if (++quiet >= quietRounds) break;
+      }
     }
   } finally {
     // Back to where the reader was, measured from the bottom because older turns were added above.
     scroller.scrollTop = Math.max(0, scroller.scrollHeight - fromBottom);
   }
   return { before, after: count(), rounds, stopped };
+}
+
+/**
+ * Resolves once the page has had no DOM changes for `quietMs`, or after `maxMs`. Resolves with how
+ * many change batches it saw, so a page that did nothing returns 0 after just `quietMs`.
+ */
+function settled(doc: Document, quietMs: number, maxMs: number): Promise<number> {
+  return new Promise((resolve) => {
+    let changes = 0;
+    let quietTimer = setTimeout(done, quietMs);
+    const limit = setTimeout(done, maxMs);
+    const view = doc.defaultView;
+    const Observer = view?.MutationObserver ?? MutationObserver;
+    const observer = new Observer(() => {
+      changes++;
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(done, quietMs);
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+    function done() {
+      clearTimeout(quietTimer);
+      clearTimeout(limit);
+      observer.disconnect();
+      resolve(changes);
+    }
+  });
 }

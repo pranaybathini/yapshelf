@@ -1,3 +1,4 @@
+import { ConversationCache } from './memo';
 import type { LibrarySnapshot } from './snapshot';
 
 /**
@@ -70,6 +71,18 @@ const STOP = new Set(
     'down off own same too still well way new now see look check yes code example following below above first second step'
   ).split(/\s+/),
 );
+
+/** Terms and word count per conversation, kept until that conversation changes. */
+const termCaches = new Map<number, ConversationCache<{ terms: string[]; words: number }>>();
+
+function termsFor(c: { id: string; title: string; savedAt?: number; updatedAt?: number; messages: readonly { id?: string; content: string }[] }, maxChars: number) {
+  let cache = termCaches.get(maxChars);
+  if (!cache) termCaches.set(maxChars, (cache = new ConversationCache()));
+  return cache.get(c, () => {
+    const text = `${c.title}\n${c.title}\n${c.messages.map((m) => m.content).join('\n')}`;
+    return { terms: termsOf(text, maxChars), words: (text.match(/\S+/g) ?? []).length };
+  });
+}
 
 const WORD = /[\p{L}][\p{L}\p{N}'’-]{2,}/gu;
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/;
@@ -205,9 +218,7 @@ export function similarConversations(
   opts: { limit?: number; minSimilarity?: number; maxChars?: number } = {},
 ): { id: string; score: number }[] {
   const { limit = 5, minSimilarity = 0.12, maxChars = 30_000 } = opts;
-  const { vectors } = vectorize(
-    conversations.map((c) => ({ id: c.id, terms: termsOf(`${c.title}\n${c.title}\n${c.messages.map((m) => m.content).join('\n')}`, maxChars) })),
-  );
+  const { vectors } = vectorize(conversations.map((c) => ({ id: c.id, terms: termsFor(c, maxChars).terms })));
   const mine = vectors.find((v) => v.id === id);
   if (!mine || mine.norm === 0) return [];
   const out: { id: string; score: number }[] = [];
@@ -226,15 +237,16 @@ export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): 
   const meta = new Map((snapshot.meta ?? []).map((m) => [m.conversationId, m]));
   const conversations = snapshot.conversations.filter((c) => includeArchived || meta.get(c.id)?.archivedAt === undefined);
   const inGraph = new Set(conversations.map((c) => c.id));
+  termCaches.get(maxChars)?.retain(new Set(snapshot.conversations.map((c) => c.id)));
 
   const nodes = new Map<string, GraphNode>();
   const edges: GraphEdge[] = [];
   const termsByConversation = new Map<string, string[]>();
 
   for (const c of conversations) {
-    const text = `${c.title}\n${c.title}\n${c.messages.map((m) => m.content).join('\n')}`;
-    termsByConversation.set(c.id, termsOf(text, maxChars));
-    nodes.set(`c:${c.id}`, { id: `c:${c.id}`, kind: 'conversation', label: c.title, ref: c.id, weight: (text.match(/\S+/g) ?? []).length, cluster: -1, degree: 0 });
+    const { terms, words } = termsFor(c, maxChars);
+    termsByConversation.set(c.id, terms);
+    nodes.set(`c:${c.id}`, { id: `c:${c.id}`, kind: 'conversation', label: c.title, ref: c.id, weight: words, cluster: -1, degree: 0 });
   }
 
   if (includeProjects) {

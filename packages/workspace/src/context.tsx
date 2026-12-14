@@ -1,3 +1,4 @@
+import { createEmptySearchIndex } from './data/search-adapter';
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useToast } from '@yapshelf/ui';
 import type { WorkspaceBackend } from './backend';
@@ -42,4 +43,11 @@ export function useLibrary(): LibraryState {
 /** A LibraryView over the live library (lookups used by core functions). */
 export function useView() {
   return viewOf(useLibrary());
+}
+
+/** The store's search index, created on first use. */
+export function useSearchIndexHolder() {
+  const { store } = useWorkspace();
+  store.searchIndex ??= createEmptySearchIndex();
+  return store.searchIndex;
 }
