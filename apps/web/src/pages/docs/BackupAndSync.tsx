@@ -37,7 +37,7 @@ export default function BackupAndSync() {
 
       <h2 id="folder-sync">Folder sync for AI apps (MCP)</h2>
       <Callout title="In development">
-        <p>Folder sync arrives with the MCP server in version 0.2.0.</p>
+        <p>Folder sync arrives with the MCP server in version 0.1.0.</p>
       </Callout>
       <p>
         Folder sync mirrors your library to a folder on your computer so the <a href="/docs/mcp/">MCP server</a> can read it. In the

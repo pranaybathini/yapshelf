@@ -10,10 +10,10 @@ interface Release {
 
 const RELEASES: Release[] = [
   {
-    version: '0.2.0',
+    version: '0.1.0',
     name: 'YapShelf',
     status: 'In development',
-    summary: 'Threadkeep becomes YapShelf: from an archive of chats to a memory you can work from.',
+    summary: 'The first version: an archive of chats turned into a memory you can work from.',
     changes: [
       'Projects: group conversations from any AI; one conversation can be in several projects.',
       'Project memory in Markdown, with every revision kept.',
@@ -23,14 +23,14 @@ const RELEASES: Release[] = [
       'Search across messages and knowledge, and context packages for a project.',
       'A local MCP server (stdio) with tools, resources and prompts over your library.',
       'A web workspace for trying YapShelf with demo data or an export file.',
-      'Backups now include projects, knowledge and memory. Threadkeep backups still import.',
-      'Existing Threadkeep libraries are kept as they are: the new data lives in new tables.',
+      'Backups include projects, knowledge and memory. Backups from the early Threadkeep builds still import.',
+      'Libraries saved by early development builds are kept as they are: the new data lives in new tables.',
     ],
   },
   {
-    version: '0.1.0',
+    version: 'Before 0.1.0',
     name: 'Threadkeep',
-    status: 'Previous version',
+    status: 'Development builds, never published',
     summary: 'The first version: keep and search your ChatGPT and Claude conversations.',
     changes: [
       'Save the open ChatGPT or Claude conversation from the popup or with Alt+Shift+S.',

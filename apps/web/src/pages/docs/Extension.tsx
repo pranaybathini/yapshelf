@@ -50,7 +50,7 @@ export default function Extension() {
       <h2 id="library">The library</h2>
       <p>
         The library page lists every saved conversation with search and filters, and opens each one in a reader. From there you can
-        copy or download a conversation as Markdown, delete it, or export everything. In version 0.2.0 it becomes the full workspace,
+        copy or download a conversation as Markdown, delete it, or export everything. In version 0.1.0 it becomes the full workspace,
         with projects, highlights and knowledge.
       </p>
 

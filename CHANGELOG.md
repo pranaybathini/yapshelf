@@ -3,9 +3,11 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/);
 before 1.0, a minor version can change behaviour.
 
-## 0.2.0 (Unreleased) — YapShelf
+## 0.1.0 (Unreleased) — YapShelf
 
-Threadkeep becomes YapShelf: from an archive of chats to a memory you can work from.
+The first published version. YapShelf grew out of an earlier private project called Threadkeep, which
+was never released; it is listed at the end for the record. This version turns an archive of chats
+into a memory you can work from.
 
 ### Added
 
@@ -64,7 +66,7 @@ Threadkeep becomes YapShelf: from an archive of chats to a memory you can work f
 - Gemini, cloud sync, an HTTP transport for MCP, a Chrome Web Store listing and Firefox. See
   [docs/roadmap.md](docs/roadmap.md).
 
-## 0.1.0 — Threadkeep
+## Before the rename — Threadkeep (never published)
 
 - Save the open ChatGPT or Claude conversation from the popup or with Alt+Shift+S.
 - Import official ChatGPT and Claude data exports, and Threadkeep backups.

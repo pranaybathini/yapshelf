@@ -1,6 +1,6 @@
 {
   "name": "@yapshelf/web",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "description": "YapShelf website: marketing and docs pages prerendered to static HTML, and the web workspace at /app.",
   "type": "module",

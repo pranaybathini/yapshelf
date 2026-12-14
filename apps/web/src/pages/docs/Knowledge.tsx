@@ -16,7 +16,7 @@ export default function Knowledge() {
   return (
     <DocsLayout lede={<p>Knowledge items are the conclusions you keep from your conversations, with a record of where each came from.</p>}>
       <Callout title="In development">
-        <p>Knowledge and decision history are part of version 0.2.0.</p>
+        <p>Knowledge and decision history are part of version 0.1.0.</p>
       </Callout>
 
       <h2 id="types">Eight types</h2>

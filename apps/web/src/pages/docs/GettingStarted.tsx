@@ -44,7 +44,7 @@ export default function GettingStarted() {
         match. Filter by ChatGPT, Claude or clips.
       </p>
 
-      <h2 id="organise">5. Organise (version 0.2.0)</h2>
+      <h2 id="organise">5. Organise (version 0.1.0)</h2>
       <p>
         Create a project for each piece of work, add the relevant conversations, and highlight the decisions and ideas worth keeping.
         See <a href="/docs/projects-and-highlights/">Projects and highlights</a>.

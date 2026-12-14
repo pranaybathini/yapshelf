@@ -1,6 +1,6 @@
 {
   "name": "@yapshelf/ui",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "description": "YapShelf design system: tokens, base styles and React primitives shared by the extension, workspace and website.",
   "type": "module",

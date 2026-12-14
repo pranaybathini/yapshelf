@@ -1,6 +1,6 @@
 {
   "name": "@yapshelf/workspace",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "description": "The YapShelf workspace UI (home, conversations, projects, knowledge, search, settings), hosted by the extension and the web app.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@yapshelf/mcp",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "description": "YapShelf MCP server: lets local AI apps search your saved AI conversations, projects and knowledge, and suggest new items for you to review.",
   "type": "module",

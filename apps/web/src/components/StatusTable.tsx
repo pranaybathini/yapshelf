@@ -10,7 +10,7 @@ export const PRODUCT_STATUS: { feature: string; status: Status; note: string }[]
   { feature: 'Save the open ChatGPT or Claude conversation', status: 'available', note: 'Extension, installed from source' },
   { feature: 'Import official ChatGPT and Claude exports', status: 'available', note: '.zip or conversations.json' },
   { feature: 'Full-text search and Markdown export', status: 'available', note: 'One chat, or everything as a .zip' },
-  { feature: 'Projects, highlights, decisions and knowledge', status: 'development', note: 'Version 0.2.0' },
+  { feature: 'Projects, highlights, decisions and knowledge', status: 'development', note: 'Version 0.1.0' },
   { feature: 'Web workspace with demo data and file import', status: 'development', note: 'Runs in this browser only' },
   { feature: 'Local MCP server (stdio)', status: 'development', note: 'Reads a folder you choose' },
   { feature: 'Gemini capture', status: 'planned', note: 'Not supported yet' },

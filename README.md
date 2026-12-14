@@ -7,8 +7,8 @@ into projects, highlights, decisions and notes, and gives that knowledge back to
 computer through a local MCP server. It is local-first: no account, no YapShelf server, no
 analytics.
 
-YapShelf was called Threadkeep until version 0.2.0. The browser database keeps its old name,
-`threadkeep`, so libraries saved before the rename are still there after an update.
+YapShelf was called Threadkeep during development. The browser database keeps its old name,
+`threadkeep`, so a library saved by an early development build is still there after an update.
 
 ## Why it exists
 

@@ -1,6 +1,6 @@
 # Browser test plan (manual and Playwright MCP)
 
-A numbered plan for testing YapShelf 0.2.0 on your own machine before a release. It covers what
+A numbered plan for testing YapShelf 0.1.0 on your own machine before a release. It covers what
 the unit tests and the Playwright suites cannot: the live ChatGPT and Claude sites, Chrome's
 right-click menu and keyboard commands, the folder picker and its permission prompts, and real
 MCP clients.
@@ -41,7 +41,7 @@ Expected: both suites pass (`apps/extension/e2e`, `apps/web/e2e`).
 
 0.4 *(manual)* Load the extension: `chrome://extensions` → Developer mode on → Load unpacked →
 `apps/extension/.output/chrome-mv3`. Pin YapShelf.
-Expected: the card shows "YapShelf: save and organize your AI chats", version 0.2.0, no errors.
+Expected: the card shows "YapShelf: save and organize your AI chats", version 0.1.0, no errors.
 "Details" lists no site access beyond chatgpt.com, chat.openai.com and claude.ai.
 
 0.5 *(manual)* Open `apps/extension/.output/chrome-mv3/manifest.json`.
@@ -50,7 +50,7 @@ content-script matches are the three hosts; CSP is
 `script-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'`.
 
 0.6 *(manual)* Upgrade path (do once): in a profile with Threadkeep 0.1 installed and some saved
-chats, load the 0.2.0 build over it (same extension id, e.g. by replacing the unpacked folder
+chats, load the 0.1.0 build over it (same extension id, e.g. by replacing the unpacked folder
 and clicking reload). Expected: every saved chat is still in the library.
 
 ## 1. Capture on the live sites

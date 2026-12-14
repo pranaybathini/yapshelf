@@ -98,5 +98,5 @@ git grep -nIE '(api[_-]?key|secret|token|password)\s*[:=]\s*["'"'"'][^"'"'"']{8,
 ## 7. Report
 
 End with a table of the steps above, the exact commands and results (counts, timings), a list
-of blockers, and the actions that need the owner's approval (for example: "push tag v0.2.0",
+of blockers, and the actions that need the owner's approval (for example: "push tag v0.1.0",
 "upload the zip to the Chrome Web Store", "publish @yapshelf/mcp to npm"). Do not perform them.

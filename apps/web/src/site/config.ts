@@ -17,7 +17,7 @@ export const SITE = {
   githubUrl: 'https://github.com/pranaybathini/yapshelf',
   /** Not listed yet. When it is, put the listing's address here and the Install page links to it. */
   chromeWebStoreUrl: undefined as string | undefined,
-  version: '0.2.0',
+  version: '0.1.0',
 } as const;
 
 export const GITHUB = {

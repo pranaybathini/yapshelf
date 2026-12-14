@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of December 13, 2026 (version 0.2.0, unreleased). "Done" means the code is merged and
+Status as of December 13, 2026 (version 0.1.0, unreleased). "Done" means the code is merged and
 covered by unit tests; items that also need a real browser are marked where that check has not
 been run.
 

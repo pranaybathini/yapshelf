@@ -112,7 +112,7 @@ export default function Features() {
       <PageIntro eyebrow="Features" title="What YapShelf does">
         <p>
           A browser extension and a workspace for the conversations you have with AI. Features marked “In development” are part of
-          version 0.2.0 and are not released yet.
+          version 0.1.0 and are not released yet.
         </p>
       </PageIntro>
 

@@ -90,7 +90,7 @@ export const ROUTES: readonly RouteDef[] = [
   {
     path: '/changelog/',
     title: 'Changelog',
-    description: 'What changed in each version of YapShelf, from Threadkeep 0.1.0 to YapShelf 0.2.0.',
+    description: 'What changed in each version of YapShelf, from the first YapShelf version, which grew out of Threadkeep.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Changelog'),

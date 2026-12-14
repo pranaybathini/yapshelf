@@ -5,7 +5,7 @@ export default function ProjectsAndHighlights() {
   return (
     <DocsLayout lede={<p>Projects give conversations a home. Highlights mark the parts worth keeping.</p>}>
       <Callout title="In development">
-        <p>Projects and highlights are part of version 0.2.0. You can try them now in the web workspace with demo data.</p>
+        <p>Projects and highlights are part of version 0.1.0. You can try them now in the web workspace with demo data.</p>
       </Callout>
 
       <h2 id="projects">Projects</h2>

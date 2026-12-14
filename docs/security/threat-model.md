@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: YapShelf 0.2.0 as built from this repository: the browser extension, the shared workspace
+Scope: YapShelf 0.1.0 as built from this repository: the browser extension, the shared workspace
 (in the extension and the web app), folder sync, the MCP server and the website. Each mitigation
 below was checked against the code at the path cited. Reviewed December 13, 2026.
 

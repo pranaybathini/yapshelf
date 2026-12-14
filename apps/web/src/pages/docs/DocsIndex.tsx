@@ -16,7 +16,7 @@ export default function DocsIndex() {
         ))}
       </ul>
       <p>
-        Features described as “in development” belong to version 0.2.0, which is not released yet. The{' '}
+        Features described as “in development” belong to version 0.1.0, which is not released yet. The{' '}
         <a href="/changelog/">changelog</a> lists what each version contains.
       </p>
     </DocsLayout>

@@ -14,7 +14,7 @@ export default function McpDocs() {
       }
     >
       <Callout title="In development">
-        <p>The MCP server is part of version 0.2.0. Today it runs from source.</p>
+        <p>The MCP server is part of version 0.1.0. Today it runs from source.</p>
       </Callout>
 
       <h2 id="requirements">What you need</h2>
