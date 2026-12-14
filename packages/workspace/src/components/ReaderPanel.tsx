@@ -4,6 +4,7 @@ import type { Conversation } from '@yapshelf/core/schema';
 import { useMemo, useState } from 'react';
 import { useLibrary, useView } from '../context';
 import type { ConversationHighlights as Placed } from '../data/highlights';
+import { similarConversations } from '@yapshelf/core/graph';
 import { conversationStats } from '@yapshelf/core/stats';
 import { outlineOf, relatedConversations } from '../data/related';
 import { conversationTime } from '../data/store';
@@ -34,7 +35,12 @@ export function ReaderPanel({ conversation: c, items, placed, notInline, onJump,
   const view = useView();
   const [tab, setTab] = useState<PanelTab>('highlights');
   const outline = useMemo(() => outlineOf(c), [c]);
-  const related = useMemo(() => relatedConversations(c, library.conversations, (id) => view.projectIdsFor(id)), [c, library.conversations, view]);
+  // Text similarity is only worked out when the Related tab is open; it reads the whole library once.
+  const similar = useMemo(
+    () => (tab === 'related' ? new Map(similarConversations(library.conversations, c.id, { limit: 12 }).map((s) => [s.id, s.score])) : undefined),
+    [tab, library.conversations, c.id],
+  );
+  const related = useMemo(() => relatedConversations(c, library.conversations, (id) => view.projectIdsFor(id), 5, similar), [c, library.conversations, view, similar]);
   const notes = items.filter((i) => i.type === 'note');
   const bookmarks = library.meta.get(c.id)?.bookmarks ?? [];
   const highlights = items.filter((i) => !placed.unavailable.includes(i));

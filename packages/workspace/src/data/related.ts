@@ -13,14 +13,16 @@ function words(title: string): Set<string> {
 
 /**
  * Conversations worth reading next: those that share a project with this one (strongest), then
- * those whose titles share words. Nothing is guessed from message text and nothing leaves the
- * device; with no overlap the list is empty.
+ * those whose titles share words, plus a bonus for how close their text is when `similar` (from
+ * `similarConversations` in core) is given. Everything is worked out on this device; with no
+ * overlap the list is empty.
  */
 export function relatedConversations(
   c: Conversation,
   all: readonly Conversation[],
   projectIdsFor: (conversationId: string) => readonly string[],
   limit = 5,
+  similar?: ReadonlyMap<string, number>,
 ): Conversation[] {
   const mine = new Set(projectIdsFor(c.id));
   const myWords = words(c.title);
@@ -30,6 +32,7 @@ export function relatedConversations(
     let score = 0;
     for (const p of projectIdsFor(other.id)) if (mine.has(p)) score += 3;
     for (const w of words(other.title)) if (myWords.has(w)) score += 1;
+    score += (similar?.get(other.id) ?? 0) * 6;
     if (score > 0) scored.push({ c: other, score });
   }
   return scored.sort((a, b) => b.score - a.score || (b.c.updatedAt ?? b.c.savedAt) - (a.c.updatedAt ?? a.c.savedAt)).slice(0, limit).map((s) => s.c);

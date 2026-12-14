@@ -112,4 +112,12 @@ describe('reader helpers', () => {
     const out = relatedConversations(a, [a, b, c, d], (id) => projects[id] ?? []);
     expect(out.map((x) => x.id)).toEqual(['d', 'b']);
   });
+
+  it('lets text similarity lift a chat that shares no project or title word', () => {
+    const a = convo('a', 'Choosing a database for a small team');
+    const c = convo('c', 'Trip to Lisbon');
+    const e = convo('e', 'Index tuning');
+    const out = relatedConversations(a, [a, c, e], () => [], 5, new Map([['e', 0.4]]));
+    expect(out.map((x) => x.id)).toEqual(['e']);
+  });
 });

@@ -195,6 +195,32 @@ function propagate(ids: string[], edges: GraphEdge[], rounds = 12): Map<string, 
   return new Map(ids.map((id, i) => [id, label[i]!]));
 }
 
+/**
+ * The conversations whose text is closest to one conversation, best first. Uses the same word
+ * statistics as the graph, over the whole library, so a word everyone uses counts for little.
+ */
+export function similarConversations(
+  conversations: readonly { id: string; title: string; messages: readonly { content: string }[] }[],
+  id: string,
+  opts: { limit?: number; minSimilarity?: number; maxChars?: number } = {},
+): { id: string; score: number }[] {
+  const { limit = 5, minSimilarity = 0.12, maxChars = 30_000 } = opts;
+  const { vectors } = vectorize(
+    conversations.map((c) => ({ id: c.id, terms: termsOf(`${c.title}\n${c.title}\n${c.messages.map((m) => m.content).join('\n')}`, maxChars) })),
+  );
+  const mine = vectors.find((v) => v.id === id);
+  if (!mine || mine.norm === 0) return [];
+  const out: { id: string; score: number }[] = [];
+  for (const v of vectors) {
+    if (v.id === id || v.norm === 0) continue;
+    let dot = 0;
+    for (const [t, w] of mine.tf) dot += w * (v.tf.get(t) ?? 0);
+    const score = dot / (mine.norm * v.norm);
+    if (score >= minSimilarity) out.push({ id: v.id, score });
+  }
+  return out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit);
+}
+
 export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): KnowledgeGraph {
   const { neighbours = 3, minSimilarity = 0.18, includeArchived = false, includeProjects = true, includeTags = true, includeSimilar = true, maxChars = 30_000 } = opts;
   const meta = new Map((snapshot.meta ?? []).map((m) => [m.conversationId, m]));

@@ -1,4 +1,4 @@
-import { buildGraph, layoutGraph, termsOf } from '../../src/graph';
+import { buildGraph, layoutGraph, similarConversations, termsOf } from '../../src/graph';
 import type { Conversation } from '../../src/schema';
 import { emptySnapshot, type LibrarySnapshot } from '../../src/snapshot';
 
@@ -102,5 +102,17 @@ describe('layoutGraph', () => {
     const p = layoutGraph(g);
     expect(p).toHaveLength(g.nodes.length);
     expect(Date.now() - t).toBeLessThan(15_000);
+  });
+});
+
+describe('similarConversations', () => {
+  it('ranks by shared subject matter and leaves out unrelated chats', () => {
+    const all = [kafka1, kafka2, lisbon1, lisbon2, loner];
+    const hits = similarConversations(all, kafka1.id);
+    expect(hits.map((h) => h.id)).toEqual([kafka2.id]);
+    expect(hits[0]!.score).toBeGreaterThan(0.12);
+    expect(similarConversations(all, lisbon1.id)[0]!.id).toBe(lisbon2.id);
+    expect(similarConversations(all, loner.id)).toEqual([]);
+    expect(similarConversations(all, 'missing')).toEqual([]);
   });
 });

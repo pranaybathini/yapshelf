@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LibraryIndex, parseQuery } from '../../src/search';
+import { LibraryIndex, makeSnippet, parseQuery } from '../../src/search';
 import type { Conversation } from '../../src/schema';
 import type { KnowledgeItem } from '../../src/model';
 import { itemContentHash } from '../../src/model';
@@ -99,6 +99,12 @@ describe('LibraryIndex', () => {
     const hit = index.search('alfamma').hits.find((h) => h.kind === 'message');
     expect(hit).toMatchObject({ conversationId: lisbon.id, messageId: 'lis-m1' });
     expect(index.search('xyz').total).toBe(0);
+  });
+
+  it('writes snippets without Markdown marks', () => {
+    const snip = makeSnippet('## Plan\n\nUse **last writer wins** and `updatedAt` to decide.', ['writer']);
+    expect(snip).toBe('Plan\n\nUse last writer wins and updatedAt to decide.'.replace(/\s+/g, ' '));
+    expect(snip).not.toMatch(/[*`#]/);
   });
 
   it('ANDs words, and lets a message match its conversation title for context', () => {

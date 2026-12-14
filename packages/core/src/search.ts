@@ -80,8 +80,10 @@ export function matchesFilter(provider: Provider, kind: Conversation['kind'], fi
 }
 
 /** A short excerpt around the first matching term, on one line. */
-export function makeSnippet(text: string, terms: string[], radius = 80): string | undefined {
-  if (!text) return undefined;
+export function makeSnippet(source: string, terms: string[], radius = 80): string | undefined {
+  if (!source) return undefined;
+  // Bold marks, code ticks, strike-through, and heading or quote markers read as noise in a one-line excerpt.
+  const text = source.replace(/\*\*|`+|~~|^#{1,6}[ \t]+|^>[ \t]?/gm, '');
   const lower = text.toLowerCase();
   let at = -1;
   for (const term of terms) {
