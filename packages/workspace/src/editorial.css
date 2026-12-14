@@ -2095,7 +2095,16 @@ a.ys-shelf__row:hover {
 @media (max-width: 860px) {
   .ys-prompts {
     grid-template-columns: minmax(0, 1fr);
-    padding: var(--ys-space-4) var(--ys-space-3);
+    padding: var(--ys-space-6) var(--ys-space-5);
+  }
+}
+@media (max-width: 560px) {
+  .ys-home2__actions {
+    flex-wrap: wrap;
+  }
+  .ys-home2__search {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 }
 

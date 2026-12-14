@@ -997,8 +997,23 @@
   .ys-sidebar__list {
     flex-direction: row;
   }
-  .ys-sidebar__header,
+  .ys-sidebar__header {
+    display: none;
+  }
+  /* Connections and Settings stay reachable: they join the same scrolling row. */
   .ys-sidebar__footer {
+    display: flex;
+    flex: none;
+    padding: 0;
+    border: 0;
+  }
+  .ys-sidebar {
+    /* A soft edge on the right tells you the row scrolls. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    scrollbar-width: none;
+  }
+  .ys-sidebar::-webkit-scrollbar {
     display: none;
   }
   .ys-split {
