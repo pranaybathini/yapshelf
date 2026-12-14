@@ -14,6 +14,7 @@ export type Route =
   | { name: 'insights' }
   | { name: 'graph' }
   | { name: 'export'; ids?: string[]; project?: string }
+  | { name: 'context'; ids: string[] }
   | { name: 'settings' }
   | { name: 'connections' }
   | { name: 'notFound' };
@@ -52,6 +53,8 @@ export function parseHash(hash: string): Route {
       return { name: 'knowledge', id: dec(id) };
     case 'search':
       return { name: 'search', q: params.get('q') ?? '' };
+    case 'context':
+      return { name: 'context', ids: (params.get('c') ?? '').split(',').map(dec).filter((x): x is string => !!x) };
     case 'export': {
       const ids = (params.get('c') ?? '').split(',').map(dec).filter((x): x is string => !!x);
       return { name: 'export', ids: ids.length ? ids : undefined, project: params.get('p') ?? undefined };
@@ -91,6 +94,8 @@ export function href(route: Route): string {
       return route.queue ? '#/knowledge/review' : `#/knowledge${route.id ? `/${enc(route.id)}` : ''}`;
     case 'search':
       return `#/search${route.q ? `?q=${enc(route.q)}` : ''}`;
+    case 'context':
+      return `#/context?c=${route.ids.map(enc).join(',')}`;
     case 'export': {
       const q = [route.ids?.length ? `c=${route.ids.map(enc).join(',')}` : '', route.project ? `p=${enc(route.project)}` : ''].filter(Boolean).join('&');
       return `#/export${q ? `?${q}` : ''}`;

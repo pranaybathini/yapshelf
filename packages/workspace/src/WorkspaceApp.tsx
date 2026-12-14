@@ -13,6 +13,7 @@ import { ExportCenter } from './views/ExportCenter';
 import { HomeView } from './views/Home';
 import { GraphView } from './views/Graph';
 import { InsightsView } from './views/Insights';
+import { ContextPage } from './views/ContextPage';
 import { PromptsView } from './views/Prompts';
 import { KnowledgeView } from './views/Knowledge';
 import { ProjectPage } from './views/ProjectPage';
@@ -227,6 +228,8 @@ function View({ route }: { route: Route }): ReactNode {
       return <InsightsView />;
     case 'graph':
       return <GraphView />;
+    case 'context':
+      return <ContextPage ids={route.ids} />;
     case 'export':
       return <ExportCenter ids={route.ids} projectId={route.project} />;
     case 'connections':

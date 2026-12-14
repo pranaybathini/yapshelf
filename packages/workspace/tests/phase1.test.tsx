@@ -135,3 +135,31 @@ describe('saved searches', () => {
     expect(stored.map((s: { query: string }) => s.query)).toEqual(['kafka', 'kafka']);
   });
 });
+
+describe('Context package from the library', () => {
+  it('builds a brief from picked conversations and shows its size against the window', async () => {
+    const repo = newRepo();
+    const seeded = await seedFixtures(repo);
+    const ids = seeded.slice(0, 2).map((c) => c.id);
+    const backend = makeBackend(repo);
+    const user = userEvent.setup();
+    await renderApp(backend, `#/context?c=${ids.map(encodeURIComponent).join(',')}`);
+    const text = await screen.findByLabelText('Context package text');
+    expect(text.textContent).toContain('Context from selected conversations');
+    expect(screen.getByText(/≈ [\d,]+ tokens, [\d,]+ characters/)).toBeTruthy();
+    expect(screen.getByRole('meter')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Keep it under'), '2000');
+    await user.click(screen.getByRole('button', { name: 'Download .md' }));
+    expect(backend.downloads[0]!.fileName).toBe('Context from selected conversations.md');
+  });
+
+  it('the Conversations bulk bar opens it for the picked conversations', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    const user = userEvent.setup();
+    await renderApp(makeBackend(repo), '#/conversations');
+    await user.click((await screen.findAllByLabelText(/^Select /))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Context' }));
+    await waitFor(() => expect(location.hash).toMatch(/^#\/context\?c=/));
+  });
+});

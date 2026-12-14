@@ -240,6 +240,9 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
             <Button size="sm" icon={<Archive />} onClick={() => void actions.archiveConversations(pickedIds, shelf === 'active').then(() => setPicked(new Set())).catch(() => undefined)}>
               {shelf === 'active' ? 'Archive' : 'Restore'}
             </Button>
+            <Button size="sm" icon={<Copy />} onClick={() => navigate({ name: 'context', ids: pickedIds })}>
+              Context
+            </Button>
             <Button size="sm" icon={<Download />} onClick={() => navigate({ name: 'export', ids: pickedIds })}>
               Export
             </Button>
