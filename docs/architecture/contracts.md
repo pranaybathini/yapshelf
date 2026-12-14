@@ -15,6 +15,31 @@ may not change these names or shapes without the lead.
 - `@yapshelf/core/import/files`: `importFromBytes` (returns `extras` for v2 backups), `makeBackup(snapshot)`.
 - `@yapshelf/core/export`: `exportAllZip(snapshot)`.
 
+## Counts and statistics — `@yapshelf/core/stats`
+
+Pure functions over saved conversations; nothing is stored. Characters and words are exact; tokens
+are an estimate (about four characters per token in prose, three in code, one per CJK character) and
+every screen that shows them says so.
+
+```ts
+textStats(text): TextStats                         // characters, words, tokens, codeBlocks, codeLines
+conversationStats(c): ConversationStats            // + messages, prompts, replies, yours, theirs, minutes
+libraryStats(conversations, opts?): LibraryStats   // totals, byProvider, byMonth (12), longest, topTerms
+contextUse(tokens, window): { fraction, level }    // level: 'ok' | 'high' (>= 75%) | 'full' (>= 100%)
+CONTEXT_WINDOWS = [8K, 32K, 128K, 200K, 1M]        // sizes, not model names
+```
+
+## Folders and graph — `@yapshelf/core/folders`, `@yapshelf/core/graph`
+
+```ts
+matchesFolder(conversation, filter: FolderFilter, ctx: FolderContext): boolean   // archived only when filter.archived
+isEmptyFilter(filter): boolean
+buildGraph(snapshot, opts?): { nodes, edges, clusters }   // conversations, projects, tags; TF-IDF similarity; label-propagation topics
+layoutGraph(graph): { id, x, y }[]                         // deterministic force layout
+```
+
+The graph is computed on the device from saved text only. No model and no network.
+
 ## Search (core intelligence) — `@yapshelf/core/search`
 
 ```ts

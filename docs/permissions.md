@@ -23,7 +23,7 @@ Not requested: `tabs`, `activeTab`, `scripting`, `downloads`, `history`, `cookie
 
 ## Host access
 
-No `host_permissions` and no optional host permissions. The content script is declared for
+No `host_permissions`. The only optional host permissions are the three image sites below, asked for when you choose **Export with images (zip)** on a chat. The content script is declared for
 exactly these matches (`SUPPORTED_MATCHES` in `packages/core/src/hosts.ts`):
 
 | Match | Why |
@@ -40,6 +40,12 @@ request.
 The background worker accepts messages only from the extension's own pages and from the content
 script in the top frame of a tab on one of these hosts, and validates every message against a
 schema.
+
+### Optional, asked only when exporting a chat with its images
+
+| Origin | Why |
+| --- | --- |
+| `https://images.openai.com/*`, `https://chatgpt.com/*`, `https://claude.ai/*` | The library page downloads the pictures that a saved chat links to, so the export zip holds the files and not only links. Chrome asks the first time; Decline and the plain Markdown export still works. Only https image responses from these three hosts are read, nothing else is requested, and files go straight into the zip on your device. |
 
 ## Commands
 

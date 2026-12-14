@@ -31,7 +31,7 @@ describe('migration from version 1', () => {
     const repo = new Repository(db);
     expect(await repo.count()).toBe(4);
     expect(await repo.get(conv.id)).toEqual(conv);
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(4);
     // New tables work straight away.
     const p = await repo.createProject({ name: 'Rust' });
     expect(await repo.assign(p.id, [conv.id])).toBe(1);

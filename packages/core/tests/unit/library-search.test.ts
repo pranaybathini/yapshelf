@@ -95,6 +95,12 @@ describe('LibraryIndex', () => {
     expect(index.search('monsterra').hits.map((h) => h.conversationId)).toContain(garden.id);
   });
 
+  it('finds a message through a misspelled word and still jumps to that message', () => {
+    const hit = index.search('alfamma').hits.find((h) => h.kind === 'message');
+    expect(hit).toMatchObject({ conversationId: lisbon.id, messageId: 'lis-m1' });
+    expect(index.search('xyz').total).toBe(0);
+  });
+
   it('ANDs words, and lets a message match its conversation title for context', () => {
     expect(index.search('alfama steep').hits.map((h) => h.id)).toEqual([`${lisbon.id}#lis-m1`]);
     expect(index.search('lisbon steep').hits.map((h) => h.id)).toEqual([`${lisbon.id}#lis-m1`]);

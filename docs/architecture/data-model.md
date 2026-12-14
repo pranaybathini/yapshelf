@@ -1,4 +1,4 @@
-# Data model (v2)
+# Data model (v4)
 
 Source of truth: `packages/core/src/model.ts` (types and zod schemas), `schema.ts`
 (conversations), `db.ts` (Dexie database and `Repository`), `anchors.ts`, `snapshot.ts`,
@@ -18,7 +18,7 @@ Folder-sync state (the folder handle and the ids of inbox entries already applie
 separate small database per host: `yapshelf-extension` or `yapshelf-web-settings`
 (`packages/workspace/src/sync/store.ts`).
 
-### Tables (version 2)
+### Tables (version 4)
 
 | Table | Primary key | Indexes | Holds |
 | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ separate small database per host: `yapshelf-extension` or `yapshelf-web-settings
 | `items` | `id` | `projectId`, `conversationId`, `type`, `review`, `updatedAt`, `contentHash`, `supersededBy` | Knowledge items, highlights included |
 | `memoryRevisions` | `id` | `projectId`, `createdAt` | Every saved version of a project's memory, with its author |
 | `activity` | `id` | `at`, `projectId` | Short log of changes, with the actor |
+| `conversationMeta` | `conversationId` | `updatedAt`, `favoritedAt`, `archivedAt`, `*tags` | What the user keeps about a conversation: star, archive, tags, a private note, bookmarks |
+| `smartFolders` | `id` | `updatedAt` | Saved library views: a name and a filter (text, source, project, tag, favourites, highlights, archived). Holds no conversations |
 
 ### Conversations
 
@@ -51,11 +53,33 @@ creates the new stores, no data is rewritten, and every v1 conversation is still
 versions: never edit an existing `version(n)` block; add `version(n + 1)` with an upgrade
 function and a test.
 
+## Migration v2 → v3
+
+Version 3 adds one table, `conversationMeta`, keyed by conversation id, and nothing else changes in
+the stores. It is a separate table on purpose: a re-save or re-import replaces the conversation row,
+and star, tags, note and bookmarks must survive that. A row with nothing in it is deleted, so
+conversations you never touched have no row. Deleting a conversation, or `clear()`, deletes its row.
+Projects gain an optional `parentId` (nesting). It needs no index and no upgrade step; old projects
+simply have none. Tests: `conversation-meta.test.ts` ("migration from version 2").
+
+Backups carry `meta` (optional, so version 2 backups still import). `mergeExtras` keeps the copy with
+the newer `updatedAt` per conversation and skips rows whose conversation is not in the library.
+Stars saved in the browser by earlier builds (`yapshelf.favorites`) are moved into `conversationMeta`
+once, then removed.
+
+## Migration v3 → v4
+
+Version 4 adds `smartFolders` and changes nothing else. A smart folder stores only its filter, so
+what it shows is always current (`matchesFolder` in `folders.ts`). Backups carry `folders`
+(optional); `mergeExtras` keeps the newer `updatedAt`. Test: "migration from version 3" in
+`folders.test.ts`.
+
 ## Projects
 
 A project has a name (1–120 chars), optional description, colour (`ink`, `moss`, `clay`, `sky`,
 `plum`, `sand`), `memory` (Markdown, up to 100,000 chars) and `archivedAt`. A conversation can be
-in any number of projects.
+in any number of projects. A project may sit inside another one (`parentId`); `moveProject` refuses
+to make a project its own ancestor, and deleting a parent moves its children up one level.
 
 `deleteProject` never deletes conversations: it removes the project's links and memory
 revisions, and either detaches its items (default: `projectId` removed, items kept) or deletes

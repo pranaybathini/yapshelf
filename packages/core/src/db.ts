@@ -17,6 +17,13 @@ import {
   type KnowledgeType,
   type MemoryRevision,
   type Origin,
+  type ConversationMeta,
+  type FolderFilter,
+  type SmartFolder,
+  smartFolderSchema,
+  conversationMetaSchema,
+  isMetaEmpty,
+  normalizeTags,
   type Project,
   type ProjectConversation,
   type ReviewState,
@@ -39,6 +46,8 @@ export class YapShelfDB extends Dexie {
   items!: EntityTable<KnowledgeItem, 'id'>;
   memoryRevisions!: EntityTable<MemoryRevision, 'id'>;
   activity!: EntityTable<Activity, 'id'>;
+  conversationMeta!: EntityTable<ConversationMeta, 'conversationId'>;
+  smartFolders!: EntityTable<SmartFolder, 'id'>;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -55,6 +64,29 @@ export class YapShelfDB extends Dexie {
       items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
       memoryRevisions: 'id, projectId, createdAt',
       activity: 'id, at, projectId',
+    });
+    // Version 3: what the user keeps about a conversation (star, archive, tags, note, bookmarks).
+    // A new table, so conversations are never rewritten and a re-import cannot wipe it.
+    // Projects gain an optional `parentId`; it needs no index and no upgrade step.
+    this.version(3).stores({
+      conversations: 'id, provider, kind, savedAt, updatedAt',
+      projects: 'id, updatedAt',
+      projectConversations: '[projectId+conversationId], projectId, conversationId',
+      items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
+      memoryRevisions: 'id, projectId, createdAt',
+      activity: 'id, at, projectId',
+      conversationMeta: 'conversationId, updatedAt, favoritedAt, archivedAt, *tags',
+    });
+    // Version 4: smart folders (saved library views). Purely additive again.
+    this.version(4).stores({
+      conversations: 'id, provider, kind, savedAt, updatedAt',
+      projects: 'id, updatedAt',
+      projectConversations: '[projectId+conversationId], projectId, conversationId',
+      items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
+      memoryRevisions: 'id, projectId, createdAt',
+      activity: 'id, at, projectId',
+      conversationMeta: 'conversationId, updatedAt, favoritedAt, archivedAt, *tags',
+      smartFolders: 'id, updatedAt',
     });
   }
 }
@@ -229,8 +261,9 @@ export class Repository {
   async delete(ids: string[]): Promise<void> {
     if (!ids.length) return;
     const now = this.clock();
-    await this.db.transaction('rw', [this.db.conversations, this.db.projectConversations, this.db.items], async () => {
+    await this.db.transaction('rw', [this.db.conversations, this.db.projectConversations, this.db.items, this.db.conversationMeta], async () => {
       await this.db.conversations.bulkDelete(ids);
+      await this.db.conversationMeta.bulkDelete(ids);
       await this.db.projectConversations.where('conversationId').anyOf(ids).delete();
       const items = await this.db.items.where('conversationId').anyOf(ids).toArray();
       const orphaned = items.map((i) => orphanItem(i, now)).filter((x): x is KnowledgeItem => !!x);
@@ -243,9 +276,11 @@ export class Repository {
   async clear(): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders],
       async () => {
         await Promise.all([
+          this.db.conversationMeta.clear(),
+          this.db.smartFolders.clear(),
           this.db.conversations.clear(),
           this.db.projects.clear(),
           this.db.projectConversations.clear(),
@@ -324,6 +359,12 @@ export class Repository {
     await this.db.transaction('rw', [this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions], async () => {
       await this.db.projectConversations.where('projectId').equals(id).delete();
       await this.db.memoryRevisions.where('projectId').equals(id).delete();
+      // Nested projects move up one level instead of vanishing with their parent.
+      await this.db.projects.filter((p) => p.parentId === id).modify((child) => {
+        if (prev.parentId) child.parentId = prev.parentId;
+        else delete child.parentId;
+        child.updatedAt = now;
+      });
       if (opts.deleteItems) {
         await this.db.items.where('projectId').equals(id).delete();
       } else {
@@ -566,18 +607,162 @@ export class Repository {
     }
   }
 
+  // ---------------------------------------------------------------- nesting
+
+  /**
+   * Puts a project inside another, or back at the top with `parentId: undefined`. Refuses to
+   * make a project its own ancestor.
+   */
+  async moveProject(id: string, parentId: string | undefined, actor: Origin = 'user'): Promise<Project> {
+    const prev = await this.requireProject(id);
+    if (parentId !== undefined) {
+      await this.requireProject(parentId);
+      for (let at: string | undefined = parentId, hops = 0; at; hops++) {
+        if (at === id || hops > 100) throw new ModelValidationError('A project cannot be placed inside itself.');
+        at = (await this.db.projects.get(at))?.parentId;
+      }
+    }
+    const next: Project = { ...prev, parentId, updatedAt: this.clock() };
+    if (parentId === undefined) delete next.parentId;
+    await this.db.projects.put(next);
+    await this.log('project.updated', actor, `Moved “${prev.name}”`, { projectId: id, entityId: id });
+    return next;
+  }
+
+  // ---------------------------------------------------------------- what you keep about a conversation
+
+  async allMeta(): Promise<ConversationMeta[]> {
+    return this.db.conversationMeta.toArray();
+  }
+
+  async getMeta(conversationId: string): Promise<ConversationMeta | undefined> {
+    return this.db.conversationMeta.get(conversationId);
+  }
+
+  /** All tags in use, most used first. */
+  async tagCounts(): Promise<{ tag: string; count: number }[]> {
+    const counts = new Map<string, { tag: string; count: number }>();
+    await this.db.conversationMeta.each((m) => {
+      for (const tag of m.tags ?? []) {
+        const e = counts.get(tag.toLowerCase());
+        if (e) e.count++;
+        else counts.set(tag.toLowerCase(), { tag, count: 1 });
+      }
+    });
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  }
+
+  /**
+   * Changes the meta of one or more conversations in one transaction. `change` receives the
+   * current row (or an empty one) and returns the new fields. A row left empty is deleted.
+   * Ids that are not saved conversations are skipped.
+   */
+  async updateMeta(
+    conversationIds: string[],
+    change: (current: ConversationMeta) => Partial<Omit<ConversationMeta, 'conversationId' | 'updatedAt'>>,
+  ): Promise<number> {
+    if (!conversationIds.length) return 0;
+    const now = this.clock();
+    let touched = 0;
+    await this.db.transaction('rw', [this.db.conversations, this.db.conversationMeta], async () => {
+      const known = new Set((await this.db.conversations.bulkGet(conversationIds)).filter(Boolean).map((c) => c!.id));
+      for (const id of new Set(conversationIds)) {
+        if (!known.has(id)) continue;
+        const current = (await this.db.conversationMeta.get(id)) ?? { conversationId: id, updatedAt: now };
+        const merged: ConversationMeta = { ...current, ...change(current), conversationId: id, updatedAt: now };
+        for (const key of ['favoritedAt', 'archivedAt', 'tags', 'note', 'bookmarks'] as const) {
+          if (merged[key] === undefined) delete merged[key];
+        }
+        if (merged.tags) merged.tags = normalizeTags(merged.tags);
+        const checked = parseOrThrow(conversationMetaSchema, merged, 'Conversation details');
+        if (isMetaEmpty(checked)) await this.db.conversationMeta.delete(id);
+        else await this.db.conversationMeta.put(checked);
+        touched++;
+      }
+    });
+    return touched;
+  }
+
+  setFavorite(ids: string[], favorite: boolean): Promise<number> {
+    const at = this.clock();
+    return this.updateMeta(ids, () => ({ favoritedAt: favorite ? at : undefined }));
+  }
+
+  archiveConversations(ids: string[], archived: boolean): Promise<number> {
+    const at = this.clock();
+    return this.updateMeta(ids, () => ({ archivedAt: archived ? at : undefined }));
+  }
+
+  addTags(ids: string[], tags: string[]): Promise<number> {
+    return this.updateMeta(ids, (m) => ({ tags: normalizeTags([...(m.tags ?? []), ...tags]) }));
+  }
+
+  removeTag(ids: string[], tag: string): Promise<number> {
+    const t = tag.toLowerCase();
+    return this.updateMeta(ids, (m) => ({ tags: (m.tags ?? []).filter((x) => x.toLowerCase() !== t) }));
+  }
+
+  /** Renames a tag everywhere. Merges into the new name if some conversations already have it. */
+  async renameTag(from: string, to: string): Promise<number> {
+    const f = from.toLowerCase();
+    const ids = (await this.db.conversationMeta.filter((m) => (m.tags ?? []).some((t) => t.toLowerCase() === f)).primaryKeys()) as string[];
+    return this.updateMeta(ids, (m) => ({ tags: (m.tags ?? []).map((t) => (t.toLowerCase() === f ? to : t)) }));
+  }
+
+  setNote(id: string, note: string): Promise<number> {
+    return this.updateMeta([id], () => ({ note: note.trim() ? note : undefined }));
+  }
+
+  /** Adds a bookmark on a message, or removes it if that message is already bookmarked. */
+  toggleBookmark(conversationId: string, messageId: string, label?: string): Promise<number> {
+    const at = this.clock();
+    return this.updateMeta([conversationId], (m) => {
+      const marks = m.bookmarks ?? [];
+      return marks.some((b) => b.messageId === messageId)
+        ? { bookmarks: marks.filter((b) => b.messageId !== messageId) }
+        : { bookmarks: [...marks, { id: newId(), messageId, label: label?.trim() || undefined, createdAt: at }] };
+    });
+  }
+
+  // ---------------------------------------------------------------- smart folders
+
+  async listFolders(): Promise<SmartFolder[]> {
+    return (await this.db.smartFolders.toArray()).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+
+  async createFolder(input: { name: string; filter: FolderFilter }): Promise<SmartFolder> {
+    const now = this.clock();
+    const folder = parseOrThrow(smartFolderSchema, { id: newId(), name: input.name, filter: input.filter, createdAt: now, updatedAt: now }, 'Folder');
+    await this.db.smartFolders.add(folder);
+    return folder;
+  }
+
+  async updateFolder(id: string, patch: { name?: string; filter?: FolderFilter }): Promise<SmartFolder> {
+    const prev = await this.db.smartFolders.get(id);
+    if (!prev) throw new ModelValidationError('That folder no longer exists.');
+    const next = parseOrThrow(smartFolderSchema, { ...prev, ...patch, updatedAt: this.clock() }, 'Folder');
+    await this.db.smartFolders.put(next);
+    return next;
+  }
+
+  async deleteFolder(id: string): Promise<void> {
+    await this.db.smartFolders.delete(id);
+  }
+
   // ---------------------------------------------------------------- snapshot
 
   async snapshot(): Promise<LibrarySnapshot> {
-    const [conversations, projects, projectConversations, items, memoryRevisions, activity] = await Promise.all([
+    const [conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders] = await Promise.all([
       this.db.conversations.toArray(),
       this.db.projects.toArray(),
       this.db.projectConversations.toArray(),
       this.db.items.toArray(),
       this.db.memoryRevisions.toArray(),
       this.db.activity.toArray(),
+      this.db.conversationMeta.toArray(),
+      this.db.smartFolders.toArray(),
     ]);
-    return { conversations, projects, projectConversations, items, memoryRevisions, activity };
+    return { conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders };
   }
 
   /**
@@ -589,7 +774,7 @@ export class Repository {
     const result = { projects: 0, items: 0 };
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.conversationMeta, this.db.smartFolders],
       async () => {
         const prevProjects = await this.db.projects.bulkGet(extras.projects.map((p) => p.id));
         const projects = extras.projects.filter((p, i) => !prevProjects[i] || prevProjects[i]!.updatedAt < p.updatedAt);
@@ -607,6 +792,12 @@ export class Repository {
         await this.db.items.bulkPut(items);
         result.items = items.length;
         await this.db.memoryRevisions.bulkPut(extras.memoryRevisions.filter((r) => projectIds.has(r.projectId)));
+        const metaIn = (extras.meta ?? []).filter((m) => convIds.has(m.conversationId));
+        const prevMeta = await this.db.conversationMeta.bulkGet(metaIn.map((m) => m.conversationId));
+        await this.db.conversationMeta.bulkPut(metaIn.filter((m, i) => !prevMeta[i] || prevMeta[i]!.updatedAt < m.updatedAt));
+        const foldersIn = extras.folders ?? [];
+        const prevFolders = await this.db.smartFolders.bulkGet(foldersIn.map((f) => f.id));
+        await this.db.smartFolders.bulkPut(foldersIn.filter((f, i) => !prevFolders[i] || prevFolders[i]!.updatedAt < f.updatedAt));
       },
     );
     return result;

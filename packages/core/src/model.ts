@@ -15,7 +15,7 @@ import { z } from 'zod';
  *   marked `sourceStatus: 'unavailable'`.
  */
 
-export const MODEL_VERSION = 2 as const;
+export const MODEL_VERSION = 4 as const;
 
 export const KNOWLEDGE_TYPES = [
   'decision',
@@ -65,6 +65,10 @@ export const LIMITS_V2 = {
   memoryLength: 100_000,
   tagLength: 40,
   tagsPerItem: 20,
+  tagsPerConversation: 30,
+  noteLength: 20_000,
+  bookmarksPerConversation: 200,
+  bookmarkLabelLength: 120,
 } as const;
 
 const ts = z.number().int().nonnegative();
@@ -78,11 +82,81 @@ export const projectSchema = z.object({
   /** Project memory: a living Markdown summary. Every change is kept in memoryRevisions. */
   memory: z.string().max(LIMITS_V2.memoryLength).optional(),
   color: z.enum(['ink', 'moss', 'clay', 'sky', 'plum', 'sand']).optional(),
+  /** Nests this project under another. Absent for a top-level project. */
+  parentId: uuidLike.optional(),
   archivedAt: ts.optional(),
   createdAt: ts,
   updatedAt: ts,
 });
 export type Project = z.infer<typeof projectSchema>;
+
+/**
+ * What the user keeps ABOUT a conversation: star, archive, tags, a private note and bookmarks.
+ * It lives in its own table, keyed by conversation id, so saving or re-importing a conversation
+ * never overwrites it. A row with nothing in it is deleted.
+ */
+export const bookmarkSchema = z.object({
+  id: uuidLike,
+  messageId: z.string().min(1).max(200),
+  label: z.string().trim().max(LIMITS_V2.bookmarkLabelLength).optional(),
+  createdAt: ts,
+});
+export type Bookmark = z.infer<typeof bookmarkSchema>;
+
+export const conversationMetaSchema = z.object({
+  conversationId: conversationRef,
+  favoritedAt: ts.optional(),
+  archivedAt: ts.optional(),
+  tags: z.array(z.string().trim().min(1).max(LIMITS_V2.tagLength)).max(LIMITS_V2.tagsPerConversation).optional(),
+  note: z.string().max(LIMITS_V2.noteLength).optional(),
+  bookmarks: z.array(bookmarkSchema).max(LIMITS_V2.bookmarksPerConversation).optional(),
+  updatedAt: ts,
+});
+export type ConversationMeta = z.infer<typeof conversationMetaSchema>;
+
+/** True when a meta row holds nothing worth keeping. */
+export function isMetaEmpty(m: Omit<ConversationMeta, 'updatedAt' | 'conversationId'>): boolean {
+  return m.favoritedAt === undefined && m.archivedAt === undefined && !m.tags?.length && !m.note?.trim() && !m.bookmarks?.length;
+}
+
+/** Case-insensitive, trimmed, de-duplicated tags, keeping the first spelling. */
+export function normalizeTags(tags: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    const t = raw.trim().replace(/^#/, '').replace(/\s+/g, ' ').slice(0, LIMITS_V2.tagLength);
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      out.push(t);
+    }
+  }
+  return out.slice(0, LIMITS_V2.tagsPerConversation);
+}
+
+/**
+ * A smart folder is a saved view of the library: the filters you had set, kept under a name. It
+ * holds no conversations itself, so what it shows is always up to date.
+ */
+export const folderFilterSchema = z.object({
+  text: z.string().max(200).optional(),
+  provider: z.enum(['chatgpt', 'claude', 'clips']).optional(),
+  /** A project id, or `none` for conversations that are in no project. */
+  projectId: z.string().min(1).max(64).optional(),
+  tag: z.string().trim().min(1).max(LIMITS_V2.tagLength).optional(),
+  favorites: z.boolean().optional(),
+  withHighlights: z.boolean().optional(),
+  archived: z.boolean().optional(),
+});
+export type FolderFilter = z.infer<typeof folderFilterSchema>;
+
+export const smartFolderSchema = z.object({
+  id: uuidLike,
+  name: z.string().trim().min(1, 'Name the folder').max(LIMITS_V2.nameLength),
+  filter: folderFilterSchema,
+  createdAt: ts,
+  updatedAt: ts,
+});
+export type SmartFolder = z.infer<typeof smartFolderSchema>;
 
 export const projectConversationSchema = z.object({
   projectId: uuidLike,

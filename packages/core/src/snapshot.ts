@@ -2,15 +2,19 @@ import { z } from 'zod';
 import type { Conversation } from './schema';
 import {
   activitySchema,
+  conversationMetaSchema,
   knowledgeItemSchema,
   memoryRevisionSchema,
   projectConversationSchema,
   projectSchema,
+  smartFolderSchema,
   type Activity,
+  type ConversationMeta,
   type KnowledgeItem,
   type MemoryRevision,
   type Project,
   type ProjectConversation,
+  type SmartFolder,
 } from './model';
 
 /**
@@ -25,12 +29,16 @@ export interface LibrarySnapshot {
   items: KnowledgeItem[];
   memoryRevisions: MemoryRevision[];
   activity?: Activity[];
+  /** Favourites, archive, tags, notes and bookmarks (data model 3). Absent in older backups. */
+  meta?: ConversationMeta[];
+  /** Saved library views (data model 4). */
+  folders?: SmartFolder[];
 }
 
 export type LibraryExtras = Omit<LibrarySnapshot, 'conversations'>;
 
 export function emptySnapshot(): LibrarySnapshot {
-  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [] };
+  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [], meta: [], folders: [] };
 }
 
 /** Validates the non-conversation parts of a snapshot, dropping (and counting) bad rows. */
@@ -55,6 +63,8 @@ export function validateExtras(input: Partial<Record<keyof LibraryExtras, unknow
     items: keep(knowledgeItemSchema, input.items),
     memoryRevisions: keep(memoryRevisionSchema, input.memoryRevisions),
     activity: keep(activitySchema, input.activity),
+    meta: keep(conversationMetaSchema, input.meta),
+    folders: keep(smartFolderSchema, input.folders),
   };
   return { extras, skipped };
 }

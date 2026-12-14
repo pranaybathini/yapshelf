@@ -263,6 +263,35 @@ Keep it short.</div>
 </body></html>`;
 }
 
+/** A ChatGPT page in its 2026 layout, which has no `data-message-author-role` or turn test ids. */
+export function chatgptPageHtmlV2(): string {
+  return `<!doctype html><html><head><title>Counting words in Python</title></head><body>
+  <main><div role="region" aria-label="Conversation">
+    <div class="group/user-message flex flex-col items-end" data-chatgpt-search-message-ids="uuu-1" data-accepted-prompt-id="uuu-1">
+      <h4 class="sr-only" data-conversation-role="user">You said:</h4>
+      <div class="group/user-message flex w-full flex-col gap-1">
+        <div data-user-message-bubble="true" data-user-message-has-prompt="true"><div class="whitespace-pre-wrap">How do I count words?
+Keep it short.</div></div>
+        <div data-markdown-copy="exclude"><button aria-label="Copy">Copy</button></div>
+      </div>
+    </div>
+    <div class="turn">
+      <div data-final-response data-chatgpt-assistant-response data-chatgpt-search-message-ids="aaa-2 aaa-3">
+        <h4 class="sr-only" data-conversation-role="assistant">ChatGPT said:</h4>
+        <div data-response-body="aaa-2"><div data-response-annotation-conversation data-chatgpt-selection-message-id="aaa-2">
+          <p>Use a <strong>HashMap</strong>:</p><ul><li>Fast lookups</li><li>Simple</li></ul>
+          <pre><div><div>python</div><div><span>counts = {}</span><span>\nprint(counts)</span></div></div></pre>
+          <div data-markdown-copy="rich-block" data-markdown-copy-text="# Plan\n\n- one\n- two" data-testid="chatgpt-writing-block"><header><button aria-label="Open editor">Open</button></header><div data-markdown-copy-content="true"><h1>Plan</h1></div></div>
+          <button type="button"><img src="https://images.openai.com/static/a.png" alt="A chart"></button>
+        </div></div>
+      </div>
+      <div data-markdown-copy="exclude"><button aria-label="Copy">Copy</button></div>
+    </div>
+  </div></main>
+  <button data-testid="send-button"></button>
+</body></html>`;
+}
+
 /** A Claude conversation page, reduced to the parts around the messages. */
 export function claudePageHtml(options: { streaming?: boolean } = {}): string {
   return `<!doctype html><html><head><title>Postgres index tuning - Claude</title></head><body>
