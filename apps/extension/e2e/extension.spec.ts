@@ -99,7 +99,9 @@ test('saves a Claude conversation from the page data, and the save shortcut path
 
   const library = await openLibrary();
   await openSection(library, 'Search');
-  await library.getByRole('searchbox', { name: 'Search' }).fill('explain analyze');
+  // Home has a search box of its own; wait for the Search page so the text is not typed into Home's.
+  await expect(library.getByRole('heading', { level: 1, name: 'Search your library' })).toBeVisible();
+  await library.getByRole('searchbox', { name: 'Search', exact: true }).fill('explain analyze');
   await expect(library.getByText(/^\d+ results?$/)).toBeVisible();
   await library.getByRole('link', { name: /Postgres index tuning/ }).first().click();
   await expect(library.getByRole('article').getByRole('heading', { level: 1 })).toHaveText('Postgres index tuning');
@@ -144,7 +146,8 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
   await library.getByRole('combobox', { name: 'Source' }).selectOption('all');
 
   await openSection(library, 'Search');
-  await library.getByRole('searchbox', { name: 'Search' }).fill('monstera');
+  await expect(library.getByRole('heading', { level: 1, name: 'Search your library' })).toBeVisible();
+  await library.getByRole('searchbox', { name: 'Search', exact: true }).fill('monstera');
   await expect(library.getByRole('main').locator('mark').first()).toHaveText(/monstera/i);
 
   // Importing the same file again changes nothing.
