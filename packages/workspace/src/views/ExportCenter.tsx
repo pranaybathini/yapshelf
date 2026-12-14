@@ -1,4 +1,4 @@
-import { buildExport, DEFAULT_EXPORT_OPTIONS, EXPORT_FORMATS, FORMAT_INFO, plannedFiles, renderEntries, type ExportEntry, type ExportFormat, type ExportOptions } from '@yapshelf/core/exporters/index';
+import { buildExport, buildVault, DEFAULT_EXPORT_OPTIONS, EXPORT_FORMATS, FORMAT_INFO, plannedFiles, renderEntries, type ExportEntry, type ExportFormat, type ExportOptions } from '@yapshelf/core/exporters/index';
 import { Button, Checkbox, Input, PageHeader, Select } from '@yapshelf/ui';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -29,6 +29,7 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
   const [name, setName] = useState('');
   const [previewFormat, setPreviewFormat] = useState<'md' | 'txt'>('md');
   const [busy, setBusy] = useState(false);
+  const [related, setRelated] = useState(true);
   // Read once per visit and again after each export, so the scope reflects what was just written.
   const [since, setSince] = useState(lastExportAt);
 
@@ -64,10 +65,20 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
   const toggle = (f: ExportFormat) => setFormats((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
   const flag = (key: keyof ExportOptions) => (e: React.ChangeEvent<HTMLInputElement>) => setOptions((o) => ({ ...o, [key]: e.currentTarget.checked }));
 
-  const run = async () => {
+  const run = async (vault = false) => {
     setBusy(true);
     try {
-      const file = buildExport({ entries, formats, options, baseName: name });
+      const file = vault
+        ? buildVault({
+            entries,
+            meta: [...library.meta.values()],
+            projects: library.projects,
+            projectConversations: library.projectConversations,
+            related: related ? 5 : 0,
+            options,
+            baseName: name,
+          })
+        : buildExport({ entries, formats, options, baseName: name });
       backend.download(file.data, file.name, file.mime);
       const at = Date.now();
       backend.onBackup?.(at);
@@ -149,6 +160,19 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
         <Input label="File name" hint="Optional. Leave blank to name files after each conversation." value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={80} />
       </section>
 
+      <section className="ys-section" aria-labelledby="ex-vault">
+        <h2 id="ex-vault" className="ys-section__title">Notes vault</h2>
+        <p className="ys-muted ys-small">
+          For Obsidian, Logseq or Notion: one Markdown note per conversation with your tags, projects and private notes as properties, and a note per project. Uses the choices under Include.
+        </p>
+        <Checkbox label="Link related conversations with [[links]]" checked={related} onChange={(e) => setRelated(e.currentTarget.checked)} />
+        <div className="ys-button-row">
+          <Button variant="secondary" icon={<Download />} disabled={!entries.length || busy} onClick={() => void run(true)}>
+            Download notes vault (.zip)
+          </Button>
+        </div>
+      </section>
+
       <section className="ys-section" aria-labelledby="ex-prev">
         <div className="ys-section__header">
           <h2 id="ex-prev" className="ys-section__title">Preview</h2>
@@ -161,7 +185,7 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
         <p className="ys-muted ys-small" role="status">
           {files.length ? (files.length === 1 ? `1 file: ${files[0]!.path}` : `${files.length} files in one .zip`) : 'Choose conversations and a format.'}
         </p>
-        <Button variant="primary" icon={<Download />} disabled={!files.length || busy} onClick={() => void run()}>
+        <Button variant="primary" icon={<Download />} disabled={!files.length || busy} onClick={() => void run(false)}>
           {busy ? 'Building…' : 'Download'}
         </Button>
       </div>

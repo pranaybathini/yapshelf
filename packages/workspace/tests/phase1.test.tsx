@@ -59,11 +59,25 @@ describe('incremental export', () => {
     const status = await screen.findByText(/tokens \(estimate\)/);
     expect(status.textContent).toMatch(/conversations?, .* words/);
 
-    await user.click(screen.getByRole('button', { name: /Download/ }));
+    await user.click(screen.getByRole('button', { name: /^Download$/ }));
     await waitFor(() => expect(backend.downloads).toHaveLength(1));
     expect(lastExportAt()).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByText(/Nothing new or changed/)).toBeTruthy());
-    expect(screen.getByRole('button', { name: /Download/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: /^Download$/ }).hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('Export Center notes vault', () => {
+  it('downloads a zip of linked notes built from the library', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    const backend = makeBackend(repo);
+    const user = userEvent.setup();
+    await renderApp(backend);
+    await go('#/export');
+    await user.click(await screen.findByRole('button', { name: /Download notes vault/ }));
+    await waitFor(() => expect(backend.downloads).toHaveLength(1));
+    expect(backend.downloads[0]!.fileName).toMatch(/^yapshelf-vault-.*\.zip$/);
   });
 });
 

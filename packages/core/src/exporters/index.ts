@@ -90,3 +90,5 @@ export function buildExport(input: BuildExportInput): ExportFile {
   for (const r of rendered) files[`${root}/${r.path}`] = r.data;
   return { name: `${root}.zip`, mime: 'application/zip', data: zipSync(files, { level: 6, mtime: now }) };
 }
+
+export { buildVault, type VaultInput } from './vault';
