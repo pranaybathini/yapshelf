@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Inventory of the production dependencies YapShelf ships, made on December 13, 2026 with
+Inventory of the production dependencies YapShelf ships, made on December 18, 2026 with
 `pnpm licenses list --prod --json` at the repository root (pnpm 10.28) and the `dependencies`
 of each `package.json`. Development tools (TypeScript, Vite, WXT, Vitest, Playwright, ESLint and
 their dependencies) are not shipped and are not listed.
@@ -14,14 +14,15 @@ pnpm licenses list --prod --json     # for scripts
 
 ## Summary
 
-202 production packages in total (direct and transitive, all workspace packages together):
+210 production packages in total (direct and transitive, all workspace packages together):
 
 | License | Packages |
 | --- | --- |
-| MIT | 186 |
+| MIT | 189 |
 | ISC | 9 |
 | BSD-3-Clause | 2 |
-| OFL-1.1 (fonts) | 2 |
+| OFL-1.1 (fonts) | 6 |
+| [GSAP Standard License](https://gsap.com/standard-license/) | 1 |
 | Apache-2.0 | 1 (`dexie`) |
 | BSD-2-Clause | 1 |
 | BSD-2-Clause AND MIT | 1 (`@mixmark-io/domino`) |
@@ -40,6 +41,13 @@ No copyleft licenses (GPL, LGPL, AGPL, MPL, EPL) and no unknown licenses were re
 | `react-markdown` | 10.1.0 | MIT | ui | Bundled |
 | `remark-gfm` | 4.0.1 | MIT | ui | Bundled |
 | `lucide-react` | 1.91.0 | ISC | ui, workspace | Bundled (only the icons used) |
+| `@fontsource-variable/figtree` | 5.3.1 | OFL-1.1 | ui, web | Bundled fonts |
+| `@fontsource-variable/fraunces` | 5.3.2 | OFL-1.1 | ui, web | Bundled fonts |
+| `@fontsource-variable/geist`, `@fontsource-variable/jetbrains-mono` | 5.3.1 | OFL-1.1 | ui | Bundled fonts |
+| `gsap` | 3.15.1 | GSAP Standard License | web | Bundled |
+| `lenis` | 1.3.30 | MIT | web | Bundled |
+| `three` | 0.134.0 | MIT | web | Bundled |
+| `vanta` | 0.5.24 | MIT | web | Bundled |
 | `@fontsource-variable/inter` | 5.3.2 | OFL-1.1 | ui, web | Font files copied into the extension and web builds |
 | `@fontsource-variable/source-serif-4` | 5.3.2 | OFL-1.1 | ui, web | Font files copied into the extension and web builds |
 | `turndown` | 7.2.5 | MIT | extension | Bundled into the content script |

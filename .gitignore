@@ -11,3 +11,17 @@ coverage/
 # Build output in every package
 **/dist/
 !.env.example
+
+# Local tools, design briefs and browser profiles
+.pnpm-store/
+.playwright-mcp/
+.impeccable/
+/PRODUCT.md
+.yapshelf-canary-profile/
+
+# Private library exports and MCP sync data
+yapshelf-backup*.json
+yapshelf-library.json*
+yapshelf-inbox.json*
+/conversations.json
+/conversations.zip
