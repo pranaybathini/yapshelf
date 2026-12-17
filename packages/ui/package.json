@@ -44,5 +44,6 @@
     "lucide-react": "^1.91.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
-  }
+  },
+  "license": "GPL-3.0-or-later"
 }

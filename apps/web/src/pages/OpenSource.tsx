@@ -24,8 +24,8 @@ export default function OpenSource() {
       <div className="container narrow prose">
         <h2 id="license">License</h2>
         <p>
-          <strong>License: to be confirmed.</strong> The maintainer has not chosen an open-source license yet. Until a LICENSE file is
-          published in the repository, the code is visible but no license is granted. This page will be updated when that changes.
+          YapShelf is licensed under the GNU General Public License, version 3 or (at your option) any later version
+          (GPL-3.0-or-later). See the <a href={`${GITHUB.repo}/blob/main/LICENSE`}>full license text</a> in the repository.
         </p>
 
         <h2 id="code">Where the code is</h2>

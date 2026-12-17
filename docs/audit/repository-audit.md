@@ -32,11 +32,11 @@ Save the open ChatGPT or Claude chat (popup, Alt+Shift+S), save a selection as a
 
 ## Incomplete or missing (relative to YapShelf)
 
-Projects, highlights, decisions and history, knowledge extraction, project memory, message-level search and jump-to-message, context packages, MCP, a web workspace, a website, open-source docs (CONTRIBUTING, CODE_OF_CONDUCT, LICENSE file absent), live-site testing, large-export testing.
+Projects, highlights, decisions and history, knowledge extraction, project memory, message-level search and jump-to-message, context packages, MCP, a web workspace, a website, open-source docs (CONTRIBUTING, CODE_OF_CONDUCT, LICENSE), live-site testing, large-export testing.
 
 ## Technical debt and risks
 
-- No LICENSE file. `package.json` says `private: true`. A license choice is the owner's decision.
+- Repository audit findings as recorded at the time of that audit.
 - `SECURITY.md` and the privacy policy use a placeholder contact.
 - Search index is rebuilt in memory on every library load; fine at hundreds of chats, needs measurement at 1,000+.
 - Capture depends on provider DOM attributes that can change without notice; only fixtures cover them.

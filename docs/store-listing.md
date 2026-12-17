@@ -90,7 +90,7 @@ site address is still the placeholder `https://yapshelf.example`; see `YAPSHELF_
 
 ## Before submitting
 
-- A license is chosen and the third-party notices are in the zip
+- Include GPL-3.0-or-later and the required third-party notices in the zip
   ([docs/license-decision.md](license-decision.md)).
 - `pnpm --filter @yapshelf/extension zip` from a clean checkout of the release commit.
 - The release checks in `.claude/skills/yapshelf-release-review/SKILL.md` pass.

@@ -19,7 +19,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'Is it free?',
-    a: 'Yes, it is free to use. The open-source license is still to be confirmed by the maintainer.',
+    a: 'Yes. YapShelf is free software under GPL-3.0-or-later. See the license text in the repository.',
   },
   {
     q: 'Why is it not on the Chrome Web Store?',

@@ -80,7 +80,5 @@ change them only with a maintainer's agreement and update that file in the same 
 
 ## License of contributions
 
-The project has not chosen a license yet (see
-[docs/license-decision.md](docs/license-decision.md)). Until it has, maintainers may hold
-pull requests that add significant code, so contributions can be offered under the chosen
-license.
+YapShelf is licensed under GPL-3.0-or-later. By submitting a contribution intended for inclusion
+in YapShelf, you agree that it will be distributed under those terms. See [LICENSE](LICENSE).

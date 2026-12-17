@@ -216,5 +216,5 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) an
 
 ## License
 
-Not chosen yet — see [docs/license-decision.md](docs/license-decision.md). Until a LICENSE file is
-added, no license is granted.
+YapShelf is licensed under the GNU General Public License v3.0 or later
+(GPL-3.0-or-later). See [LICENSE](LICENSE) for the full license text.

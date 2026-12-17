@@ -27,7 +27,8 @@ pnpm licenses list --prod --json     # for scripts
 | BSD-2-Clause | 1 |
 | BSD-2-Clause AND MIT | 1 (`@mixmark-io/domino`) |
 
-No copyleft licenses (GPL, LGPL, AGPL, MPL, EPL) and no unknown licenses were reported.
+YapShelf itself is GPL-3.0-or-later. Dependencies are listed individually above. No LGPL, AGPL,
+MPL, EPL or unknown licenses were reported.
 
 ## Direct production dependencies
 
@@ -72,7 +73,7 @@ external.
 
 ## Obligations when distributing builds
 
-These apply whatever license YapShelf chooses:
+These apply alongside YapShelf's GPL-3.0-or-later license:
 
 - **MIT, ISC, BSD**: keep the copyright notice and license text. Bundlers can drop license
   comments, so the extension zip and the website build should include a third-party notices file
@@ -84,5 +85,5 @@ These apply whatever license YapShelf chooses:
 - **MCP server on npm**: dependencies are installed from npm with their own license files, so
   nothing extra is needed beyond YapShelf's own license.
 
-Generating that notices file is not done yet; it is listed in
+Generating that notices file is not done yet; it remains a release task in
 [docs/license-decision.md](../license-decision.md).

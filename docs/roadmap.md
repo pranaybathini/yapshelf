@@ -97,7 +97,7 @@ Done:
 
 Open:
 
-- **License**: the owner decides; see [docs/license-decision.md](license-decision.md).
+- **License**: GPL-3.0-or-later; see [docs/license-decision.md](license-decision.md).
 - Run the Playwright suites and the manual test plan on a real machine, on the live sites.
 - Replace placeholders: the website's public address (`YAPSHELF_SITE_URL`) and the GitHub
   repository address in `apps/web/src/site/config.ts` and `.github/ISSUE_TEMPLATE/config.yml`.
