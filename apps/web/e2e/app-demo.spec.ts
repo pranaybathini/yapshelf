@@ -3,7 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 const DEMO_COUNT = 11;
 
 async function openSection(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name, exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  // On a phone the links are in a sheet behind the Menu button.
+  await nav.waitFor({ state: 'visible' });
+  const menu = nav.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
+  await nav.getByRole('link', { name, exact: true }).click();
 }
 
 async function loadDemo(page: Page) {
@@ -29,7 +34,7 @@ test.describe('web workspace', () => {
     // One main landmark: the workspace's.
     await expect(page.getByRole('main')).toHaveCount(1);
 
-    await openSection(page, 'All conversations');
+    await openSection(page, 'Library');
     await expect(page.getByRole('listbox', { name: 'Conversations' })).toBeVisible();
     await expect(page.getByText(`${DEMO_COUNT} conversations`, { exact: true })).toBeVisible();
     await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
@@ -43,7 +48,7 @@ test.describe('web workspace', () => {
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
     // The address is kept, so the same conversation is still open; the library behind it is intact.
-    await openSection(page, 'All conversations');
+    await openSection(page, 'Library');
     await expect(page.getByText(`${DEMO_COUNT} conversations`, { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove demo data' }).click();
@@ -83,7 +88,7 @@ test.describe('web workspace', () => {
       buffer: Buffer.from(exportJson),
     });
     await expect(page.getByText(/From the Claude export: 1 new/)).toBeVisible();
-    await openSection(page, 'All conversations');
+    await openSection(page, 'Library');
     await expect(page.getByText('1 conversation', { exact: true })).toBeVisible();
     await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option', { name: /Imported in the browser/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Imported in the browser' })).toBeVisible();

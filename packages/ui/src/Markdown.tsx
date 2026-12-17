@@ -19,6 +19,11 @@ export interface MarkdownProps {
   onMarkActivate?: (id: string) => void;
   /** Copies a code block. Defaults to the Clipboard API. */
   onCopyCode?: (code: string) => Promise<void>;
+  /**
+   * Pictures kept on this device, by the link the Markdown uses. Each value must be a `blob:` address
+   * the host made from stored bytes. A picture with no entry is never loaded from its link.
+   */
+  images?: Readonly<Record<string, string>>;
   className?: string;
 }
 
@@ -84,8 +89,8 @@ const defaultCopy = (text: string) => navigator.clipboard.writeText(text);
  * - raw HTML is shown as text (no rehype-raw), so no element or attribute from the source
  *   ever reaches the DOM;
  * - links keep only http(s)/mailto, open in a new tab with rel="noopener noreferrer nofollow";
- * - images are never loaded (a remote image would tell a server you read the chat); the
- *   alt text is shown instead;
+ * - images are never loaded from their link (a remote image would tell a server you read the
+ *   chat); the alt text is shown instead, unless the host supplies a copy kept on this device;
  * - code blocks get a copy button and light syntax colours from a small built-in tokenizer
  *   (text spans only, no HTML).
  */
@@ -95,6 +100,7 @@ export const Markdown = memo(function Markdown({
   onMarksPlaced,
   onMarkActivate,
   onCopyCode = defaultCopy,
+  images,
   className,
 }: MarkdownProps) {
   // The plugin runs while ReactMarkdown renders; the result is reported after commit, and
@@ -125,12 +131,16 @@ export const Markdown = memo(function Markdown({
         ) : (
           <span className="ys-md-link-removed">{children}</span>
         ),
-      img: ({ alt }) => (
-        <span className="ys-md-image">
-          <span aria-hidden="true">▧ </span>
-          Image not loaded{alt ? `: ${alt}` : ''}
-        </span>
-      ),
+      img: ({ alt, src }) => {
+        const local = typeof src === 'string' ? images?.[src] : undefined;
+        if (local?.startsWith('blob:')) return <img className="ys-md-picture" src={local} alt={alt ?? ''} loading="lazy" />;
+        return (
+          <span className="ys-md-image">
+            <span aria-hidden="true">▧ </span>
+            Image not loaded{alt ? `: ${alt}` : ''}
+          </span>
+        );
+      },
       pre: ({ node, children }) => (
         <CodeBlock code={node ? textOf(node as unknown as HastNode).replace(/\n$/, '') : ''} onCopy={onCopyCode}>
           {children}
@@ -142,7 +152,7 @@ export const Markdown = memo(function Markdown({
         </div>
       ),
     }),
-    [onCopyCode],
+    [onCopyCode, images],
   );
 
   const findMark = (target: EventTarget) =>

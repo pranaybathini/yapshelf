@@ -1,3 +1,4 @@
+import type {StudioData} from './studio';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { BACKUP_FILE_NAME, makeBackup } from './import/files';
 import { conversationToMarkdown, markdownFileName, uniqueNames } from './markdown';
@@ -15,6 +16,10 @@ const FOLDERS: Record<string, string> = {
  * projects, highlights, knowledge and project memory.
  */
 export function exportAllZip(library: LibrarySnapshot | Conversation[], now = new Date()): Uint8Array {
+  return exportStudioZip(library,now);
+}
+
+export function exportStudioZip(library:LibrarySnapshot | Conversation[], now:Date, studio?:StudioData):Uint8Array {
   const snap: LibrarySnapshot = Array.isArray(library) ? { ...emptySnapshot(), conversations: library } : library;
   const conversations = snap.conversations;
   const sorted = [...conversations].sort(
@@ -32,7 +37,7 @@ export function exportAllZip(library: LibrarySnapshot | Conversation[], now = ne
       files[`yapshelf/${folder}/${names[i]}`] = strToU8(conversationToMarkdown(c));
     });
   }
-  files[`yapshelf/${BACKUP_FILE_NAME}`] = strToU8(JSON.stringify(makeBackup({ ...snap, conversations: sorted }, now)));
+  files[`yapshelf/${BACKUP_FILE_NAME}`] = strToU8(JSON.stringify({...makeBackup({ ...snap, conversations: sorted }, now),studio}));
   return zipSync(files, { level: 6, mtime: now });
 }
 

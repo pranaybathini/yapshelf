@@ -1,3 +1,4 @@
+import {Organize} from '../components/Organize';
 import { Badge, Button, EmptyState, PageHeader } from '@yapshelf/ui';
 import { FolderKanban, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -12,6 +13,7 @@ export function ProjectsView() {
   const library = useLibrary();
   const view = useView();
   const [archived, setArchived] = useState(false);
+  const [organizing,setOrganizing]=useState(false);
   const [creating, setCreating] = useState(false);
   const active = library.projects.filter((p) => !p.archivedAt);
   const old = library.projects.filter((p) => p.archivedAt);
@@ -24,9 +26,10 @@ export function ProjectsView() {
         title="Projects"
         description="Group conversations, decisions and notes around the work they belong to."
         actions={
+          <div className="ys-button-row"><Button onClick={()=>setOrganizing(true)}>Auto-organize</Button>
           <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
             New project
-          </Button>
+          </Button></div>
         }
       />
       <nav className="ys-segmented" aria-label="Project lists">
@@ -85,6 +88,7 @@ export function ProjectsView() {
           }
         />
       )}
+      {organizing&&<Organize close={()=>setOrganizing(false)}/>}
       <ProjectFormDialog open={creating} onClose={() => setCreating(false)} onSaved={(p) => navigate({ name: 'project', id: p.id, tab: 'overview' })} />
     </div>
   );

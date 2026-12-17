@@ -1,3 +1,5 @@
+import type {StudioData} from '../studio';
+import {studioSchema} from './studio';
 import { unzipSync, strFromU8 } from 'fflate';
 import { validateConversation, type Conversation } from '../schema';
 import { emptySnapshot, validateExtras, type LibraryExtras, type LibrarySnapshot } from '../snapshot';
@@ -13,6 +15,7 @@ export const BACKUP_VERSION = 2;
 export const BACKUP_FILE_NAME = 'yapshelf-backup.json';
 
 export interface Backup extends LibraryExtras {
+  studio?: StudioData;
   format: typeof BACKUP_FORMAT;
   version: typeof BACKUP_VERSION;
   exportedAt: string;
@@ -47,6 +50,7 @@ export function makeBackup(library: LibrarySnapshot | Conversation[], now = new 
 export type ImportKind = 'chatgpt' | 'claude' | 'claude-code' | 'transcript' | 'backup';
 
 export interface ImportResult {
+  studio?: StudioData;
   kind: ImportKind;
   conversations: Conversation[];
   /** Entries that were unreadable, empty or failed validation. */
@@ -122,6 +126,7 @@ function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
   const withExtras = results.filter((r) => r.extras);
   return {
     kind: results[0]!.kind,
+    studio: results.find(r=>r.studio)?.studio,
     conversations: results.flatMap((r) => r.conversations),
     skipped: results.reduce((sum, r) => sum + r.skipped, 0),
     extras: withExtras.length
@@ -178,7 +183,9 @@ function importBackup(data: Backup | LegacyBackup): ImportResult {
   );
   if (data.format === LEGACY_BACKUP_FORMAT) return base;
   const { extras, skipped } = validateExtras(data);
-  return { ...base, skipped: base.skipped + skipped, extras: { ...extras, activity: undefined } };
+  const studio = studioSchema.optional().safeParse(data.studio);
+  if (!studio.success) throw new ImportError('The branches, versions or collections in this backup are invalid.');
+  return { ...base, studio:studio.data, skipped: base.skipped + skipped, extras: { ...extras, activity: undefined } };
 }
 
 function keepValid(kind: ImportKind, candidates: unknown[], skipped: number): ImportResult {

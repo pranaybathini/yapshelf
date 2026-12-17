@@ -1,4 +1,5 @@
 import { Repository, YapShelfDB } from '@yapshelf/core/db';
+import { discardSafetyCopy, readSafetyCopy, safetyNameFor } from '@yapshelf/core/safety-copy';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
 import { noteBackup } from '@yapshelf/workspace/data/actions';
 import { browserDirectoryPicker, FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
@@ -119,6 +120,9 @@ export function createWebBackend(opts: WebBackendOptions = {}): WebBackend {
     platform: 'web',
     capabilities: { captureTabs: false, folderSync: !!folderSync },
     folderSync,
+    getSafetyCopy: () => readSafetyCopy(safetyNameFor(repo.database.name)),
+    discardSafetyCopy: () => discardSafetyCopy(safetyNameFor(repo.database.name)),
+    getImage: (id, url) => repo.getImage(id, url),
     parseImport(bytes, fileName) {
       // The worker takes ownership of the buffer, so it gets its own copy.
       return parse(bytes.slice().buffer, fileName, Date.now());

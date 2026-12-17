@@ -15,13 +15,27 @@ interface Fingerprinted {
   messages: readonly { id?: string; content: string }[];
 }
 
+/** A small hash of a message: its length and a few characters from the start, middle and end. */
+function sample(text: string): number {
+  const n = text.length;
+  let h = n | 0;
+  const mid = n >> 1;
+  for (const [from, to] of [[0, 12], [mid - 6, mid + 6], [n - 12, n]] as const) {
+    for (let i = Math.max(0, from); i < Math.min(n, to); i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+  }
+  return h;
+}
+
 /**
- * Changes whenever a saved copy changes: every save sets a new `savedAt`, and the length, title and
- * last message guard the case where two saves share a timestamp. It never reads the whole text.
+ * Changes whenever a saved copy changes. Every save sets a new `savedAt`, so that is the main
+ * signal; for the rare copy that keeps its save time (a restored backup, say) the title, message
+ * count and a hash over every message's length and a few of its characters guard the rest. It
+ * reads about 36 characters per message, never the whole text, so it stays cheap on large libraries.
  */
 export function fingerprint(c: Fingerprinted): string {
-  const last = c.messages[c.messages.length - 1];
-  return `${c.savedAt ?? ''}|${c.updatedAt ?? ''}|${c.messages.length}|${c.title}|${last?.id ?? ''}|${last?.content.length ?? 0}`;
+  let h = 0;
+  for (const m of c.messages) h = (Math.imul(h, 16777619) ^ sample(m.content) ^ (m.id ? m.id.length : 0)) | 0;
+  return `${c.savedAt ?? ''}|${c.updatedAt ?? ''}|${c.messages.length}|${c.title}|${(h >>> 0).toString(36)}`;
 }
 
 export class ConversationCache<T> {

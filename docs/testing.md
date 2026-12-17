@@ -86,6 +86,37 @@ lockfile, typecheck, lint, unit tests, build and the store zip. The `Browser tes
 (`browser-tests.yml`) runs both Playwright suites and is started by hand from the Actions tab;
 run it before each release.
 
+## When a site changes its page
+
+The sites change their markup without notice. Four things limit the damage:
+
+- **Coverage check** (`adapters/coverage.ts`). After reading a page, the saved text is compared with
+  the text the chat area shows. A copy holding under 70% gets a warning in the popup. It knows
+  nothing about a site's markup, so it works after a change.
+- **Fallback reader** (`adapters/structure.ts`). When the known selectors match nothing, turns are
+  read from the screen-reader labels ("You said:", "ChatGPT said:"). The copy is saved with the
+  warning that it was read with a backup method. With no labels either, saving stops with an error.
+- **Other ways, in the popup.** After a failed save the popup offers saving the selected text,
+  importing the data export, and **Copy page layout report**: an outline of the page's structure
+  (tag and attribute names, no text, no ids) to paste into a bug report. To fix a break, add that
+  outline as a fixture and update the adapter.
+- **The canary**, run by hand about weekly, because it needs your own login:
+
+  ```sh
+  pnpm --filter @yapshelf/extension build
+  pnpm canary --login        # once: sign in to both sites in a separate Chrome profile
+  CANARY_CHATGPT_URL=https://chatgpt.com/c/<id> CANARY_CLAUDE_URL=https://claude.ai/chat/<id> pnpm canary
+  ```
+
+  It saves a test chat on each site, compares the saved message count with the page's own labels,
+  and prints counts and warnings, never chat text. It exits with 1 when something differs and
+  writes a layout report for the failing site. Keep a test chat of 20+ messages with code and a
+  picture on each site. It is not run in CI: that would put real logins in CI. It has been
+  written and its argument checks run, but not yet run against the live sites.
+
+Selectors are never downloaded from a server: that would break the no-network promise and the
+store's rules on remote code. A selector fix ships as a normal update.
+
 ## What the tests cannot prove
 
 - The fixtures copy the structure of the ChatGPT and Claude pages as of December 2026. When a

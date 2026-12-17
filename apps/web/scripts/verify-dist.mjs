@@ -12,6 +12,8 @@ const JS_TEXT_HOSTS = new Set([
   'www.w3.org', // SVG and XML namespaces
   'schemas.openxmlformats.org', // namespace names the Word (.docx) export must write; never requested
   'purl.org', // Dublin Core namespace in the .docx document properties; never requested
+  'gsap.com', // GSAP's console-warning text ("https://gsap.com"); never requested
+  'local.yapshelf.invalid', // Reserved offline image keys in saved Markdown, never requested
   'react.dev', // React's error-message links
   'reactjs.org',
   'tinyurl.com', // Dexie's error messages
@@ -75,7 +77,7 @@ export function jsProblems(js, siteHost) {
   return [...hosts].filter((h) => h !== siteHost && !JS_TEXT_HOSTS.has(h)).map((h) => `mentions ${h}`);
 }
 
-export async function verifyDist(dist, siteHost = hostOf(process.env.YAPSHELF_SITE_URL || 'https://yapshelf.example')) {
+export async function verifyDist(dist, siteHost = hostOf(process.env.YAPSHELF_SITE_URL || 'https://yapshelf.pranaybathini.com')) {
   const report = { pages: 0, files: 0, bytes: 0, jsBytes: 0, cssBytes: 0, fontBytes: 0 };
   const problems = [];
   for await (const path of walk(dist)) {

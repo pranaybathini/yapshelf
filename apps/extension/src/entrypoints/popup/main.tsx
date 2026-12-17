@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@yapshelf/ui/tokens.css';
+import '@yapshelf/ui/fonts.css';
 import '../../ui/styles.css';
 import './popup.css';
 import { initAppearance } from '@yapshelf/workspace/theme';

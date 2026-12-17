@@ -40,6 +40,19 @@ export interface WorkspaceBackend {
    * `fetchImage` out do not offer exporting with images.
    */
   requestImageAccess?(): Promise<boolean>;
+  /**
+   * The picture kept with a saved chat for one of its image links, or null when none was kept.
+   * The reader shows it from the device; it never loads the remote link. Hosts without
+   * captured pictures leave this out.
+   */
+  getImage?(conversationId: string, url: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /**
+   * A copy of the library saved just before its storage was upgraded (the upgrade cannot be undone,
+   * so an older build could not open it), as the text of a YapShelf backup file; null when there is none.
+   */
+  getSafetyCopy?(): Promise<{ createdAt: number; fromVersion: number; conversations: number; json: string } | null>;
+  /** Deletes that copy once it was downloaded or dismissed. */
+  discardSafetyCopy?(): Promise<void>;
   /** Fetches one image for an export, or null when it cannot be read. */
   fetchImage?(url: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**

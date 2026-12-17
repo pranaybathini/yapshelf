@@ -1,10 +1,11 @@
+import {RecoveryButton} from '../components/Recovery';
 import { Button, Checkbox, ConfirmDialog, ContextMenu, EmptyState, Dialog, Input, Menu, Select, VirtualListbox, type MenuItem } from '@yapshelf/ui';
 import { PROVIDERS, type Conversation } from '@yapshelf/core/schema';
 import { isEmptyFilter, matchesFolder, NO_PROJECT } from '@yapshelf/core/folders';
 import type { FolderFilter } from '@yapshelf/core/model';
 import { Archive, BookOpen, Copy, FolderHeart, Download, ExternalLink, FolderPlus, Highlighter, Star, Tag, Trash2, Pencil, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { ProjectDot, ProviderAvatar } from '../components/common';
+import { ProjectDot, SourceSpine } from '../components/common';
 import { TagDialog } from '../components/TagDialog';
 import { useActions, useBackend, useLibrary, useView } from '../context';
 import { useKept } from '../data/kept';
@@ -139,6 +140,7 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
   if (!library.conversations.length) {
     return (
       <div className="ys-page">
+        <header><div><RecoveryButton/></div></header>
         <EmptyState
           icon={<BookOpen />}
           title="No conversations yet"
@@ -153,7 +155,8 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
     <div className="ys-library">
       <header className="ys-library__head">
         <div className="ys-library__titlebar">
-          <h1 className="ys-library__title">Conversations</h1>
+          <RecoveryButton/>
+          <h1 className="ys-library__title">Library</h1>
           <p className="ys-library__count" aria-live="polite">
             {filtered ? `${formatNumber(entries.length)} of ${formatNumber(library.conversations.length)}` : plural(library.conversations.length, 'conversation')}
           </p>
@@ -194,7 +197,7 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
               </a>
             ))
           ) : (
-            <span className="ys-muted ys-small">Set filters, then save them as a folder. It stays up to date as your library changes.</span>
+            <span className="ys-muted ys-small">Filter the list, then save it as a folder that keeps itself up to date.</span>
           )}
           {folder ? (
             <>
@@ -373,7 +376,7 @@ function ConversationRow({
         >
           <span className={`ys-conv-row__box${picked ? ' is-on' : ''}`} />
         </span>
-        <ProviderAvatar provider={c.provider} />
+        <SourceSpine provider={c.provider} />
         <div className="ys-conv-row__body">
           <span className="ys-conv-row__title">{c.title}</span>
           <span className="ys-conv-row__meta">

@@ -144,7 +144,8 @@ export function renderClaudeContent(m: ClaudeMessage): string {
       }
       // Thinking blocks, tool calls and tool results are internal and left out.
     }
-  } else if (typeof m.text === 'string') {
+  }
+  if (!pieces.some(p=>p.trim()) && typeof m.text === 'string') {
     pieces.push(m.text);
   }
   const files = [...(m.attachments ?? []), ...(m.files ?? [])]

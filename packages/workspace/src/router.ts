@@ -3,7 +3,10 @@ import { useSyncExternalStore } from 'react';
 export const PROJECT_TABS = ['overview', 'conversations', 'knowledge', 'decisions', 'memory', 'context'] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
+export const tools = ['Timeline','Compare','Branches','Collections','Duplicates'] as const;
+export type Tool = typeof tools[number];
 export type Route =
+  | {name:'studio'; tool:Tool; chat?:string; message?:string; other?:string; id?:string}
   | { name: 'home' }
   | { name: 'conversations'; id?: string; messageId?: string; tag?: string; folder?: string }
   | { name: 'projects' }
@@ -12,7 +15,7 @@ export type Route =
   | { name: 'search'; q: string }
   | { name: 'prompts'; id?: string }
   | { name: 'insights' }
-  | { name: 'graph' }
+  | { name: 'graph'; node?: string }
   | { name: 'export'; ids?: string[]; project?: string }
   | { name: 'context'; ids: string[] }
   | { name: 'settings' }
@@ -61,10 +64,12 @@ export function parseHash(hash: string): Route {
     }
     case 'prompts':
       return { name: 'prompts', id: dec(id) };
+    case 'studio':
+      return {name:'studio',tool:tools.find(t=>t.toLowerCase()===id)??'Timeline', chat:params.get('chat')??undefined,message:params.get('message')??undefined,other:params.get('other')??undefined,id:params.get('id')??undefined};
     case 'insights':
       return { name: 'insights' };
     case 'graph':
-      return { name: 'graph' };
+      return { name: 'graph', node: dec(id) };
     case 'settings':
       return { name: 'settings' };
     case 'connections':
@@ -102,10 +107,15 @@ export function href(route: Route): string {
     }
     case 'prompts':
       return `#/prompts${route.id ? `/${enc(route.id)}` : ''}`;
+    case 'studio': {
+      const q=new URLSearchParams();
+      for(const k of ['id','chat','message','other'] as const)if(route[k])q.set(k,route[k]);
+      return '#/studio/'+route.tool.toLowerCase()+(q.size?'?'+q:'');
+    }
     case 'insights':
       return '#/insights';
     case 'graph':
-      return '#/graph';
+      return route.node ? `#/graph/${enc(route.node)}` : '#/graph';
     case 'settings':
       return '#/settings';
     case 'connections':

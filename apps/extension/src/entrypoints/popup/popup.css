@@ -26,10 +26,23 @@ body {
   letter-spacing: -0.02em;
 }
 
-.popup .logo img {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+.popup .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--ys-font-display);
+  font-size: 20px;
+  font-weight: 640;
+}
+
+.popup .logo-mark {
+  width: 24px;
+  height: 24px;
+  fill: var(--ys-text);
+}
+
+.popup .logo-mark path {
+  fill: var(--ys-accent);
 }
 
 #saved-count,
@@ -112,3 +125,133 @@ kbd {
   margin-top: 2px;
   accent-color: var(--accent);
 }
+
+/* ---- Redesign: same language as the website (dark band, chunky controls) ---- */
+
+body {
+  width: 380px;
+}
+
+.popup {
+  gap: 14px;
+  padding: 0 0 16px;
+}
+
+.popup > *:not(header) {
+  margin-inline: 16px;
+}
+
+.popup header {
+  padding: 16px 16px 18px;
+  background:
+    radial-gradient(260px 120px at 90% 0%, #27407a 0%, transparent 70%),
+    #0d1220;
+  border-bottom: 2px solid var(--ys-text);
+}
+
+.popup .logo {
+  color: #fff;
+}
+
+.popup .logo-mark path {
+  fill: #8db4f0;
+}
+
+#saved-count,
+[data-testid='saved-count'] {
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  color: #dbe6ff;
+  font-size: 12px;
+}
+
+.current {
+  border: 2px solid var(--ys-text);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--ys-text);
+}
+
+.popup [data-testid='save-button'] {
+  min-height: 48px;
+  border: 2px solid var(--ys-text);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ys-text);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.popup [data-testid='save-button']:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ys-text);
+}
+
+.popup [data-testid='save-button']:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ys-text);
+}
+
+.popup footer .btn {
+  border: 2px solid var(--ys-text);
+  box-shadow: 2px 2px 0 var(--ys-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup [data-testid='save-button'] {
+    transition: none;
+  }
+}
+
+.popup .logo-mark {
+  fill: #fff;
+}
+
+.popup-destinations { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; }
+.popup-destinations .btn:first-child { background: var(--accent-soft); }
+
+:root[data-ys-theme='midnight'] {
+  --ys-bg: #101116;
+  --ys-surface: #191a22;
+  --ys-border: #393b48;
+}
+:root[data-ys-theme='midnight']:not([data-ys-accent]) {
+  --ys-accent-base: #b9a5ff;
+  --ys-accent-text: #171329;
+}
+.popup header { background: var(--bg); border-bottom: 1px solid var(--border); }
+.popup .logo { color: var(--text); font-family: var(--font); }
+.popup .logo-mark { fill: var(--text); }
+.popup .logo-mark path { fill: var(--accent); }
+.popup [data-testid='saved-count'] { background: var(--accent-soft); border-color: var(--border); color: var(--accent); }
+.popup .current, .popup footer .btn, .popup [data-testid='save-button'] { border: 1px solid var(--border); box-shadow: none; }
+.popup [data-testid='save-button']:hover:not(:disabled) { box-shadow: 0 3px 12px color-mix(in srgb,var(--accent) 24%, transparent); }
+
+.popup-theme { display: grid; place-items: center; position: relative; width: 36px; height: 36px; border-radius: 50%; }
+.popup-theme svg { width: 19px; height: 19px; }
+.popup-theme select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.popup-theme:hover { background: var(--accent-soft); }
+.popup-theme:focus-within { outline: 2px solid var(--accent); }
+.popup [data-testid='saved-count'] { align-self: flex-start; }
+.popup [data-testid='saved-count']:empty { display: none; }
+.popup {font-family:system-ui,sans-serif;gap:10px;}
+.popup .popup-pref {margin:0;padding-block:7px;font-size:12px;line-height:1.4;}
+.popup button.btn {font-family:inherit;}
+.popup {gap:13px;}
+.popup header{padding:11px 16px}
+.popup header [data-testid="saved-count"]{align-self:center;margin-left:auto;margin-right:8px;background:none;border:none;color:var(--muted);font-weight:450;}
+.popup .logo{font-size:18px;letter-spacing:-.04em;gap:9px}
+.popup .current{box-shadow:none;border-radius:10px;padding:14px;gap:7px;background:var(--bg)}
+.popup-import{color:var(--accent);background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer}
+.popup-search{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border:1px solid var(--border-strong);border-radius:10px}
+.popup-search:focus-within{outline:2px solid var(--accent)}
+.popup-search input{flex:1;min-width:0;border:0;background:transparent;font:14px system-ui;color:var(--text);outline:none}
+.popup-search button{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font:16px system-ui;width:30px;cursor:pointer}
+.popup .popup-destinations .btn{font-size:13px;min-height:36px;border-radius:9px}
+.popup .popup-destinations .btn:first-child{color:var(--ys-accent-text);background:var(--ys-accent-base)}
+.popup [data-testid="backup-reminder"]{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:12px}
+.popup [data-testid="backup-now"]{white-space:nowrap}
+.popup-options{font-size:13px;color:var(--text)}
+.popup-options summary{cursor:pointer;padding:5px 0;font-weight:550}
+.popup-options .popup-pref{padding:9px 2px;align-items:center}
+.popup-shortcut{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:13px;font-size:12px}

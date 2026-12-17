@@ -1,5 +1,5 @@
 import { Layout, PageIntro } from '../components/Layout';
-import { FlowDiagram } from '../illustrations/Illustrations';
+import { FlowRow } from '../components/FlowRow';
 
 export default function HowItWorks() {
   return (
@@ -11,7 +11,16 @@ export default function HowItWorks() {
       </PageIntro>
 
       <div className="container narrow prose">
-        <FlowDiagram />
+        <FlowRow
+          label="How a chat travels"
+          nodes={[
+            { icon: 'chat', kicker: 'On the chat site', name: 'ChatGPT or Claude', desc: 'You press Save. Only the open chat is read.' },
+            { icon: 'save', kicker: 'In your browser', name: 'Extension', desc: 'Checks it, then keeps it in IndexedDB.' },
+            { icon: 'folder', kicker: 'A folder you pick', name: 'yapshelf-library.json', desc: 'An optional plain copy of your library.' },
+            { icon: 'server', kicker: 'On your computer', name: 'MCP server', desc: 'Started by your AI client. Talks over stdio.' },
+          ]}
+          links={['save', 'if you turn on folder sync', 'reads']}
+        />
 
         <h2 id="storage">Your library lives in your browser</h2>
         <p>

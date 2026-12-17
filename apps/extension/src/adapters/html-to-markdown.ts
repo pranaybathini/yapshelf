@@ -1,8 +1,59 @@
+import { destination, pictureKey } from './media';
+import { plainText } from './dom';
 import TurndownService from 'turndown';
 // @ts-expect-error: the GFM plugin ships without types.
 import { gfm } from 'turndown-plugin-gfm';
 
 let service: TurndownService | undefined;
+
+/** Editors that draw a line of code as its own element. */
+const LINE_CLASS = /(^|\s)(cm-line|view-line|line)(\s|$)/;
+
+/** True when the element's children are the lines of a code block, one per child. */
+function isCodeLines(el: Element): boolean {
+  const kids = Array.from(el.children);
+  return kids.length > 0 && kids.every((k) => LINE_CLASS.test(k.className?.toString() ?? ''));
+}
+
+/**
+ * The text of a code block with its line breaks. `textContent` joins lines that sit in separate
+ * blocks (`<div class="cm-line">`) with nothing between them, which runs the whole block together.
+ */
+export function codeText(element: Element): string {
+  let out = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      out += node.nodeValue ?? '';
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    if (el.nodeName === 'BR') {
+      out += '\n';
+      return;
+    }
+    if (LINE_CLASS.test(el.className?.toString() ?? '')) {
+      // A line is its own line even when empty; its <br> only holds the empty line open.
+      const start = out.length;
+      for (const child of Array.from(el.childNodes)) walk(child);
+      out = out.slice(0, start) + out.slice(start).replace(/\n$/, '') + '\n';
+      return;
+    }
+    const block = el.nodeName === 'DIV' || el.nodeName === 'P' || el.nodeName === 'LI';
+    if (block && out && !out.endsWith('\n')) out += '\n';
+    for (const child of Array.from(el.childNodes)) walk(child);
+    if (block && out && !out.endsWith('\n')) out += '\n';
+  };
+  walk(element);
+  return out;
+}
+
+function fence(text: string, lang: string): string {
+  let longest = 2;
+  for (const run of text.matchAll(/`+/g)) longest = Math.max(longest, run[0].length);
+  const ticks = '`'.repeat(longest + 1);
+  return `\n\n${ticks}${lang}\n${text}\n${ticks}\n\n`;
+}
 
 function getService(): TurndownService {
   if (service) return service;
@@ -33,8 +84,9 @@ function getService(): TurndownService {
     },
     replacement: (_content, node) => `\n\n${(node as HTMLElement).getAttribute('data-markdown-copy-text')!.trim()}\n\n`,
   });
-  // Code blocks without a <code> tag: the code is the biggest block inside, and a short
-  // one-word block beside it (such as "python") is the language label.
+  // Code blocks without a <code> tag (editor widgets): the code is the biggest block inside, and a
+  // short one-word block beside it (such as "python") is the language label. Editors such as
+  // CodeMirror put each line in its own block, so stop at the block whose children are the lines.
   td.addRule('plainPre', {
     filter: (node) => node.nodeName === 'PRE' && !node.querySelector('code'),
     replacement: (_content, node) => {
@@ -42,19 +94,24 @@ function getService(): TurndownService {
       let el = node as HTMLElement;
       let lang = '';
       for (;;) {
+        if (isCodeLines(el)) break;
         const kids = Array.from(el.children).filter((c) => (c.textContent ?? '').trim());
         if (!kids.some((k) => BLOCKS.has(k.nodeName))) break;
         const sorted = [...kids].sort((a, b) => (b.textContent ?? '').length - (a.textContent ?? '').length);
-        for (const small of sorted.slice(1)) {
-          const label = (small.textContent ?? '').trim();
-          if (!lang && /^[\w+#.-]{1,20}$/.test(label)) lang = label.toLowerCase().replace(/^plaintext$/, '');
-        }
+        const rest = sorted.slice(1);
+        // Beside the code there may only be short labels; anything else means these are lines of code.
+        const labels = rest.map((k) => (k.textContent ?? '').trim());
+        if (
+          !labels.every((l) => /^[\w+#.-]{1,20}$/.test(l)) ||
+          rest.some((k) => k.className && k.className === sorted[0]!.className)
+        )
+          break;
+        for (const label of labels) if (!lang) lang = label.toLowerCase().replace(/^plaintext$/, '');
         el = sorted[0] as HTMLElement;
       }
-      const text = (el.textContent ?? '').replace(/\n$/, '');
+      const text = codeText(el).replace(/\n$/, '');
       if (!text.trim()) return '';
-      const ticks = '`'.repeat(Math.max(2, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length)) + 1);
-      return `\n\n${ticks}${lang}\n${text}\n${ticks}\n\n`;
+      return fence(text, lang);
     },
   });
   // Code blocks: keep the language from `language-xyz` and avoid fence collisions.
@@ -63,10 +120,7 @@ function getService(): TurndownService {
     replacement: (_content, node) => {
       const code = (node as HTMLElement).querySelector('code')!;
       const lang = (/language-([\w+-]+)/.exec(code.className)?.[1] ?? '').replace(/^plaintext$/, '');
-      const text = (code.textContent ?? '').replace(/\n$/, '');
-      const longest = Math.max(2, ...Array.from(text.matchAll(/`+/g), (m) => m[0].length));
-      const ticks = '`'.repeat(longest + 1);
-      return `\n\n${ticks}${lang}\n${text}\n${ticks}\n\n`;
+      return fence(codeText(code).replace(/\n$/, ''), lang);
     },
   });
   // Images: keep alt text and https sources only, never data: or blob: URLs.
@@ -85,8 +139,34 @@ function getService(): TurndownService {
 
 /** Converts a message element to Markdown without changing the page. */
 export function elementToMarkdown(element: Element): string {
-  const clone = element.cloneNode(true) as Element;
-  return getService().turndown(clone as HTMLElement).trim();
+  return richMarkdown(element, element.ownerDocument.URL);
+}
+
+export function richMarkdown(element: Element, base: string, clean?: (clone: Element) => void): string {
+  const inert = element.ownerDocument.implementation.createHTMLDocument('');
+  const clone = inert.importNode(element, true) as Element;
+  const originals = element.querySelectorAll('img');
+  clone.querySelectorAll('img').forEach((img, i) => {
+    img.setAttribute('src', pictureKey(originals[i]!, base));
+  });
+  clean?.(clone);
+  for (const a of clone.querySelectorAll('a')) {
+    const url = destination(a.getAttribute('href') ?? '', base);
+    if (!url) {
+      a.removeAttribute('href');
+      continue;
+    }
+    a.setAttribute('href', url);
+    if (!a.textContent?.trim() && !a.querySelector('img')) a.textContent = a.getAttribute('aria-label') || url;
+  }
+  for (const node of clone.querySelectorAll(
+    'button:not(:has(img,a)),[hidden],[aria-hidden="true"],.sr-only,[data-markdown-copy="exclude"]',
+  ))
+    node.remove();
+  for (const node of clone.querySelectorAll('button')) node.replaceWith(...node.childNodes);
+  return getService()
+    .turndown(clone as HTMLElement)
+    .trim();
 }
 
 /** Converts the user's current text selection to Markdown, or returns null. */
@@ -98,4 +178,9 @@ export function selectionToMarkdown(selection: Selection | null): string | null 
   }
   const md = getService().turndown(container).trim();
   return md || selection.toString().trim() || null;
+}
+
+export function turnMarkdown(el: Element, base: string, user: boolean) {
+  if (user && !el.querySelector('a,img,pre,code,ul,ol,strong,em,table')) return plainText(el);
+  return richMarkdown(el, base);
 }

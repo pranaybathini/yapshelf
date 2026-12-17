@@ -1,4 +1,4 @@
-import { buildGraph, layoutGraph, similarConversations, termsOf } from '../../src/graph';
+import { buildGraph, sharedTerms, layoutGraph, similarConversations, termsOf } from '../../src/graph';
 import type { Conversation } from '../../src/schema';
 import { emptySnapshot, type LibrarySnapshot } from '../../src/snapshot';
 
@@ -115,4 +115,9 @@ describe('similarConversations', () => {
     expect(similarConversations(all, loner.id)).toEqual([]);
     expect(similarConversations(all, 'missing')).toEqual([]);
   });
+});
+
+it('explains a connection only with terms present in both conversations', () => {
+  expect(sharedTerms(lisbon1, lisbon2, ['seafood', 'alfama'])).toEqual(['alfama', 'lisbon']);
+  expect(sharedTerms(lisbon1, kafka1)).toEqual([]);
 });

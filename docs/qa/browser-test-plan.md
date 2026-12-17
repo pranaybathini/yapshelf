@@ -99,6 +99,27 @@ Expected: a warning that a part had no readable text and was left out.
 2.3 *(manual)* Use the shortcut (1.6) on a chat that produces a warning. Expected: the badge
 shows **!** in amber and the button tooltip includes the first warning.
 
+2.4 *(manual, live sites)* **Long chat.** On chatgpt.com open a conversation of 100+ messages,
+scrolled to the bottom, and save from the popup without scrolling. Expected: the page scrolls up
+by itself while older turns load (it may take several seconds), ends back where you were, and
+"Saved: N messages" matches the real count; the first saved message is your first message.
+Report if: it saved fewer messages, the popup warns that the chat starts with a reply, or the page
+loses the messages near the bottom while you scroll (ChatGPT removing far-off turns). Note which
+element scrolled if you can (DevTools: the nearest ancestor of a message with `overflow: auto`).
+2.5 *(manual, live sites)* **Code.** Save a chat whose reply has a multi-line code block, with blank
+lines and indentation, on both sites. Open it in the library. Expected: every line is there, in
+order, with the right language label, and Copy gives the same text as the site's own Copy.
+2.6 *(manual, live sites)* **Pictures.** Save a chat with a picture you uploaded and one the AI made.
+Expected: both show in the library reader, with the network off too. If one shows as "Image not
+loaded", the save said how many pictures could not be kept; note which site and kind of image
+(upload, generated, chart).
+2.7 *(manual, live sites)* **Canary.** Run `pnpm canary` (see `docs/testing.md`) against a test chat
+on each site. Expected: PASS for both, with the saved count equal to the page's count. Run it
+weekly and before each release; if it fails, attach the layout report it writes.
+2.8 *(manual, live sites)* **Site changes.** In DevTools on a chat page, rename the attribute
+`data-message-author-role` (or `data-testid="user-message"` on Claude) on a few messages, then save.
+Expected: either a normal save with the warning that a backup method was used, or an honest error
+with the "Other ways to keep this chat" panel. Never a silent partial copy.
 ## 3. Highlights
 
 Do on both chatgpt.com and claude.ai.

@@ -71,6 +71,19 @@ describe('Markdown and text transcripts', () => {
     expect(() => importFromBytes(bytes('A short story.\nQ is a letter.\nNothing else.'), 'notes.txt')).toThrow(/was not recognised/);
   });
 
+  it('does not split a reply at lines that merely look like a speaker, such as "A:", "Q:" or "Answer:"', () => {
+    const text = ['You: Give me a quiz', 'Assistant: Here you go:', 'Q: What is 2+2?', 'A: 4', 'Answer: four', 'Me: not me either', 'You: Thanks', 'Gemini: Welcome'].join('\n');
+    const r = importFromBytes(bytes(text), 'quiz.txt');
+    const messages = r.conversations[0]!.messages;
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+    expect(messages[1]!.content).toBe('Here you go:\nQ: What is 2+2?\nA: 4\nAnswer: four\nMe: not me either');
+  });
+
+  it('still reads a chat written as Q: and A:', () => {
+    const r = importFromBytes(bytes('Q: Why is the sky blue?\nA: Rayleigh scattering.\nQ: And sunsets?\nA: The same, at a long angle.'), 'qa.txt');
+    expect(r.conversations[0]!.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+  });
+
   it('round-trips YapShelf Markdown-style turns', () => {
     const text = 'You: hello\n\nAssistant: hi there\n';
     const r = importFromBytes(bytes(text), 'x.txt');

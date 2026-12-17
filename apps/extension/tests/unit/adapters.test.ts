@@ -183,3 +183,30 @@ describe('plain text of typed messages', async () => {
     expect(plainText(el('<div class="whitespace-pre-wrap">a\n  b\n\n\n\nc</div>'))).toBe('a\n  b\n\nc');
   });
 });
+
+it('keeps multiple Markdown blocks, relative links, image-only turns and query parameters',async()=>{
+ const chat=await captureConversation(pageContext(CHATGPT_URL,`<div data-accepted-prompt-id="q"><img alt="Input" src="/input.png"></div>
+ <div data-chatgpt-assistant-response data-message-id="answer">
+ <div class="markdown"><h2>First</h2><a href="/docs/test(a)?x=2&amp;y=4">Manual</a></div>
+ <img alt="Map" src="/map one.png"><div class="markdown"><strong>Second</strong><a href="javascript:alert(1)">discard</a></div>
+ </div>`));
+ expect(chat.messages[0]!.content).toContain('![Input](https://chatgpt.com/input.png)');
+ const body=chat.messages[1]!.content;
+ expect(body).toContain('## First');
+ expect(body).toContain('**Second**');
+ expect(body).toContain('[Manual](https://chatgpt.com/docs/test%28a%29?x=2&y=4)');
+ expect(body).toContain('![Map](https://chatgpt.com/map%20one.png)');
+ expect(body).not.toContain('javascript:');
+});
+
+it('restores a Claude image-only reply and its outer link while retaining the provider ID',async()=>{
+ const {fetch}=claudeFetch({
+ '/api/organizations':claudeOrganizations,
+ [`/api/organizations/${CLAUDE_ORG}/chat_conversations/${CLAUDE_PAGE_ID}`]:{
+ uuid:CLAUDE_PAGE_ID,chat_messages:[{uuid:'q',sender:'human',text:'Draw'},{uuid:'a',sender:'assistant',content:[]}]}
+ });
+ const chat=await captureConversation(pageContext(CLAUDE_URL,'<div data-testid="user-message">Draw</div><div data-is-streaming="false"><a href="/source"><img alt="Plan" src="/plan.png"></a></div>',fetch));
+ expect(chat.messages[1]?.id).toBe('a');
+ expect(chat.messages[1]?.content).toContain('![Plan](https://claude.ai/plan.png)');
+ expect(chat.messages[1]?.content).toContain('https://claude.ai/source');
+});

@@ -46,6 +46,8 @@ export interface ProviderAdapter {
   strategies: { name: Conversation['capturedVia']; run(ctx: PageContext): Promise<StrategyResult | null> }[];
   /** Matches every message element on the page (outermost matches are the messages). */
   messageSelector: string;
+  /** True when the page already shows the start of the chat, so older turns need not be loaded. */
+  isAtStart?: (doc: Document) => boolean;
   /** The attribute holding the provider's own message id, when the page shows one. */
   messageIdAttribute?: string;
   /** Reads the provider's message id from a message element, for pages where it is not one plain attribute. */

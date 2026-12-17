@@ -152,6 +152,11 @@ export interface WorkspaceBackend {
   // Optional, added at integration. A host that leaves one out gets the default.
   /** Parse an import file, e.g. in a Web Worker. Default: importFromBytes on the main thread. */
   parseImport?(bytes: Uint8Array, fileName: string): Promise<ImportResult>;
+  /** The picture kept with a saved chat for one of its image links, or null. Shown from the device, never loaded from the link. */
+  getImage?(conversationId: string, url: string): Promise<{ bytes: Uint8Array; type: string } | null>;
+  /** The pre-upgrade copy of the library (a backup file's text), or null; and its deletion. */
+  getSafetyCopy?(): Promise<{ createdAt: number; fromVersion: number; conversations: number; json: string } | null>;
+  discardSafetyCopy?(): Promise<void>;
   /** Called after the user saved a backup or export (and after each folder sync in the extension). */
   onBackup?(at: number): void;
   /** Link that opens a conversation on its provider's site at one message; undefined if the host cannot. */
@@ -173,6 +178,8 @@ Which host provides what today:
 | `capabilities.captureTabs` | true | false |
 | `capabilities.folderSync` / `folderSync` | true when the browser has `showDirectoryPicker` | same |
 | `parseImport` | Web Worker | Web Worker |
+| `getImage` | Reads the `images` table (pictures captured at save time) | Not provided (nothing captures pictures) |
+| `getSafetyCopy` / `discardSafetyCopy` | Read and delete `yapshelf-safety-copy` | Same, for `yapshelf-web-safety-copy` |
 | `onBackup` | Records the time in `chrome.storage.local` for the popup's reminder | Not provided |
 | `liveMessageUrl` | `#yapshelf-msg=<id>` on the conversation's https link; the content script scrolls to it | Not provided (no content script) |
 

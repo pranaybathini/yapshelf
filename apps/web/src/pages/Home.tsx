@@ -1,6 +1,8 @@
 import { Layout } from '../components/Layout';
+import { FlowRow } from '../components/FlowRow';
+import HeroDemo from '../components/HeroDemo';
 import { StatusTable } from '../components/StatusTable';
-import { DecisionHistoryIllustration, McpIllustration, WorkspaceIllustration } from '../illustrations/Illustrations';
+import { DecisionHistoryIllustration, McpIllustration } from '../illustrations/Illustrations';
 
 const STEPS = [
   {
@@ -24,23 +26,22 @@ const STEPS = [
 export default function Home() {
   return (
     <Layout>
-      <section className="hero">
+      <section className="hero hero--network">
+        <div className="hero__network" data-vanta aria-hidden="true" />
         <div className="container hero__inner">
           <div className="hero__copy">
-            <p className="eyebrow">Local-first · Private by default · Open source</p>
+            <p className="eyebrow" data-hero-in>Local-first · Private by default · Open source</p>
             <h1 className="hero__title">
-              Your memory.
-              <br />
-              Every AI.
-              <br />
-              One place.
+              <span className="hero__line"><span data-hero-line>Your memory.</span></span>
+              <span className="hero__line"><span data-hero-line>Every AI.</span></span>
+              <span className="hero__line"><span data-hero-line>One place.</span></span>
             </h1>
-            <p className="lede">
+            <p className="lede" data-hero-in>
               Your AI conversations hold some of your best thinking, scattered across ChatGPT, Claude and whatever comes next. YapShelf
               keeps them on your device, turns them into projects, highlights, decisions and reusable knowledge, and gives that
               knowledge back to any AI through MCP.
             </p>
-            <div className="cta-row">
+            <div className="cta-row" data-hero-in>
               <a className="button button--primary" href="/install/">
                 Install the extension
               </a>
@@ -48,18 +49,26 @@ export default function Home() {
                 Try the web workspace
               </a>
             </div>
-            <p className="fine-print">Works with ChatGPT and Claude today. Gemini is planned. Free and open source.</p>
+            <p className="fine-print" data-hero-in>Works with ChatGPT and Claude today. Gemini is planned. Free and open source.</p>
           </div>
-          <WorkspaceIllustration />
+          <div data-hero-in>
+            <HeroDemo />
+          </div>
         </div>
+        <ul className="marquee" aria-label="Works with" data-hero-in>
+          {['ChatGPT', 'Claude', 'MCP', 'Markdown', 'Local folder sync'].flatMap((n) => [
+            <li key={n}>{n}</li>,
+            <li key={`${n}-d`} aria-hidden="true">·</li>,
+          ])}
+        </ul>
       </section>
 
       <section className="section section--rule" aria-labelledby="why">
         <div className="container narrow">
-          <h2 id="why" className="section__title">
+          <h2 id="why" className="section__title" data-reveal>
             Chat history is not memory
           </h2>
-          <p className="prose-lg">
+          <p className="prose-lg prose-lg--scrub" data-scrub>
             You worked out the architecture with one assistant, debugged the edge case with another, and decided the budget in a thread
             you will never scroll back to. The reasoning is all there, but you cannot find it, and the next AI you talk to knows none of
             it.
@@ -73,20 +82,13 @@ export default function Home() {
 
       <section className="section" aria-labelledby="steps">
         <div className="container">
-          <h2 id="steps" className="section__title">
+          <h2 id="steps" className="section__title" data-reveal>
             How you use it
           </h2>
-          <ol className="steps">
-            {STEPS.map((step, i) => (
-              <li key={step.title} className="steps__item">
-                <span className="steps__num" aria-hidden="true">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </li>
-            ))}
-          </ol>
+          <FlowRow
+            label="The four steps"
+            nodes={STEPS.map((step, i) => ({ icon: (['save', 'shelf', 'mark', 'plug'] as const)[i]!, kicker: `Step ${i + 1}`, name: step.title, desc: step.text }))}
+          />
           <p className="section__more">
             <a href="/features/">See every feature</a>
           </p>
@@ -97,7 +99,7 @@ export default function Home() {
         <div className="container split">
           <div className="split__text">
             <p className="eyebrow">Decision history · in development</p>
-            <h2 id="decisions" className="section__title">
+            <h2 id="decisions" className="section__title" data-reveal>
               Know which decision still stands
             </h2>
             <p>
@@ -108,7 +110,9 @@ export default function Home() {
               <a href="/docs/knowledge/">How decisions and knowledge work</a>
             </p>
           </div>
-          <DecisionHistoryIllustration />
+          <div data-float>
+            <DecisionHistoryIllustration />
+          </div>
         </div>
       </section>
 
@@ -116,7 +120,7 @@ export default function Home() {
         <div className="container split split--reverse">
           <div className="split__text">
             <p className="eyebrow">Model Context Protocol · in development</p>
-            <h2 id="mcp" className="section__title">
+            <h2 id="mcp" className="section__title" data-reveal>
               Give any AI your context back
             </h2>
             <p>
@@ -128,16 +132,18 @@ export default function Home() {
               <a href="/mcp/">What the MCP server exposes</a>
             </p>
           </div>
-          <McpIllustration />
+          <div data-float>
+            <McpIllustration />
+          </div>
         </div>
       </section>
 
       <section className="section section--rule" aria-labelledby="principles">
         <div className="container">
-          <h2 id="principles" className="section__title">
+          <h2 id="principles" className="section__title" data-reveal>
             Built on a few firm rules
           </h2>
-          <dl className="principles">
+          <dl className="principles" data-reveal-group>
             <div>
               <dt>Your data stays on your device</dt>
               <dd>No account, no YapShelf server, no telemetry. Your library lives in your browser until you export it.</dd>
@@ -160,7 +166,7 @@ export default function Home() {
 
       <section className="section" aria-labelledby="status">
         <div className="container narrow-wide">
-          <h2 id="status" className="section__title">
+          <h2 id="status" className="section__title" data-reveal>
             What works today
           </h2>
           <p>YapShelf is young. This is exactly where it stands.</p>

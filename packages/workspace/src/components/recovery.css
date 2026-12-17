@@ -1,0 +1,103 @@
+.ys-recovery {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ys-recovery nav,
+.ys-recovery-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ys-recovery section {
+  border-top: 1px solid var(--ys-border);
+  padding-top: 14px;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ys-recovery h3,
+.ys-recovery p {
+  margin: 0;
+}
+.ys-recovery label {
+  display: grid;
+  gap: 6px;
+}
+.ys-recovery textarea {
+  resize: vertical;
+  padding: 12px;
+  background: var(--ys-bg);
+  color: var(--ys-text);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: 10px;
+  font: inherit;
+}
+.ys-recovery summary {
+  cursor: pointer;
+  color: var(--ys-accent);
+}
+.ys-recovery small,
+.ys-receipt {
+  color: var(--ys-text-2);
+}
+.ys-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ys-compare pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--ys-bg);
+  font-size: 13px;
+}
+.ys-compare > div {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .ys-compare {
+    grid-template-columns: 1fr;
+  }
+}
+.ys-recovery .ys-recovery-close {
+  margin-left: auto;
+}
+.ys-recovery nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ys-surface);
+  padding-block: 5px;
+}
+.ys-recovery section > a {
+  color: var(--ys-accent);
+  font-weight: 550;
+  text-decoration: none;
+}
+.ys-recovery section > a:hover {
+  text-decoration: underline;
+}
+.ys-recovery .ys-button,
+.ys-recovery input {
+  border-radius: 9px;
+}
+.ys-recovery-actions {
+  align-items: center;
+}
+.ys-recovery input[type='file']::file-selector-button {
+  padding: 7px 12px;
+  color: var(--ys-text);
+  background: var(--ys-bg);
+  border-radius: 7px;
+  border: 1px solid var(--ys-border);
+  margin-right: 10px;
+  cursor: pointer;
+}
+.ys-receipt strong {
+  color: var(--ys-text);
+}

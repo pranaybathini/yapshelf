@@ -1,6 +1,6 @@
 # YapShelf privacy policy
 
-Last updated: December 13, 2026
+Last updated: December 15, 2026
 
 This policy covers the YapShelf browser extension (formerly Threadkeep), the web workspace at
 `/app` on the YapShelf website, folder sync, the YapShelf MCP server that runs on your computer,
@@ -65,7 +65,12 @@ By default, nothing. These are the only cases, and each starts with something yo
   you configure a provider with your own key, it will send only the conversations you choose, and
   this policy will describe it before it ships.
 
-Links and images inside saved conversations are never loaded automatically.
+Links inside saved conversations are never loaded automatically. When you save a chat, the pictures
+it contains are downloaded once, by the page you are on, from the same site (chatgpt.com, claude.ai
+or images.openai.com) using your own session, and kept on your device with the chat. Nothing else
+is contacted, no referrer is sent, and the pictures never leave your device. When you read a saved
+chat, pictures are shown from your device; a picture that was not kept is shown as its description
+and is never loaded from its link.
 
 ## Sharing and selling
 

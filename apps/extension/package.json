@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "canary": "node scripts/canary.mjs"
   },
   "dependencies": {
     "@yapshelf/core": "workspace:*",

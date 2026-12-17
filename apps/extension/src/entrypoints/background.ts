@@ -26,6 +26,7 @@ function parseHighlightMenuId(id: string | number): { mode: 'selection' | 'click
 export default defineBackground(() => {
   const deps: ServiceDeps = {
     repo: new Repository(),
+    autoFile: async()=> (await browser.storage.local.get('ys.autoFile'))['ys.autoFile']===true,
     sendToTab: (tabId, message) => browser.tabs.sendMessage(tabId, message) as Promise<never>,
     tabUrl: async (tabId) => (await browser.tabs.get(tabId)).url,
     now: () => Date.now(),
@@ -75,6 +76,15 @@ export default defineBackground(() => {
     // save a highlight from its own tab; see classifySender for how each is recognised.
     const parsed = parseRequest(message, sender, browser.runtime.id, browser.runtime.getURL('/'));
     if (!parsed) return false;
+    if (parsed.kind === 'launcher') {
+      const request = parsed.request;
+      const result = request.type === 'ys:prompt-menu'
+        ? deps.repo.listPrompts().then(rows => rows.map(({id, title, body, tags, favoritedAt, lastUsedAt}) =>
+          ({id, title, body, tags, favoritedAt, lastUsedAt})))
+        : deps.repo.markPromptUsed(request.id);
+      result.then(sendResponse, () => sendResponse(null));
+      return true;
+    }
     const work =
       parsed.kind === 'extension-page' ? handlePageRequest(deps, parsed.request) : handleContentRequest(deps, parsed.tabId, parsed.request);
     work.then(sendResponse, (error: unknown) =>
@@ -93,6 +103,8 @@ function flashHighlight(tabId: number, type: HighlightType, result: HighlightFro
 
 function flashBadge(tabId: number, result: SaveTabResponse): void {
   if (!result.ok) return showBadge(tabId, 'error', result.error);
+  if(result.review)return showBadge(tabId,'warn','Review changes in Library → Recovery. The original is unchanged.');
+  if(result.imageNote)return showBadge(tabId,'warn',result.imageNote);
   const title = `Saved: ${result.title}`;
   showBadge(tabId, result.complete ? 'ok' : 'warn', result.complete ? title : `${title}. ${result.warnings[0] ?? ''}`);
 }

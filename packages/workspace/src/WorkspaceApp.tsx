@@ -1,11 +1,15 @@
+import { ProjectDot } from './components/common';
+import { Studio } from './views/Studio';
+import './studio.css';
 import { AppShell, Button, EmptyState, IconButton, isTypingTarget, Kbd, Sidebar, Skeleton, ToastProvider } from '@yapshelf/ui';
-import { BarChart3, BookOpen, Network, NotebookPen, Download, FolderKanban, Highlighter, Home, Monitor, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings, Sun } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PanelsTopLeft, BarChart3, BookOpen, Network, NotebookPen, Download, FolderKanban, Highlighter, Home, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import type { WorkspaceBackend } from './backend';
 import { useLibrary, WorkspaceProvider } from './context';
 import { useMoveLegacyFavorites } from './data/kept';
-import { href, navigate, useRoute, type Route } from './router';
+import { tools as studioTools, href, navigate, useRoute, type Route } from './router';
+import { themeIcons } from './theme-icons';
 import { THEMES, THEME_LABELS, useAppearance, type ThemeChoice } from './theme';
 import { ConnectionsView } from './views/Connections';
 import { ConversationsView } from './views/Conversations';
@@ -22,6 +26,10 @@ import { SearchView } from './views/Search';
 import { SettingsView } from './views/Settings';
 import './workspace.css';
 import './editorial.css';
+import './shelf.css';
+import './desk.css';
+import './prompts.css';
+import { BriefProvider, BriefTray } from './components/PassageBrief';
 
 export interface WorkspaceAppProps {
   backend: WorkspaceBackend;
@@ -33,7 +41,7 @@ export function WorkspaceApp({ backend }: WorkspaceAppProps) {
     <div className="ys-root ys-workspace">
       <ToastProvider>
         <WorkspaceProvider backend={backend}>
-          <Shell />
+          <BriefProvider><Shell /></BriefProvider>
         </WorkspaceProvider>
       </ToastProvider>
     </div>
@@ -50,14 +58,30 @@ const GO_KEYS: Record<string, Route> = {
   g: { name: 'graph' },
   r: { name: 'prompts' },
   i: { name: 'insights' },
+  t: {name:'studio',tool:'Timeline'},
   e: { name: 'export' },
   n: { name: 'connections' },
   ',': { name: 'settings' },
 };
 const CHORD_WINDOW_MS = 1200;
 
+/** True while the viewport is phone-sized (the navigation becomes a top bar and a sheet). */
+const PHONE_QUERY = '(max-width: 860px)';
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const mq = window.matchMedia(PHONE_QUERY);
+      mq.addEventListener('change', notify);
+      return () => mq.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 function ThemeIcon({ theme }: { theme: ThemeChoice }) {
-  return theme === 'midnight' ? <Moon /> : theme === 'system' ? <Monitor /> : <Sun />;
+  const Icon = themeIcons[theme];
+  return <Icon aria-hidden="true" />;
 }
 
 function Shell() {
@@ -65,11 +89,29 @@ function Shell() {
   const route = useRoute();
   const library = useLibrary();
   const [appearance, setAppearance] = useAppearance();
-  const collapsed = appearance.sidebarCollapsed;
+  // While reading, the sidebar folds to a rail so the text gets the width. The toggle then opens it for this visit only.
+  const readingId = route.name === 'conversations' ? route.id : undefined;
+  const reading = Boolean(readingId);
+  // Remembered per conversation, so it closes by itself when you leave or open another one.
+  const [railOpenFor, setRailOpenFor] = useState<string | null>(null);
+  const phone = usePhone();
+  const hidden = !phone && appearance.sidebarCollapsed;
+  const collapsed = !phone && (hidden || (reading && railOpenFor !== readingId));
+  // The phone menu is open for the page it was opened on, and closes by itself when you go anywhere.
+  const routeKey = JSON.stringify(route);
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const menuOpen = menuOpenOn === routeKey;
   const review = useMemo(() => library.items.filter((i) => i.review === 'suggested').length, [library.items]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const toggleSidebar = useCallback(() => setAppearance({ sidebarCollapsed: !collapsed }), [collapsed, setAppearance]);
+  const toggleSidebar = useCallback(() => {
+    if (phone) {
+      setMenuOpenOn(menuOpen ? null : routeKey);
+      return;
+    }
+    if (readingId) setRailOpenFor(collapsed ? readingId : null);
+    if (!readingId || hidden || !collapsed) setAppearance({ sidebarCollapsed: !collapsed });
+  }, [readingId, collapsed, hidden, phone, menuOpen, routeKey, setAppearance]);
   const chordAt = useRef(0);
 
   useEffect(() => {
@@ -105,14 +147,15 @@ function Shell() {
     const go = (label: string, r: Route, icon: ReactNode, hint?: string): PaletteCommand => ({ id: `go:${label}`, group: 'Go to', label, icon, hint, run: () => navigate(r) });
     return [
       go('Home', { name: 'home' }, <Home />, 'G H'),
-      go('All conversations', { name: 'conversations' }, <BookOpen />, 'G C'),
+      go('Library', { name: 'conversations' }, <BookOpen />, 'G C'),
       go('Projects', { name: 'projects' }, <FolderKanban />, 'G P'),
-      go('Highlights and knowledge', { name: 'knowledge' }, <Highlighter />, 'G K'),
+      go('Knowledge', { name: 'knowledge' }, <Highlighter />, 'G K'),
       go('Search', { name: 'search', q: '' }, <Search />, '/'),
       go('Graph', { name: 'graph' }, <Network />, 'G G'),
       go('Prompts', { name: 'prompts' }, <NotebookPen />, 'G R'),
+      ...studioTools.map(tool => go(tool, {name:'studio', tool}, <PanelsTopLeft />, tool === 'Timeline' ? 'G T' : undefined)),
       go('Insights', { name: 'insights' }, <BarChart3 />, 'G I'),
-      go('Export Center', { name: 'export' }, <Download />, 'G E'),
+      go('Export', { name: 'export' }, <Download />, 'G E'),
       go('Connections', { name: 'connections' }, <Plug />, 'G N'),
       go('Settings and appearance', { name: 'settings' }, <Settings />, 'G ,'),
       { id: 'cmd:sidebar', group: 'Actions', label: collapsed ? 'Expand sidebar' : 'Collapse sidebar', hint: 'Ctrl/⌘ B', icon: collapsed ? <PanelLeftOpen /> : <PanelLeftClose />, run: toggleSidebar },
@@ -128,55 +171,157 @@ function Shell() {
   }, [collapsed, appearance.theme, setAppearance, toggleSidebar]);
 
   const section = sectionOf(route);
-  const nav = [
-    { href: href({ name: 'home' }), label: 'Home', icon: <Home />, active: section === 'home', shortcut: 'G H' },
-    { href: href({ name: 'conversations' }), label: 'All conversations', icon: <BookOpen />, active: section === 'conversations', shortcut: 'G C' },
-    { href: href({ name: 'projects' }), label: 'Projects', icon: <FolderKanban />, active: section === 'projects', shortcut: 'G P' },
-    { href: href({ name: 'knowledge' }), label: 'Highlights', icon: <Highlighter />, active: section === 'knowledge', count: review, countLabel: 'waiting for review', shortcut: 'G K' },
-    { href: href({ name: 'search', q: '' }), label: 'Search', icon: <Search />, active: section === 'search', shortcut: '/' },
-    { href: href({ name: 'prompts' }), label: 'Prompts', icon: <NotebookPen />, active: section === 'prompts', shortcut: 'G R' },
-    { href: href({ name: 'graph' }), label: 'Graph', icon: <Network />, active: section === 'graph', shortcut: 'G G' },
-    { href: href({ name: 'insights' }), label: 'Insights', icon: <BarChart3 />, active: section === 'insights', shortcut: 'G I' },
-    { href: href({ name: 'export' }), label: 'Export Center', icon: <Download />, active: section === 'export', shortcut: 'G E' },
+  const link = (name: Route['name'], r: Route, label: string, icon: ReactNode, shortcut: string, extra: object = {}) => ({
+    href: href(r),
+    label,
+    icon,
+    active: section === name,
+    shortcut,
+    ...extra,
+  });
+  // Grouped by what you are doing, not by what the app is made of. Search is the launcher above.
+  const groups = [
+    {
+      items: [
+        link('home', { name: 'home' }, 'Home', <Home />, 'G H'),
+        link('conversations', { name: 'conversations' }, 'Library', <BookOpen />, 'G C'),
+        link('projects', { name: 'projects' }, 'Projects', <FolderKanban />, 'G P'),
+      ],
+    },
+    {
+      label: 'Explore',
+      items: [
+        link('knowledge', { name: 'knowledge' }, 'Knowledge', <Highlighter />, 'G K', { count: review, countLabel: 'waiting for review' }),
+        link('graph', { name: 'graph' }, 'Graph', <Network />, 'G G'),
+        link('insights', { name: 'insights' }, 'Insights', <BarChart3 />, 'G I'),
+      ],
+    },
+    {
+      label: 'Tools',
+      items: [
+        link('prompts', { name: 'prompts' }, 'Prompts', <NotebookPen />, 'G R'),
+        link('studio',{name:'studio',tool:'Timeline'},'Studio',<PanelsTopLeft />,'G T'),
+        link('export', { name: 'export' }, 'Export', <Download />, 'G E'),
+      ],
+    },
   ];
+  const recentProjects = library.projects.filter(p => !p.archivedAt).slice(0, 3);
   const secondary = [
     { href: href({ name: 'connections' }), label: 'Connections', icon: <Plug />, active: section === 'connections', shortcut: 'G N' },
     { href: href({ name: 'settings' }), label: 'Settings', icon: <Settings />, active: section === 'settings', shortcut: 'G ,' },
   ];
 
+  const brand = (
+    <a href={href({ name: 'home' })} className="ys-brand" aria-label="YapShelf home">
+      <svg className="ys-brand__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="3" y="5" width="4.5" height="15" rx="1" />
+        <rect x="9.75" y="3" width="4.5" height="17" rx="1" />
+        <path d="M17.2 6.2 21 7.3l-3.4 12.4-3.8-1.1z" />
+      </svg>
+      <span className="ys-brand__name">YapShelf</span>
+    </a>
+  );
+  const tools = (
+    <div className="ys-top-tools">
+      <div className="ys-theme-options" role="group" aria-label="Appearance">
+        {THEMES.map(theme=><button key={theme} type="button" aria-pressed={theme===appearance.theme} aria-label={THEME_LABELS[theme]+' theme'} title={THEME_LABELS[theme]} onClick={()=>setAppearance({theme})}><ThemeIcon theme={theme}/></button>)}
+      </div>
+      <label className="ys-theme-picker" title={`Theme · ${THEME_LABELS[appearance.theme]}`}>
+        <ThemeIcon theme={appearance.theme} />
+        <select aria-label="Theme" value={appearance.theme} onChange={(event) => setAppearance({ theme: event.target.value as ThemeChoice })}>
+          {THEMES.map((theme) => <option key={theme} value={theme}>{THEME_LABELS[theme]}</option>)}
+        </select>
+      </label>
+      <BriefTray />
+    </div>
+  );
+  const launcher = (
+    <button type="button" className="ys-search-launch" onClick={() => { setMenuOpenOn(null); setPaletteOpen(true); }} aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K">
+      <Search aria-hidden="true" />
+      <span>Search everything</span>
+      <Kbd>⌘K</Kbd>
+    </button>
+  );
+  const currentPage = [...groups.flatMap((group) => group.items), ...secondary].find((item) => item.active)?.label
+    ?? (route.name === 'search' ? 'Search' : 'Context');
+
   return (
     <AppShell
-      className={collapsed ? 'is-collapsed' : undefined}
+      className={hidden ? 'is-hidden-sidebar' : collapsed ? 'is-collapsed' : undefined}
       sidebar={
         <Sidebar
           label="Workspace"
           collapsed={collapsed}
+          menu={{ open: menuOpen, onToggle: () => setMenuOpenOn(menuOpen ? null : routeKey) }}
           header={
             <>
               <div className="ys-brand-row">
-                <a href={href({ name: 'home' })} className="ys-brand" aria-label="YapShelf home">
-                  <svg className="ys-brand__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <rect x="3" y="5" width="4.5" height="15" rx="1" />
-                    <rect x="9.75" y="3" width="4.5" height="17" rx="1" />
-                    <path d="M17.2 6.2 21 7.3l-3.4 12.4-3.8-1.1z" />
-                  </svg>
-                  <span className="ys-brand__name">YapShelf</span>
-                </a>
+                {brand}
                 <IconButton label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />} variant="ghost" size="sm" onClick={toggleSidebar} />
               </div>
-              <button type="button" className="ys-search-launch" onClick={() => setPaletteOpen(true)} aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K">
-                <Search aria-hidden="true" />
-                <span>Search or jump to…</span>
-                <Kbd>⌘K</Kbd>
-              </button>
+              {phone ? tools : launcher}
             </>
           }
-          items={nav}
+          items={[]}
+          groups={groups}
           secondaryItems={secondary}
-        />
+        >
+          {phone && launcher}
+          {!phone && !collapsed && recentProjects.length > 0 && (
+            <div className="ys-project-jumps">
+              <p className="ys-sidebar__group-label">Recent projects</p>
+              {recentProjects.map(p => (
+                <a key={p.id} href={href({ name: 'project', id: p.id, tab: 'overview' })} aria-label={`Open project ${p.name}`}>
+                  <ProjectDot color={p.color} /><span>{p.name}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </Sidebar>
       }
     >
-      <View route={route} />
+      {!phone && (
+        <header className="ys-desk-bar">
+          <div className="ys-page-identity">
+            {hidden && <IconButton size="sm" label="Show sidebar" icon={<PanelLeftOpen />} onClick={toggleSidebar} />}
+            {!hidden && collapsed && <IconButton size="sm" label="Hide sidebar" icon={<PanelLeftClose />} onClick={() => setAppearance({ sidebarCollapsed: true })} />}
+            {hidden ? brand : <><span className="ys-location">Workspace</span><span className="ys-location" aria-hidden="true">/</span><strong>{currentPage}</strong></>}
+          </div>
+          {tools}
+        </header>
+      )}
+      <div className="ys-desk-content"><View route={route} /></div>
+      <nav className="ys-dock" aria-label="Quick access"
+        onPointerMove={(event) => {
+          if (event.pointerType === 'touch') return;
+          const dock = event.currentTarget;
+          const items = dock.querySelectorAll('a');
+          const first = items[0]?.getBoundingClientRect();
+          if (!first?.width) return;
+          const position = (event.clientX - first.left) / first.width - 0.5;
+          for (const [index, item] of items.entries()) {
+            const weight = Math.max(0, 1 - Math.abs(position - index) / 2);
+            item.style.setProperty('--lift', String(weight * weight));
+          }
+        }}
+        onPointerLeave={(event) => {
+          for (const item of event.currentTarget.querySelectorAll('a')) item.style.removeProperty('--lift');
+        }}
+      >
+        {[
+          link('home', { name: 'home' }, 'Home', <Home />, 'G H'),
+          link('conversations', { name: 'conversations' }, 'Library', <BookOpen />, 'G C'),
+          link('search', { name: 'search', q: '' }, 'Search', <Search />, '/'),
+          link('graph', { name: 'graph' }, 'Graph', <Network />, 'G G'),
+          link('prompts', { name: 'prompts' }, 'Prompts', <NotebookPen />, 'G R'),
+          link('studio', { name: 'studio', tool: 'Timeline' }, 'Studio', <PanelsTopLeft />, 'G T'),
+          link('settings', { name: 'settings' }, 'Settings', <Settings />, 'G ,'),
+        ].map((item) => (
+          <a key={item.href} href={item.href} aria-label={`Go to ${item.label}`} aria-current={item.active ? 'page' : undefined} aria-keyshortcuts={item.shortcut}>
+            <span className="ys-dock-icon">{item.icon}</span><span className="ys-dock-label" aria-hidden="true">{item.label}</span>
+          </a>
+        ))}
+      </nav>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
     </AppShell>
   );
@@ -208,6 +353,8 @@ function View({ route }: { route: Route }): ReactNode {
     );
   }
   switch (route.name) {
+    case 'studio':
+      return <Studio key={href(route)} route={route}/>;
     case 'home':
       return <HomeView />;
     case 'conversations':
@@ -227,7 +374,7 @@ function View({ route }: { route: Route }): ReactNode {
     case 'insights':
       return <InsightsView />;
     case 'graph':
-      return <GraphView />;
+      return <GraphView key={route.node} initialNode={route.node} />;
     case 'context':
       return <ContextPage ids={route.ids} />;
     case 'export':

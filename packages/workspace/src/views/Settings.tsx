@@ -1,3 +1,4 @@
+import {Handoff} from '../components/Handoff';
 import { Button, ConfirmDialog, PageHeader, Panel, Select } from '@yapshelf/ui';
 import { Download, FileArchive, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -43,6 +44,7 @@ export function SettingsView() {
         </Panel>
 
         <Panel title="Backup and import">
+          <Handoff/>
           <div className="ys-stack">
             <p>
               A backup is one JSON file with every conversation, project, highlight, decision and memory revision. Keep one somewhere safe; YapShelf
@@ -118,7 +120,7 @@ export function SettingsView() {
       <ConfirmDialog
         open={clearing}
         title="Clear your whole library?"
-        message="Every conversation, project, highlight, decision and memory revision in this browser is deleted. This cannot be undone."
+        message="Every conversation, project, highlight, decision, memory revision, prompt, prompt version, collection and branch in this browser is deleted. This cannot be undone."
         confirmLabel="Clear library"
         requireText="delete my library"
         onCancel={() => setClearing(false)}
@@ -142,7 +144,7 @@ function ImportResult({ summary: s }: { summary: ImportSummary }) {
       <ul className="ys-prose-list">
         <li>
           {plural(s.conversations.added, 'new conversation')}, {plural(s.conversations.updated, 'updated conversation')},{' '}
-          {s.conversations.unchanged} already up to date
+          {s.conversations.unchanged} already up to date {s.conversations.review ? `· ${s.conversations.review} in Library → Recovery` : null}
         </li>
         {s.kind === 'backup' ? (
           <li>

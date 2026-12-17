@@ -62,6 +62,16 @@ describe('LibraryIndex.sync', () => {
 });
 
 describe('per-conversation caches', () => {
+  it('fingerprint notices content that changed without a new save time, message count or length', () => {
+    const base = { id: 'c', title: 'T', savedAt: 5, updatedAt: 9, messages: [{ id: 'a', content: 'x'.repeat(300) }, { id: 'b', content: 'hello world, same length' }] };
+    const edit = (i: number, content: string) => ({ ...base, messages: base.messages.map((m, j) => (j === i ? { ...m, content } : m)) });
+    // Same length in every case, so only the text itself differs: start, middle, end of a message, and an earlier message.
+    expect(fingerprint(edit(1, 'jello world, same length'))).not.toBe(fingerprint(base));
+    expect(fingerprint(edit(1, 'hello world, same lengtH'))).not.toBe(fingerprint(base));
+    expect(fingerprint(edit(0, 'x'.repeat(150) + 'y' + 'x'.repeat(149)))).not.toBe(fingerprint(base));
+    expect(fingerprint(edit(0, 'y' + 'x'.repeat(299)))).not.toBe(fingerprint(base));
+  });
+
   it('fingerprint changes when a chat gains a message or is saved again, not when objects are merely re-read', () => {
     const c = lib.conversations[0]!;
     expect(fingerprint(clone(c))).toBe(fingerprint(c));

@@ -23,7 +23,7 @@ Not requested: `tabs`, `activeTab`, `scripting`, `downloads`, `history`, `cookie
 
 ## Host access
 
-No `host_permissions`. The only optional host permissions are the three image sites below, asked for when you choose **Export with images (zip)** on a chat. The content script is declared for
+No `host_permissions`. When you save a chat, the content script (already running on the chat site) downloads the pictures that chat shows, from the same site with your session; no extra permission is needed for that. The only optional host permissions are the three image sites below, asked for when you choose **Export with images (zip)** on a chat. The content script is declared for
 exactly these matches (`SUPPORTED_MATCHES` in `packages/core/src/hosts.ts`):
 
 | Match | Why |

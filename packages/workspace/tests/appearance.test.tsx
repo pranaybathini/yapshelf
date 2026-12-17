@@ -15,7 +15,7 @@ import {
 import { groupLabel } from '../src/views/Conversations';
 
 describe('appearance preferences', () => {
-  it('defaults to Warm Paper with the serif reading font', () => {
+  it('defaults to Paper with the serif reading font', () => {
     expect(parseAppearance(undefined)).toEqual(DEFAULT_APPEARANCE);
     expect(DEFAULT_APPEARANCE).toMatchObject({ theme: 'paper', readFont: 'serif', density: 'comfortable' });
   });
@@ -48,6 +48,7 @@ describe('appearance preferences', () => {
 
   it('the settings controls change and remember the choice', async () => {
     const user = userEvent.setup();
+    act(() => updateAppearance({ theme: 'paper' }));
     render(<AppearanceSettings />);
     await user.click(screen.getByRole('radio', { name: /^Midnight/ }));
     expect(document.documentElement.dataset.ysTheme).toBe('midnight');

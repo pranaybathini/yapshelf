@@ -25,6 +25,9 @@ const RELEASES: Release[] = [
       'A web workspace for trying YapShelf with demo data or an export file.',
       'Backups include projects, knowledge and memory. Backups from the early Threadkeep builds still import.',
       'Libraries saved by early development builds are kept as they are: the new data lives in new tables.',
+      'Pictures in a saved chat are kept on your device. A copy of your library is set aside before the storage upgrade, because it cannot be undone.',
+      'Long chats load completely before saving, and code blocks keep every line.',
+      'A new look and a simpler navigation: grouped sidebar, one search, a reading view with room, and a phone menu.',
     ],
   },
   {

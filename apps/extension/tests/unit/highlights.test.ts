@@ -166,6 +166,7 @@ describe('the inline highlight panel', () => {
     const save = vi.fn(async () => ({ ok: true, message: 'Saved as Idea.' }));
     const h = createHighlighter({ adapter: chatgptAdapter, doc: document, save });
     expect(h.openPanel()).toBe(true);
+    expect(h.root.querySelector('blockquote')?.textContent).toBe(strong.textContent);
     const radios = Array.from(h.root.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     expect(radios.map((r) => r.textContent)).toEqual(['Decision', 'Idea', 'Question', 'Note']);
     // Synthetic clicks (as a page script could send) are ignored.

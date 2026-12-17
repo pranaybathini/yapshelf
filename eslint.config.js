@@ -21,4 +21,10 @@ export default tseslint.config(
     files: ['**/e2e/**'],
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
+  {
+    // Command-line tools print their results; the canary also runs code inside the extension's worker.
+    files: ['apps/extension/scripts/**'],
+    languageOptions: { globals: { chrome: 'readonly' } },
+    rules: { 'no-console': 'off' },
+  },
 );

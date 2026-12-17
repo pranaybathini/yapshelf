@@ -1,11 +1,14 @@
+import {RecoveryButton} from '../components/Recovery';
 import { Button, ConfirmDialog, IconButton, Markdown, Menu, type MarkSpec } from '@yapshelf/ui';
 import { roleHeading } from '@yapshelf/core/markdown';
+import { imageLinks, isImageType } from '@yapshelf/core/images';
 import { deriveTitle, PROMPT_LIMITS, type KnowledgeItem } from '@yapshelf/core/model';
 import type { Conversation, Message } from '@yapshelf/core/schema';
-import { ArrowLeft, BookText, Bookmark, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Highlighter, Lightbulb, MessagesSquare, MoreHorizontal, NotebookPen, PanelRightClose, PanelRightOpen, Search, Star, Trash2, X } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GitBranch, Columns2, ArrowLeft, BookText, Bookmark, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Highlighter, Lightbulb, MessagesSquare, MoreHorizontal, NotebookPen, PanelRightClose, PanelRightOpen, Search, Star, Trash2, X } from 'lucide-react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { BriefButton } from '../components/PassageBrief';
 import { AssignMenu } from '../components/AssignMenu';
-import { ProjectTag, ProviderAvatar, TypeBadge } from '../components/common';
+import { ProjectTag, SourceSpine, TypeBadge } from '../components/common';
 import { HighlightComposer, type HighlightDraft } from '../components/HighlightComposer';
 import { ReaderPanel } from '../components/ReaderPanel';
 import { useActions, useBackend, useLibrary, useView } from '../context';
@@ -18,6 +21,43 @@ import { href, navigate } from '../router';
 import { useAppearance, type ReadingMode } from '../theme';
 
 const PAGE = 150;
+
+/** Pictures kept on this device for the open chat, by their link, as `blob:` addresses. */
+const StoredImages = createContext<Readonly<Record<string, string>>>({});
+
+/** Reads the chat's kept pictures from the host and makes object URLs for them; revoked when the chat changes. */
+function useStoredImages(c: Conversation): Record<string, string> {
+  const backend = useBackend();
+  // The result is tagged with the chat it belongs to, so a stale one is never shown for another chat.
+  const [loaded, setLoaded] = useState<{ messages: unknown; urls: Record<string, string> }>({ messages: null, urls: {} });
+  useEffect(() => {
+    const getImage = backend.getImage;
+    const links = getImage ? imageLinks(c.messages) : [];
+    if (!getImage || links.length === 0) return;
+    let cancelled = false;
+    const made: string[] = [];
+    void (async () => {
+      const found: Record<string, string> = {};
+      for (const url of links) {
+        const image = await getImage(c.id, url).catch(() => null);
+        if (cancelled) return;
+        if (image && isImageType(image.type)) {
+          const objectUrl = URL.createObjectURL(new Blob([image.bytes as BlobPart], { type: image.type }));
+          made.push(objectUrl);
+          found[url] = objectUrl;
+        }
+      }
+      if (!cancelled) setLoaded({ messages: c.messages, urls: found });
+    })();
+    return () => {
+      cancelled = true;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [backend, c.id, c.messages]);
+  return loaded.messages === c.messages ? loaded.urls : NO_IMAGES;
+}
+
+const NO_IMAGES: Record<string, string> = {};
 /** Messages longer than this start collapsed, so one huge paste does not bury the chat. */
 export const LONG_MESSAGE = 1600;
 
@@ -52,6 +92,7 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
   const view = useView();
   const actions = useActions();
   const backend = useBackend();
+  const storedImages = useStoredImages(c);
   const kept = useKept();
   const [appearance, setAppearance] = useAppearance();
   const wide = useWide();
@@ -73,7 +114,23 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
   const togglePanel = () => (wide ? setAppearance({ contextPanel: !appearance.contextPanel }) : setDrawer((d) => !d));
   const clean = mode === 'clean';
 
-  useEffect(() => noteOpened(c.id), [c.id]);
+  useEffect(() => noteOpened(c.id, Date.now(), messageId), [c.id, messageId]);
+
+  useEffect(() => {
+    const root = transcript.current;
+    const pane = root?.closest('.ys-desk-content');
+    if (!root || !pane) return;
+    const rememberVisible = () => {
+      const bounds = root.getBoundingClientRect();
+      const frame = pane.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
+      const y = Math.max(bounds.top + 1, frame.top + frame.height * 0.35);
+      const message = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-message-id]');
+      if (message?.dataset.messageId && root.contains(message)) noteOpened(c.id, Date.now(), message.dataset.messageId);
+    };
+    pane.addEventListener('scrollend', rememberVisible);
+    return () => pane.removeEventListener('scrollend', rememberVisible);
+  }, [c.id]);
 
   const items = useMemo(() => (library.itemsByConversation.get(c.id) ?? []).filter((i) => i.review !== 'rejected'), [library.itemsByConversation, c.id]);
   const placed = useMemo(() => placeHighlights(c, items), [c, items]);
@@ -175,12 +232,14 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
   };
 
   return (
+    <StoredImages.Provider value={storedImages}>
     <article className={`ys-reader ys-reader--${mode}`} aria-labelledby="ys-reader-title">
       <div className="ys-reader__bar">
         <a className="ys-reader__back" href={href({ name: 'conversations' })}>
-          <ArrowLeft aria-hidden="true" /> All conversations
+          <ArrowLeft aria-hidden="true" /> Library
         </a>
         <div className="ys-reader__bar-actions">
+          <RecoveryButton chatId={c.id}/>
           <div className="ys-find" role="search" aria-label="Find in this conversation">
             <Search className="ys-find__icon" aria-hidden="true" />
             <input
@@ -239,10 +298,10 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
       </div>
 
       <div className={`ys-reader__body${panelOpen ? '' : ' is-aside-hidden'}${panelOpen && !wide ? ' is-drawer' : ''}`}>
-        <div className="ys-reader__main">
+        <div className="ys-reader__main" data-src={c.provider}>
           <header className="ys-reader__header">
             <div className="ys-reader__eyebrow">
-              <ProviderAvatar provider={c.provider} />
+              <SourceSpine provider={c.provider} />
               <span>
                 {providerLabel(c.provider)}
                 {c.kind === 'clip' ? ' clip' : ''}
@@ -260,6 +319,7 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
                   <ProjectTag key={p.id} project={p} onRemove={() => void actions.unassign(p.id, [c.id]).catch(() => undefined)} />
                 ))}
                 <AssignMenu conversationId={c.id} />
+                <a className="ys-button ys-button--secondary ys-button--sm" href={href({ name: 'graph', node: `c:${c.id}` })}>Explore connections</a>
               </div>
               <div className="ys-button-row">
                 {c.url ? (
@@ -297,6 +357,10 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
           <div
             ref={transcript}
             className="ys-transcript"
+            onFocusCapture={(e) => {
+              const id = e.target.closest<HTMLElement>('[data-message-id]')?.dataset.messageId;
+              if (id) noteOpened(c.id, Date.now(), id);
+            }}
             onMouseUp={checkSelection}
             onKeyUp={(e) => {
               if (e.shiftKey || e.key === 'Shift') checkSelection();
@@ -373,6 +437,7 @@ export function Reader({ conversation: c, messageId }: { conversation: Conversat
         }}
       />
     </article>
+    </StoredImages.Provider>
   );
 }
 
@@ -413,6 +478,7 @@ const MessageView = memo(function MessageView({
   onSavePrompt,
   onCopyCode,
 }: MessageViewProps) {
+  const images = useContext(StoredImages);
   const headingId = `ys-msg-${index}`;
   const long = m.content.length > LONG_MESSAGE;
   const [expanded, setExpanded] = useState(false);
@@ -445,6 +511,7 @@ const MessageView = memo(function MessageView({
           </a>
         ))}
         <span className="ys-message__actions">
+          <BriefButton compact passage={{ conversationId: conversation.id, messageId: m.id }} />
           <IconButton
             size="sm"
             label={bookmarked ? 'Remove bookmark' : 'Bookmark this message'}
@@ -452,13 +519,15 @@ const MessageView = memo(function MessageView({
             aria-pressed={bookmarked}
             onClick={() => onBookmark(m)}
           />
+          <IconButton size="sm" label="Branch from here" icon={<GitBranch/>} onClick={()=>navigate({name:'studio',tool:'Branches',chat:conversation.id,message:m.id})}/>
+          {m.role==='assistant' && <IconButton size="sm" label="Compare answer" icon={<Columns2/>} onClick={()=>navigate({name:'studio',tool:'Compare',chat:conversation.id,message:m.id})}/>}
           {m.role === 'user' ? <IconButton size="sm" label="Save as a prompt" icon={<NotebookPen />} onClick={() => onSavePrompt(m)} /> : null}
           <IconButton size="sm" label="Copy this message" icon={<Copy />} onClick={() => void onCopy(m).catch(() => undefined)} />
           <IconButton size="sm" label="Highlight this message or the selected text" icon={<Highlighter />} onClick={() => onHighlight(m)} />
         </span>
       </header>
       <div className="ys-message__content">
-        <Markdown source={m.content} marks={marks} onMarksPlaced={marks?.length ? onPlaced : undefined} onMarkActivate={onMarkActivate} onCopyCode={onCopyCode} />
+        <Markdown source={m.content} marks={marks} onMarksPlaced={marks?.length ? onPlaced : undefined} onMarkActivate={onMarkActivate} onCopyCode={onCopyCode} images={images} />
       </div>
       {(long || (clean && m.role === 'user')) && !targeted && match === 'none' ? (
         <button type="button" className="ys-message__toggle" aria-expanded={open} onClick={() => setExpanded((v) => !v)}>

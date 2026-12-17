@@ -1,5 +1,6 @@
 import { validateConversation, ValidationError, type Conversation } from '@yapshelf/core/schema';
 import { chatgptAdapter } from './chatgpt';
+import { coverageWarning } from './coverage';
 import { claudeAdapter } from './claude';
 import { CaptureError, type CaptureResult, type PageContext, type ProbeResult, type ProviderAdapter, type StrategyResult } from './types';
 
@@ -49,6 +50,11 @@ export async function capture(ctx: PageContext): Promise<CaptureResult> {
       const first = conversation.messages.find((m) => m.role !== 'system');
       if (conversation.kind === 'conversation' && first && first.role !== 'user') {
         warnings.push('This chat starts with a reply, so its first messages were probably not loaded on the page. Scroll to the top and save again.');
+      }
+      // A check that needs no knowledge of the site's markup: did the copy keep what the page shows?
+      if (conversation.capturedVia === 'page-dom') {
+        const gap = coverageWarning(ctx.document, adapter.messageSelector, conversation);
+        if (gap) warnings.push(gap);
       }
       warnings.splice(MAX_WARNINGS);
       return { conversation, complete: warnings.length === 0, warnings };

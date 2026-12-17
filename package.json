@@ -14,7 +14,8 @@
     "test": "pnpm -r run test",
     "build": "pnpm -r run build",
     "e2e": "pnpm -r run e2e",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "canary": "pnpm --filter @yapshelf/extension canary"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

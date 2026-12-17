@@ -1,6 +1,7 @@
 import { cleanTitle, conversationId, type Conversation, type Message } from '@yapshelf/core/schema';
-import { firstLine, outermost, plainText, stripTitleSuffix } from './dom';
-import { elementToMarkdown } from './html-to-markdown';
+import { firstLine, outermost, stripTitleSuffix } from './dom';
+import { turnMarkdown } from './html-to-markdown';
+import { APPROXIMATE_WARNING, structuralMessages } from './structure';
 import { CaptureError, type PageContext, type ProviderAdapter, type StrategyResult } from './types';
 
 /**
@@ -68,6 +69,19 @@ export function chatgptGaps(doc: Document): string[] {
   return warnings;
 }
 
+/**
+ * True when the first turn is on the page. ChatGPT numbers turns from the start of the chat, so a
+ * lowest number of 1 or 2 means nothing older is waiting to load.
+ */
+export function chatgptAtStart(doc: Document): boolean {
+  let lowest = Infinity;
+  for (const turn of Array.from(doc.querySelectorAll(SELECTORS.turn))) {
+    const n = TURN_NUMBER.exec(turn.getAttribute('data-testid') ?? '')?.[1];
+    if (n !== undefined) lowest = Math.min(lowest, Number(n));
+  }
+  return lowest <= 2;
+}
+
 type Role = Message['role'];
 
 function roleOf(el: Element): Role {
@@ -80,29 +94,41 @@ function roleOf(el: Element): Role {
 export function messageIdOf(el: Element): string | null {
   const direct = el.getAttribute('data-message-id') ?? el.getAttribute('data-accepted-prompt-id');
   if (direct) return direct;
-  const body = el.getAttribute('data-response-body') ?? el.querySelector(SELECTORS.responseBody)?.getAttribute('data-response-body');
+  const body =
+    el.getAttribute('data-response-body') ?? el.querySelector(SELECTORS.responseBody)?.getAttribute('data-response-body');
   if (body) return body;
   return el.getAttribute('data-chatgpt-search-message-ids')?.split(/\s+/)[0] || null;
 }
 
-function readMessages(doc: Document): Message[] {
+/** Turns read from the page's screen-reader labels when the markup above is no longer found. */
+function readStructural(doc: Document, base: string): Message[] {
+  return structuralMessages(doc, base).map((m, i) => ({ id: `message-${i + 1}`, role: m.role, content: m.content }));
+}
+
+function readMessages(doc: Document, base: string): { messages: Message[]; approximate: boolean } {
   const elements = outermost(Array.from(doc.querySelectorAll(SELECTORS.message)));
   if (elements.length === 0) {
+    const fallback = readStructural(doc, base);
+    if (fallback.length > 0) return { messages: fallback, approximate: true };
     throw new CaptureError(
       'No messages were found on this page. If ChatGPT has changed its layout, import your ChatGPT export instead.',
       'no-messages',
     );
   }
-  return elements.map((el, i) => {
+  const messages = elements.map((el, i) => {
     const role = roleOf(el);
     const id = messageIdOf(el) ?? `message-${i + 1}`;
-    let content: string;
-    if (role === 'user') {
-      content = plainText(el.querySelector(SELECTORS.userBubble) ?? el);
-    } else {
-      const body = el.querySelector(SELECTORS.responseBody) ?? el.querySelector(SELECTORS.markdown) ?? el;
-      content = elementToMarkdown(body);
-    }
+    const roots = outermost(
+      Array.from(
+        el.querySelectorAll(role === 'user' ? SELECTORS.userBubble : SELECTORS.responseBody + ', ' + SELECTORS.markdown),
+      ),
+    );
+    // A turn may have multiple parts with media or citations between them.
+    const single = roots.length === 1 ? roots[0] : undefined;
+    const outside =
+      single &&
+      Array.from(el.querySelectorAll('img,a[href],pre,[data-markdown-copy="rich-block"]')).some((n) => !single.contains(n));
+    const content = turnMarkdown(single && !outside ? single : el, base, role === 'user');
     if (!content.trim()) {
       throw new CaptureError(`Message ${i + 1} came out empty, so the conversation was not saved.`, 'empty-message');
     }
@@ -113,6 +139,7 @@ function readMessages(doc: Document): Message[] {
       model: el.getAttribute('data-message-model-slug')?.slice(0, 100) || undefined,
     } satisfies Message;
   });
+  return { messages, approximate: false };
 }
 
 export const chatgptAdapter: ProviderAdapter = {
@@ -131,7 +158,7 @@ export const chatgptAdapter: ProviderAdapter = {
       async run(ctx: PageContext): Promise<StrategyResult | null> {
         const sourceId = chatgptAdapter.conversationIdFromUrl(ctx.url);
         if (!sourceId) return null;
-        const messages = readMessages(ctx.document);
+        const { messages, approximate } = readMessages(ctx.document, ctx.url.href);
         const firstUser = messages.find((m) => m.role === 'user');
         const conversation: Conversation = {
           id: conversationId('chatgpt', sourceId),
@@ -145,11 +172,12 @@ export const chatgptAdapter: ProviderAdapter = {
           messages,
           schemaVersion: 1,
         };
-        return { conversation, warnings: chatgptGaps(ctx.document) };
+        return { conversation, warnings: approximate ? [APPROXIMATE_WARNING] : chatgptGaps(ctx.document) };
       },
     },
   ],
   messageSelector: SELECTORS.message,
+  isAtStart: chatgptAtStart,
   messageIdOf,
   messageRole: (el) => (roleOf(el) === 'user' ? 'user' : 'assistant'),
 };

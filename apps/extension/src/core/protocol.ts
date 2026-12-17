@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { HIGHLIGHT_TYPES, ITEM_STATUSES, KNOWLEDGE_TYPES, LIMITS_V2, type KnowledgeItem, type MemoryRevision, type Project } from '@yapshelf/core/model';
 import { providerForUrl } from '@yapshelf/core/hosts';
+import type { CapturedImage } from '@yapshelf/core/images';
 import type { Conversation, Provider } from '@yapshelf/core/schema';
 import { QUOTE_LIMIT, TARGET_TEXT_LIMIT } from '../adapters/locate';
 
 /*
  * Messages between the parts of the extension. Every request the background worker
  * receives is checked twice: who sent it (classifySender) and what it says (zod). Only
- * extension pages may use the page requests; a content script may only ask to save a
- * highlight from its own tab.
+ * extension pages may use the page requests; content scripts can save highlights and request prompt launcher data.
  */
 
 // ---------------------------------------------------------------- worker -> content script
@@ -18,6 +18,8 @@ export type ContentRequest =
   | { type: 'tk:probe' }
   | { type: 'tk:capture' }
   | { type: 'tk:selection' }
+  /** An outline of the page's structure, with no text, for a bug report. */
+  | { type: 'ys:layout' }
   /** The message under the selection, or the message last right-clicked. */
   | { type: 'ys:target'; mode: 'selection' | 'clicked' }
   /** Open the inline highlight panel for the current selection, focused (keyboard command). */
@@ -26,8 +28,10 @@ export type ContentRequest =
 export type ProbeResponse = { provider: Provider; conversationId: string | null; title: string } | null;
 
 export type CaptureResponse =
-  | { ok: true; conversation: Conversation; complete?: boolean; warnings?: string[] }
+  | { ok: true; conversation: Conversation; complete?: boolean; warnings?: string[]; images?: CapturedImage[]; imagesFailed?: number }
   | { ok: false; error: string; code?: string };
+
+export type LayoutResponse = { ok: true; report: string } | { ok: false };
 
 export type SelectionResponse = { ok: true; markdown: string; title: string; url: string } | { ok: false };
 
@@ -72,6 +76,9 @@ export const itemPatchSchema = z
 export const pageRequestSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tk:probe-tab'), tabId }),
   z.object({ type: z.literal('tk:save-tab'), tabId }),
+  /** Saves the text selected on the page as a clip, for when reading the whole chat fails. */
+  z.object({ type: z.literal('ys:clip-tab'), tabId }),
+  z.object({ type: z.literal('ys:layout-report'), tabId }),
   z.object({ type: z.literal('ys:projects-list'), includeArchived: z.boolean().optional() }),
   z.object({
     type: z.literal('ys:project-create'),
@@ -140,6 +147,10 @@ export type SaveTabResponse =
       /** False when the page showed signs that messages are missing from this capture. */
       complete: boolean;
       warnings: string[];
+      /** Set when some pictures in the chat could not be kept. The text is complete either way. */
+      imageNote?: string;
+      receipt?: import('@yapshelf/core/recovery').Receipt;
+      review?:boolean;
     }
   | Failure;
 
@@ -169,6 +180,8 @@ export type HighlightFromPageResponse = Result<{
 export interface ResponseMap {
   'tk:probe-tab': ProbeTabResponse;
   'tk:save-tab': SaveTabResponse;
+  'ys:clip-tab': SaveTabResponse;
+  'ys:layout-report': Result<{ report: string }>;
   'ys:projects-list': Result<{ projects: ProjectSummary[] }>;
   'ys:project-create': Result<{ project: Project }>;
   'ys:project-rename': Result<{ project: Project }>;
@@ -219,7 +232,13 @@ export function classifySender(sender: SenderInfo, runtimeId: string, extensionO
   return providerForUrl(url) ? 'content-script' : null;
 }
 
+const launcher = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ys:prompt-menu') }).strict(),
+  z.object({ type: z.literal('ys:prompt-used'), id }).strict(),
+]);
+
 export type ParsedRequest =
+  | { kind: 'launcher'; request: z.infer<typeof launcher> }
   | { kind: 'extension-page'; request: PageRequest }
   | { kind: 'content-script'; tabId: number; request: ContentToWorker };
 
@@ -231,6 +250,8 @@ export function parseRequest(message: unknown, sender: SenderInfo, runtimeId: st
     return parsed.success ? { kind, request: parsed.data } : null;
   }
   if (kind === 'content-script') {
+    const menu = launcher.safeParse(message);
+    if (menu.success) return { kind: 'launcher', request: menu.data };
     const parsed = contentToWorkerSchema.safeParse(message);
     return parsed.success ? { kind, tabId: sender.tab!.id!, request: parsed.data } : null;
   }

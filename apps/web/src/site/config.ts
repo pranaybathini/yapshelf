@@ -9,10 +9,9 @@ export const SITE = {
     'YapShelf saves your ChatGPT and Claude conversations on your own device, turns them into projects, highlights, decisions and reusable knowledge, and gives that knowledge back to any AI through MCP. Local-first and open source.',
   /**
    * Public address of the site, used for canonical links, Open Graph tags and the sitemap.
-   * Placeholder: `.example` is a reserved domain. Set YAPSHELF_SITE_URL at build time, or edit
-   * this value, before deploying.
+   * Set YAPSHELF_SITE_URL at build time to override it (for a preview deploy).
    */
-  url: 'https://yapshelf.example',
+  url: 'https://yapshelf.pranaybathini.com',
   /** Placeholder until the public repository exists. */
   githubUrl: 'https://github.com/pranaybathini/yapshelf',
   /** Not listed yet. When it is, put the listing's address here and the Install page links to it. */

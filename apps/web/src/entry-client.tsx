@@ -25,6 +25,7 @@ async function main(): Promise<void> {
   }
 
   const { default: Page } = await route.load();
+  const startMotionAfterPaint = () => void import('./motion').then((m) => m.startMotion());
   const tree: ReactNode = (
     <StrictMode>
       <RouteContext.Provider value={route}>
@@ -39,6 +40,8 @@ async function main(): Promise<void> {
     document.title = fullTitle(route);
     createRoot(container).render(tree);
   }
+  // Marketing and docs pages only; the app returned above.
+  requestAnimationFrame(() => requestAnimationFrame(startMotionAfterPaint));
 }
 
 void main();

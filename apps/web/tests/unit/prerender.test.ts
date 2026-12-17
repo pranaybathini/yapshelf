@@ -7,7 +7,7 @@ import { CSP } from '../../src/site/document';
 import { APP_PATH, matchRoute, normalizePath, NOT_FOUND_PATH, outputFileFor, ROUTES } from '../../src/site/routes';
 
 const template = readFileSync(join(__dirname, '../../index.html'), 'utf8');
-const ORIGIN = 'https://yapshelf.example';
+const ORIGIN = 'https://yapshelf.pranaybathini.com';
 
 let files: Map<string, string>;
 

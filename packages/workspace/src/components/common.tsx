@@ -9,6 +9,11 @@ export function ProviderAvatar({ provider, size = 'sm' }: { provider: Provider; 
   return <Avatar {...providerAvatar(provider)} size={size} />;
 }
 
+/** A small book spine in the colour of where a conversation was saved from. Decorative: the source is named in text beside it. */
+export function SourceSpine({ provider }: { provider: Provider }) {
+  return <span className="ys-spine" data-src={provider} aria-hidden="true" />;
+}
+
 export function TypeBadge({ item }: { item: Pick<KnowledgeItem, 'type'> }) {
   return <KnowledgeTypeBadge type={item.type} label={typeLabel(item.type)} />;
 }

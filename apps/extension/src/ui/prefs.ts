@@ -11,6 +11,7 @@ export interface StorageArea {
 export const PREF_KEYS = {
   lastBackupAt: 'ys.lastBackupAt',
   inlineHighlighter: 'ys.inlineHighlighter',
+  promptLauncher: 'ys.promptLauncher',
 } as const;
 
 export interface Prefs {
@@ -18,6 +19,7 @@ export interface Prefs {
   lastBackupAt?: number;
   /** Show the Highlight button next to a selection on chat pages. On by default. */
   inlineHighlighter: boolean;
+  promptLauncher: boolean;
 }
 
 export async function readPrefs(area: StorageArea): Promise<Prefs> {
@@ -26,6 +28,7 @@ export async function readPrefs(area: StorageArea): Promise<Prefs> {
   const inline = raw[PREF_KEYS.inlineHighlighter];
   return {
     lastBackupAt: typeof last === 'number' && Number.isFinite(last) && last > 0 ? last : undefined,
+    promptLauncher: raw[PREF_KEYS.promptLauncher] !== false,
     inlineHighlighter: typeof inline === 'boolean' ? inline : true,
   };
 }

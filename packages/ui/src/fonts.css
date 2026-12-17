@@ -1,9 +1,12 @@
 /*
- * Optional: bundled fonts. Import once in a host's entry (after tokens.css) to use Inter, Geist,
+ * Optional: bundled fonts. Import once in a host's entry (after tokens.css) to use Figtree, Fraunces, Inter, Geist,
  * Source Serif 4 and JetBrains Mono instead of the system stacks. The files ship with the app
  * (Fontsource, SIL Open Font License 1.1); nothing is fetched from a font CDN. Variable weight
  * axis only, with unicode-range subsets, so browsers download only the scripts a page uses.
  */
+@import '@fontsource-variable/figtree/wght.css';
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/fraunces/wght-italic.css';
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/source-serif-4/wght.css';
 @import '@fontsource-variable/source-serif-4/wght-italic.css';

@@ -5,9 +5,9 @@ export const THEMES = ['system', 'paper', 'light', 'midnight', 'sepia'] as const
 export type ThemeChoice = (typeof THEMES)[number];
 export const ACCENTS = ['auto', 'neutral', 'blue', 'violet', 'bronze', 'rose'] as const;
 export type AccentChoice = (typeof ACCENTS)[number];
-export const UI_FONTS = ['inter', 'geist', 'serif', 'system'] as const;
+export const UI_FONTS = ['figtree', 'inter', 'geist', 'serif', 'system'] as const;
 export type UiFont = (typeof UI_FONTS)[number];
-export const READ_FONTS = ['serif', 'inter', 'geist', 'system'] as const;
+export const READ_FONTS = ['serif', 'figtree', 'inter', 'geist', 'system'] as const;
 export type ReadFont = (typeof READ_FONTS)[number];
 export const DENSITIES = ['compact', 'comfortable', 'spacious'] as const;
 export type Density = (typeof DENSITIES)[number];
@@ -34,7 +34,7 @@ export interface Appearance {
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'paper',
   accent: 'auto',
-  font: 'inter',
+  font: 'figtree',
   readFont: 'serif',
   density: 'comfortable',
   sidebarCollapsed: false,
@@ -99,7 +99,7 @@ export function applyAppearance(a: Appearance): void {
   };
   set('ysTheme', a.theme === 'system' ? undefined : a.theme);
   set('ysAccent', a.accent === 'auto' ? undefined : a.accent);
-  set('ysFont', a.font === 'inter' ? undefined : a.font);
+  set('ysFont', a.font === 'figtree' ? undefined : a.font);
   set('ysReadFont', a.readFont === 'serif' ? undefined : a.readFont);
   set('ysDensity', a.density === 'comfortable' ? undefined : a.density);
   set('ysCode', a.codeStyle === 'soft' ? undefined : a.codeStyle);
@@ -170,7 +170,7 @@ export function useTheme(): [ThemeChoice, (c: ThemeChoice) => void] {
 
 export const THEME_LABELS: Record<ThemeChoice, string> = {
   system: 'System default',
-  paper: 'Warm Paper',
+  paper: 'Paper',
   light: 'Minimal Light',
   midnight: 'Midnight',
   sepia: 'Sepia Reading',

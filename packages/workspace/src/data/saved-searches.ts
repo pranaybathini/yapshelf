@@ -11,10 +11,12 @@ export interface SavedSearch {
   provider?: Provider;
   projectId?: string;
   at: number;
+  semantic?: boolean;
+  filter?: string;
 }
 
-const sameSearch = (a: Pick<SavedSearch, 'query' | 'provider' | 'projectId'>, b: Pick<SavedSearch, 'query' | 'provider' | 'projectId'>) =>
-  a.query.trim().toLowerCase() === b.query.trim().toLowerCase() && a.provider === b.provider && a.projectId === b.projectId;
+const sameSearch = (a: Pick<SavedSearch, 'query' | 'provider' | 'projectId' | 'filter' | 'semantic'>, b: Pick<SavedSearch, 'query' | 'provider' | 'projectId' | 'filter' | 'semantic'>) =>
+  a.query.trim().toLowerCase() === b.query.trim().toLowerCase() && a.provider === b.provider && a.projectId === b.projectId && !!a.semantic === !!b.semantic && (a.filter??'All results')===(b.filter??'All results');
 
 function load(): readonly SavedSearch[] {
   try {
@@ -43,10 +45,10 @@ function commit(next: readonly SavedSearch[]): void {
 }
 
 /** Saves a search at the top of the list. Saving the same search again only moves it up. */
-export function saveSearch(search: Pick<SavedSearch, 'query' | 'provider' | 'projectId'>, at = Date.now()): void {
+export function saveSearch(search: Pick<SavedSearch, 'query' | 'provider' | 'projectId' | 'filter' | 'semantic'>, at = Date.now()): void {
   const query = search.query.trim();
   if (!query) return;
-  const entry: SavedSearch = { id: `s${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`, query, provider: search.provider, projectId: search.projectId, at };
+  const entry: SavedSearch = { id: `s${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`, query, provider: search.provider, projectId: search.projectId, filter:search.filter, semantic:search.semantic, at };
   commit([entry, ...get().filter((s) => !sameSearch(s, entry))].slice(0, SAVED_SEARCH_LIMIT));
 }
 
@@ -54,7 +56,7 @@ export function removeSavedSearch(id: string): void {
   commit(get().filter((s) => s.id !== id));
 }
 
-export function isSaved(search: Pick<SavedSearch, 'query' | 'provider' | 'projectId'>, list: readonly SavedSearch[] = get()): boolean {
+export function isSaved(search: Pick<SavedSearch, 'query' | 'provider' | 'projectId' | 'filter' | 'semantic'>, list: readonly SavedSearch[] = get()): boolean {
   return list.some((s) => sameSearch(s, search));
 }
 

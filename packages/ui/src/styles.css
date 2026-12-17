@@ -1233,6 +1233,13 @@
   font-size: var(--ys-text-sm);
   font-style: italic;
 }
+.ys-md-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--ys-space-2, 8px) 0;
+  border-radius: var(--ys-radius-sm, 6px);
+}
 
 .ys-mark {
   color: inherit;

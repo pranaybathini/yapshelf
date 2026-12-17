@@ -86,6 +86,15 @@ h2,
   cursor: default;
 }
 
+.btn-quiet {
+  padding: 0;
+  font: inherit;
+  color: var(--accent, #3b5bdb);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);

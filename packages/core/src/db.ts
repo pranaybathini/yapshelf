@@ -1,3 +1,5 @@
+import type {Recovery,Receipt} from './recovery';
+import type { Revision, Branch, Workflow } from './studio';
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import { orphanItem, makeAnchor, reanchorItem } from './anchors';
 import { sameContent, shouldReplace } from './merge';
@@ -31,6 +33,7 @@ import {
   type ReviewState,
   type ExtractorInfo,
 } from './model';
+import type { StoredImage } from './images';
 import { validateConversation, type Conversation, type Provider } from './schema';
 import type { LibraryExtras, LibrarySnapshot } from './snapshot';
 
@@ -51,6 +54,25 @@ export class YapShelfDB extends Dexie {
   conversationMeta!: EntityTable<ConversationMeta, 'conversationId'>;
   smartFolders!: EntityTable<SmartFolder, 'id'>;
   prompts!: EntityTable<Prompt, 'id'>;
+  promptHistory!: EntityTable<Revision, 'id'>;
+  branches!: EntityTable<Branch, 'id'>;
+  workflows!: EntityTable<Workflow, 'id'>;
+  receipts!:Table<Receipt,string>;
+  recovery!:Table<Recovery,string>;
+  images!: Table<StoredImage, [string, string]>;
+
+  private safetyChecked?: Promise<unknown>;
+
+  /**
+   * Opens the database, first saving a copy of the library when this open would upgrade it to a newer
+   * version, because an upgrade cannot be undone (see `safety-copy.ts`). Dexie calls this for its
+   * automatic open on the first query, so every host gets the copy without extra calls.
+   */
+  override open(): ReturnType<Dexie['open']> {
+    if (this.isOpen()) return super.open();
+    this.safetyChecked ??= import('./safety-copy').then((m) => m.takeSafetyCopy({ name: this.name }));
+    return this.safetyChecked.then(() => super.open()) as ReturnType<Dexie['open']>;
+  }
 
   constructor(name = DB_NAME) {
     super(name);
@@ -103,6 +125,25 @@ export class YapShelfDB extends Dexie {
       smartFolders: 'id, updatedAt',
       prompts: 'id, updatedAt, favoritedAt, lastUsedAt, *tags',
     });
+    // Version 6: pictures kept with a chat, keyed by chat and link. Additive: no existing table changes.
+    this.version(6).stores({
+      conversations: 'id, provider, kind, savedAt, updatedAt',
+      projects: 'id, updatedAt',
+      projectConversations: '[projectId+conversationId], projectId, conversationId',
+      items: 'id, projectId, conversationId, type, review, updatedAt, contentHash, supersededBy',
+      memoryRevisions: 'id, projectId, createdAt',
+      activity: 'id, at, projectId',
+      conversationMeta: 'conversationId, updatedAt, favoritedAt, archivedAt, *tags',
+      smartFolders: 'id, updatedAt',
+      prompts: 'id, updatedAt, favoritedAt, lastUsedAt, *tags',
+      images: '[conversationId+url], conversationId',
+    });
+    this.version(7).stores({
+      promptHistory: 'id, promptId, at',
+      branches: 'id, conversationId, at',
+      workflows: 'id, *steps',
+    });
+    this.version(8).stores({receipts:'id, at',recovery:'id, at'});
   }
 }
 
@@ -269,6 +310,17 @@ export class Repository {
     return this.db.conversations.count();
   }
 
+  /** Keeps pictures for a chat, replacing any stored under the same link. */
+  async saveImages(conversationId: string, images: StoredImage[]): Promise<void> {
+    if (!images.length) return;
+    await this.db.images.bulkPut(images.filter((i) => i.conversationId === conversationId));
+  }
+
+  /** The stored picture for a link in a chat, or null when it was not kept. */
+  async getImage(conversationId: string, url: string): Promise<StoredImage | null> {
+    return (await this.db.images.get([conversationId, url])) ?? null;
+  }
+
   /**
    * Deletes conversations. Their project links go with them; highlights and knowledge that
    * came from them are kept, with their quotes, and marked as having no source.
@@ -276,8 +328,12 @@ export class Repository {
   async delete(ids: string[]): Promise<void> {
     if (!ids.length) return;
     const now = this.clock();
-    await this.db.transaction('rw', [this.db.conversations, this.db.projectConversations, this.db.items, this.db.conversationMeta], async () => {
+    await this.db.transaction('rw', [this.db.conversations, this.db.projectConversations, this.db.items, this.db.conversationMeta, this.db.images, this.db.receipts, this.db.recovery, this.db.branches], async () => {
+      await this.db.receipts.bulkDelete(ids);
+      await this.db.recovery.bulkDelete([...ids,...ids.map(id=>'pending:'+id)]);
+      await this.db.branches.where('conversationId').anyOf(ids).delete();
       await this.db.conversations.bulkDelete(ids);
+      await this.db.images.where('conversationId').anyOf(ids).delete();
       await this.db.conversationMeta.bulkDelete(ids);
       await this.db.projectConversations.where('conversationId').anyOf(ids).delete();
       const items = await this.db.items.where('conversationId').anyOf(ids).toArray();
@@ -291,9 +347,11 @@ export class Repository {
   async clear(): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders, this.db.prompts],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders, this.db.prompts, this.db.images, this.db.receipts, this.db.recovery, this.db.branches, this.db.workflows, this.db.promptHistory],
       async () => {
         await Promise.all([
+          this.db.promptHistory.clear(), this.db.branches.clear(), this.db.workflows.clear(),
+          this.db.images.clear(), this.db.receipts.clear(), this.db.recovery.clear(),
           this.db.prompts.clear(),
           this.db.conversationMeta.clear(),
           this.db.smartFolders.clear(),
@@ -759,12 +817,17 @@ export class Repository {
   }
 
   async updatePrompt(id: string, patch: { title?: string; body?: string; tags?: string[] }): Promise<Prompt> {
-    const prev = await this.db.prompts.get(id);
-    if (!prev) throw new ModelValidationError('That prompt no longer exists.');
-    const tags = patch.tags ? normalizeTags(patch.tags) : prev.tags;
-    const next = parseOrThrow(promptSchema, { ...prev, ...patch, tags: tags?.length ? tags : undefined, updatedAt: this.clock() }, 'Prompt');
-    await this.db.prompts.put(next);
-    return next;
+    return this.db.transaction('rw', this.db.prompts, this.db.promptHistory, async () => {
+      const prev = await this.db.prompts.get(id);
+      if (!prev) throw new ModelValidationError('That prompt no longer exists.');
+      const tags = patch.tags ? normalizeTags(patch.tags) : prev.tags;
+      const next = parseOrThrow(promptSchema, { ...prev, ...patch, tags: tags?.length ? tags : undefined, updatedAt: this.clock() }, 'Prompt');
+      if (prev.title !== next.title || prev.body !== next.body || JSON.stringify(prev.tags) !== JSON.stringify(next.tags)) {
+        await this.db.promptHistory.add({ id: newId(), promptId: id, at: next.updatedAt, snapshot: prev });
+      }
+      await this.db.prompts.put(next);
+      return next;
+    });
   }
 
   async setPromptFavorite(id: string, favorite: boolean): Promise<void> {
@@ -786,7 +849,15 @@ export class Repository {
   }
 
   async deletePrompt(id: string): Promise<void> {
-    await this.db.prompts.delete(id);
+    await this.db.transaction('rw', this.db.prompts, this.db.promptHistory, this.db.workflows, async () => {
+      await this.db.promptHistory.where('promptId').equals(id).delete();
+      for (const flow of await this.db.workflows.where('steps').equals(id).toArray()) {
+        const steps = flow.steps.filter(step => step !== id);
+        if (steps.length) await this.db.workflows.update(flow.id, { steps });
+        else await this.db.workflows.delete(flow.id);
+      }
+      await this.db.prompts.delete(id);
+    });
   }
 
   // ---------------------------------------------------------------- smart folders

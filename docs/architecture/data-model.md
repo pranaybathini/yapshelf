@@ -1,4 +1,4 @@
-# Data model (v5)
+# Data model (v8)
 
 Source of truth: `packages/core/src/model.ts` (types and zod schemas), `schema.ts`
 (conversations), `db.ts` (Dexie database and `Repository`), `anchors.ts`, `snapshot.ts`,
@@ -18,7 +18,7 @@ Folder-sync state (the folder handle and the ids of inbox entries already applie
 separate small database per host: `yapshelf-extension` or `yapshelf-web-settings`
 (`packages/workspace/src/sync/store.ts`).
 
-### Tables (version 5)
+### Tables (version 6)
 
 | Table | Primary key | Indexes | Holds |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ separate small database per host: `yapshelf-extension` or `yapshelf-web-settings
 | `activity` | `id` | `at`, `projectId` | Short log of changes, with the actor |
 | `conversationMeta` | `conversationId` | `updatedAt`, `favoritedAt`, `archivedAt`, `*tags` | What the user keeps about a conversation: star, archive, tags, a private note, bookmarks |
 | `prompts` | `id` | `updatedAt`, `favoritedAt`, `lastUsedAt`, `*tags` | Reusable prompts: name, body with `{{placeholders}}`, tags, star, use count and, when saved from a chat, the message it came from |
+| `images` | `[conversationId+url]` | `conversationId` | Pictures kept with a chat: the https link its messages use, MIME type, size and bytes. Raster types only, at most 10 MB each, 30 MB and 200 per save. Removed with the chat and by `clear()`. Not in backups or the folder file (the messages keep the links) |
 | `smartFolders` | `id` | `updatedAt` | Saved library views: a name and a filter (text, source, project, tag, favourites, highlights, archived). Holds no conversations |
 
 ### Conversations
@@ -86,6 +87,16 @@ Import sources added alongside: `claude-code` (a `.jsonl` session, text only) an
 Markdown or text transcript read by its speaker lines). The `Provider` list grew from two to four;
 stored smart folders that name `chatgpt` or `claude` keep working.
 
+## Migration v5 → v6
+Version 6 adds `images` and changes nothing else. The browser's content script downloads the
+pictures a chat links to from the chat site itself (same session, only `chatgpt.com`,
+`claude.ai` and `images.openai.com`, no referrer) and sends them with the capture; the worker
+re-checks every one (`acceptImages` in `images.ts`: link must be in the chat, type must be
+raster, size within limits) before `Repository.saveImages`. A picture that cannot be kept never
+costs the chat: the save succeeds with a warning. The reader shows kept pictures through
+`WorkspaceBackend.getImage` as `blob:` URLs and still never loads a remote link. Test:
+`images.test.ts` in core and the extension. **Upgrading to v6 cannot be undone**: an older build
+cannot open a v6 database, so back up first.
 ## Projects
 
 A project has a name (1–120 chars), optional description, colour (`ink`, `moss`, `clay`, `sky`,
@@ -232,3 +243,21 @@ Rules (`inbox.ts`):
 - `create_project` creates the project with the `mcp` actor.
 - Every handled entry id, applied or rejected, is listed in the next `appliedInbox`, so the server
   drops it instead of retrying forever. Entries already listed are skipped.
+
+## Local recovery in version 8
+
+Version 8 adds two tables keyed by ID and indexed by time. The latest successful save report in
+`receipts` records source, timestamp, observed messages, Markdown links, fenced blocks, stored
+image bytes, missing image counts and warnings. A report describes what the adapter observed.
+It cannot prove the source exposed every message.
+
+`recovery` holds local reminders and the latest proposed replacement per chat. Manual text and
+image attachments are clips in the existing library. A URL by itself creates only a reminder.
+Capture and workspace imports use the same comparison before updating the library. Edited,
+reordered or missing turns require review. Approval replaces the transcript and re-anchors
+annotations in one transaction. Review checks the proposal token and the current saved version.
+
+Reports, pending changes and picture bytes are local to this profile and outside the v2 JSON
+backup and MCP snapshot. An offline handoff is a separate readable ZIP with selected project
+content, local transcripts, available pictures and file checksums. Checksums detect damage,
+but do not establish who created an archive. A handoff is not a restorable library backup.

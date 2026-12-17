@@ -55,7 +55,18 @@ export const expect = test.expect;
 
 /** Opens a section of the workspace from its sidebar. */
 export async function openSection(page: Page, name: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name, exact: true }).click();
+  // Search has no sidebar link any more: the launcher and the `/` key are the one way in.
+  if (name === 'Search') {
+    await page.locator('body').click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press('/');
+    return;
+  }
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  // In a narrow window the links are in a sheet behind the Menu button.
+  await nav.waitFor({ state: 'visible' });
+  const menu = nav.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
+  await nav.getByRole('link', { name, exact: true }).click();
 }
 
 /** Imports a file from the workspace's Settings page. */

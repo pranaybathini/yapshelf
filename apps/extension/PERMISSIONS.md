@@ -8,7 +8,7 @@ manifest is generated from `wxt.config.ts`; keep this file in step with it.
 | Permission     | Why it is needed                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `contextMenus` | Adds the right-click entries on ChatGPT and Claude pages: "Save selection to YapShelf as a clip", "Save to YapShelf as → Decision / Idea / Question / Note" for selected text, and "Save this message to YapShelf as" for a whole message. The menus only appear on the supported sites. |
-| `storage`      | Keeps two small settings in `chrome.storage.local`: when the last backup was made (`ys.lastBackupAt`, for the popup's backup reminder) and whether the inline Highlight button is shown on chat pages (`ys.inlineHighlighter`). Nothing in it is synced or sent anywhere.                  |
+| `storage`      | Keeps four small settings in `chrome.storage.local`: when the last backup was made (`ys.lastBackupAt`, for the popup's backup reminder), whether the inline Highlight button is shown on chat pages (`ys.inlineHighlighter`), whether / opens prompts (`ys.promptLauncher`) and whether to file new chats automatically (`ys.autoFile`). Nothing in it is synced or sent anywhere.                  |
 
 No other API permissions are requested. In particular there is no `tabs`, `activeTab`,
 `scripting`, `downloads`, `history`, `cookies` or `webRequest` permission:
@@ -33,6 +33,11 @@ The content script is declared for exactly these matches (from `SUPPORTED_MATCHE
 | `https://chatgpt.com/*`     | Save, clip and highlight ChatGPT chats. |
 | `https://chat.openai.com/*` | Older ChatGPT address, same as above.   |
 | `https://claude.ai/*`       | Save, clip and highlight Claude chats.  |
+
+Typing / in an empty composer opens the optional prompt launcher. The content script asks
+the extension worker for saved templates and shows them in a closed shadow root. Only after
+you choose Insert does the selected prompt become part of the site's draft. The site can read
+that draft. YapShelf does not submit the message. Disable the shortcut in the popup.
 
 The content script reads the open conversation from the page. On claude.ai it also asks
 claude.ai itself for the conversation's data (a same-origin request from the page, with the

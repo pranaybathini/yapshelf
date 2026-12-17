@@ -84,7 +84,7 @@ describe('AppRoute', () => {
     await act(async () => {
       root.render(<AppRoute backendFactory={factory} />);
     });
-    await until(() => container.querySelector('h1')?.textContent === 'Conversations', 'the conversations page');
+    await until(() => container.querySelector('h1')?.textContent === 'Library', 'the library page');
     expect(container.textContent).not.toContain('Start your shelf');
   });
 });

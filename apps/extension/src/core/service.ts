@@ -1,7 +1,10 @@
+import { receive } from '@yapshelf/core/recovery';
+import { matchProject, fileProjects } from '@yapshelf/core/organize';
 import { firstLine } from '../adapters/dom';
 import { matchTarget } from '../highlights/match';
 import { providerForUrl } from '@yapshelf/core/hosts';
 import type { ItemPatch, Repository } from '@yapshelf/core/db';
+import { acceptImages, stabilizePictures } from '@yapshelf/core/images';
 import { ModelValidationError, type HighlightType } from '@yapshelf/core/model';
 import {
   captureWarningsSchema,
@@ -10,6 +13,7 @@ import {
   type ContentRequest,
   type ContentToWorker,
   type HighlightFromPageResponse,
+  type LayoutResponse,
   type PageRequest,
   type PageTargetInput,
   type ProbeResponse,
@@ -36,6 +40,7 @@ import {
  */
 export interface ServiceDeps {
   repo: Repository;
+  autoFile?: () => Promise<boolean>;
   /** Sends a message to the content script in a tab; rejects when none is listening. */
   sendToTab: <T>(tabId: number, message: ContentRequest) => Promise<T>;
   /** The tab's URL, when the extension may see it (only on supported sites). */
@@ -118,9 +123,50 @@ async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provid
   const warnings = parsedWarnings.success ? parsedWarnings.data : [];
   const complete = response.complete !== false && warnings.length === 0;
   try {
-    const summary = await deps.repo.save([conversation]);
+    const at = deps.now();
+    const { accepted, rejected } = acceptImages(
+      conversation.id,
+      conversation.messages,
+      Array.isArray(response.images) ? response.images : [],
+      at,
+    );
+    await stabilizePictures(conversation.messages, accepted);
+    const notes = complete ? warnings : warnings.length ? warnings : ['The page reported a partial capture.'];
+    const summary = await receive(deps.repo, [conversation], { at, warnings: notes, pictures: accepted }).catch((error) => {
+      if (!accepted.length) throw error;
+      return receive(deps.repo, [conversation], { at, warnings: [...notes, 'Could not store the image files.'] });
+    });
     const status = summary.added ? 'added' : summary.updated ? 'updated' : 'unchanged';
-    return { ok: true, id: conversation.id, title: conversation.title, messageCount: conversation.messages.length, status, complete, warnings };
+    if (status === 'added' && complete && (await deps.autoFile?.().catch(() => false))) {
+      try {
+        const project = matchProject(conversation, await deps.repo.listProjects());
+        if (project) await fileProjects(deps.repo, [{ name: project.name, projectId: project.id, ids: [conversation.id] }]);
+      } catch {
+        warnings.push('Chat saved. Automatic filing failed.');
+      }
+    }
+    const receipt = summary.receipt;
+    const missed = receipt
+      ? Math.max(
+          receipt.total - receipt.local,
+          rejected + (Number.isSafeInteger(response.imagesFailed) ? response.imagesFailed! : 0),
+        )
+      : 0;
+    const imageNote = missed
+      ? `${missed} picture${missed === 1 ? '' : 's'} could not be saved. Only the reference was kept.`
+      : undefined;
+    return {
+      ok: true,
+      id: conversation.id,
+      title: conversation.title,
+      messageCount: conversation.messages.length,
+      status,
+      complete,
+      warnings,
+      receipt,
+      review: !!summary.review,
+      ...(imageNote ? { imageNote } : {}),
+    };
   } catch {
     return { ok: false, error: 'Saving failed. Your browser may be out of storage space.' };
   }
@@ -177,7 +223,7 @@ export async function saveSelection(
   };
   try {
     const valid = validateConversation(clip);
-    await deps.repo.save([valid]);
+    await receive(deps.repo, [valid], { warnings: ['Selected text only.'], at: deps.now() });
     return { ok: true, id: valid.id, title: valid.title, messageCount: 1, status: 'added', complete: true, warnings: [] };
   } catch (error) {
     return { ok: false, error: error instanceof ValidationError ? error.message : 'Saving the clip failed.' };
@@ -244,7 +290,11 @@ export async function highlightFromMenu(
   return highlightFromTarget(deps, tabId, highlightType, target.data);
 }
 
-export async function handleContentRequest(deps: ServiceDeps, tabId: number, request: ContentToWorker): Promise<HighlightFromPageResponse> {
+export async function handleContentRequest(
+  deps: ServiceDeps,
+  tabId: number,
+  request: ContentToWorker,
+): Promise<HighlightFromPageResponse> {
   switch (request.type) {
     case 'ys:highlight-from-page':
       return highlightFromTarget(deps, tabId, request.highlightType, request.target, request.comment);
@@ -268,6 +318,23 @@ async function run<T>(fn: () => Promise<T>): Promise<T | { ok: false; error: str
   }
 }
 
+/** Asks the page for an outline of its structure (no text), for pasting into a bug report. */
+async function layoutReportFor(
+  deps: ServiceDeps,
+  tabId: number,
+): Promise<{ ok: true; report: string } | { ok: false; error: string }> {
+  const check = await checkTab(deps, tabId);
+  if (!check.ok) return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : 'This page is not supported.' };
+  try {
+    const res = await deps.sendToTab<LayoutResponse>(tabId, { type: 'ys:layout' });
+    return res?.ok && typeof res.report === 'string'
+      ? { ok: true, report: res.report.slice(0, 60_000) }
+      : { ok: false, error: RELOAD_MESSAGE };
+  } catch {
+    return { ok: false, error: RELOAD_MESSAGE };
+  }
+}
+
 /** Every request an extension page can make. All writes go through the Repository. */
 export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps, request: R): Handled<R> {
   const { repo } = deps;
@@ -277,12 +344,22 @@ export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps
         return probeTab(deps, request.tabId);
       case 'tk:save-tab':
         return saveTab(deps, request.tabId);
+      case 'ys:clip-tab':
+        return saveSelection(deps, request.tabId, undefined);
+      case 'ys:layout-report':
+        return layoutReportFor(deps, request.tabId);
       case 'ys:projects-list': {
-        const [projects, counts] = await Promise.all([repo.listProjects({ includeArchived: request.includeArchived }), repo.projectCounts()]);
+        const [projects, counts] = await Promise.all([
+          repo.listProjects({ includeArchived: request.includeArchived }),
+          repo.projectCounts(),
+        ]);
         return { ok: true, projects: projects.map((p) => ({ ...p, conversationCount: counts.get(p.id) ?? 0 })) };
       }
       case 'ys:project-create':
-        return { ok: true, project: await repo.createProject({ name: request.name, description: request.description || undefined }) };
+        return {
+          ok: true,
+          project: await repo.createProject({ name: request.name, description: request.description || undefined }),
+        };
       case 'ys:project-rename':
         return { ok: true, project: await repo.updateProject(request.projectId, { name: request.name }) };
       case 'ys:project-archive':
@@ -325,7 +402,10 @@ export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps
         return { ok: true, item, duplicate };
       }
       case 'ys:items-list':
-        return { ok: true, items: await repo.listItems({ conversationId: request.conversationId, includeSuperseded: request.includeSuperseded }) };
+        return {
+          ok: true,
+          items: await repo.listItems({ conversationId: request.conversationId, includeSuperseded: request.includeSuperseded }),
+        };
       case 'ys:item-update': {
         const { projectId, comment, ...rest } = request.patch;
         const patch: ItemPatch = { ...rest };
@@ -345,7 +425,10 @@ export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps
         return { ok: true, memory: project.memory ?? '', revisions: await repo.memoryRevisions(request.projectId) };
       }
       case 'ys:memory-set':
-        return { ok: true, revision: await repo.setProjectMemory(request.projectId, request.content, 'user', request.note || undefined) };
+        return {
+          ok: true,
+          revision: await repo.setProjectMemory(request.projectId, request.content, 'user', request.note || undefined),
+        };
     }
   };
   return (await run(answer)) as ResponseMap[R['type']];

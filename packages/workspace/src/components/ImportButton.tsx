@@ -21,6 +21,7 @@ export function ImportButton({ children = 'Import a file', variant = 'secondary'
         title: `Imported ${file.name}`,
         description: [
           `${plural(s.conversations.added, 'new conversation')}, ${plural(s.conversations.updated, 'updated conversation')}, ${s.conversations.unchanged} already up to date.`,
+          s.conversations.review?`${s.conversations.review} changes to review in Library → Recovery.`:'',
           s.kind === 'backup' ? `${plural(s.projects, 'project')} and ${plural(s.items, 'item')} added or updated.` : '',
           s.skipped ? `${plural(s.skipped, 'row was', 'rows were')} invalid and left out. The rest of the file was imported.` : '',
         ]

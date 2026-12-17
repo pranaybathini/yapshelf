@@ -1,6 +1,8 @@
 import { browser } from 'wxt/browser';
 import { Repository } from '@yapshelf/core/db';
 import { providerForUrl } from '@yapshelf/core/hosts';
+import { IMAGE_HOSTS } from '@yapshelf/core/images';
+import { discardSafetyCopy, readSafetyCopy } from '@yapshelf/core/safety-copy';
 import type { ImportResult } from '@yapshelf/core/import/files';
 import { safeHttpsUrl } from '@yapshelf/core/schema';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
@@ -20,7 +22,6 @@ export const EXTENSION_SETTINGS_DB_NAME = 'yapshelf-extension';
 
 /** Where chat images live. Asked for only when someone exports a chat with its images. */
 export const IMAGE_ORIGINS = ['https://images.openai.com/*', 'https://chatgpt.com/*', 'https://claude.ai/*'];
-const IMAGE_HOSTS = new Set(['images.openai.com', 'chatgpt.com', 'claude.ai']);
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 /** Only https links to the supported chat sites, the ones conversations come from. */
@@ -89,6 +90,12 @@ export function createExtensionBackend(options: ExtensionBackendOptions = {}): E
       } catch {
         return false;
       }
+    },
+    getSafetyCopy: () => readSafetyCopy(),
+    discardSafetyCopy: () => discardSafetyCopy(),
+    async getImage(conversationId, url) {
+      const stored = await repo.getImage(conversationId, url);
+      return stored ? { bytes: stored.bytes, type: stored.type } : null;
     },
     async fetchImage(url) {
       const u = new URL(url);

@@ -33,10 +33,10 @@ describe('backup reminder', () => {
 
 describe('preferences in chrome.storage.local', () => {
   it('has safe defaults and ignores junk values', async () => {
-    expect(await readPrefs(memoryArea())).toEqual({ lastBackupAt: undefined, inlineHighlighter: true });
+    expect(await readPrefs(memoryArea())).toEqual({ lastBackupAt: undefined, promptLauncher: true, inlineHighlighter: true });
     expect(await readPrefs(memoryArea({ [PREF_KEYS.lastBackupAt]: 'yesterday', [PREF_KEYS.inlineHighlighter]: 'no' }))).toEqual({
       lastBackupAt: undefined,
-      inlineHighlighter: true,
+      promptLauncher: true, inlineHighlighter: true,
     });
   });
 
@@ -44,6 +44,7 @@ describe('preferences in chrome.storage.local', () => {
     const area = memoryArea();
     await recordBackup(area, NOW);
     await setInlineHighlighter(area, false);
-    expect(await readPrefs(area)).toEqual({ lastBackupAt: NOW, inlineHighlighter: false });
+    await area.set({[PREF_KEYS.promptLauncher]:false});
+    expect(await readPrefs(area)).toEqual({ lastBackupAt: NOW, inlineHighlighter: false, promptLauncher:false });
   });
 });

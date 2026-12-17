@@ -1442,74 +1442,6 @@ a.ys-shelf__row:hover {
 }
 
 /* Narrow windows (the extension's library tab, phones): the sidebar becomes a slim top bar of icons. */
-@media (max-width: 860px) {
-  .ys-shell,
-  .ys-shell.is-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ys-shell__sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--ys-border);
-  }
-  .ys-sidebar {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: var(--ys-space-2);
-    padding: var(--ys-space-2) var(--ys-space-3);
-    overflow-x: auto;
-  }
-  .ys-sidebar__header {
-    display: flex;
-    flex-direction: row;
-    padding: 0;
-    flex: none;
-  }
-  .ys-brand__name,
-  .ys-search-launch span,
-  .ys-search-launch kbd,
-  .ys-sidebar__header .ys-icon-button,
-  .ys-sidebar__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .ys-brand-row {
-    gap: var(--ys-space-2);
-  }
-  .ys-search-launch {
-    width: 34px;
-    justify-content: center;
-    padding: 0;
-  }
-  .ys-sidebar__list,
-  .ys-sidebar__list--secondary {
-    flex-direction: row;
-    flex: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .ys-sidebar__link {
-    width: 36px;
-    justify-content: center;
-    padding: 0;
-    position: relative;
-  }
-  .ys-sidebar__count {
-    position: absolute;
-    top: 0;
-    right: 0;
-    min-width: 14px;
-    padding: 0 3px;
-    font-size: 10px;
-    line-height: 14px;
-  }
-}
-
 /* ------------------------------------------------------------------ context meter and insights */
 .ys-meter {
   display: flex;
@@ -2006,6 +1938,8 @@ a.ys-shelf__row:hover {
     margin-top: var(--ys-space-2);
     overflow-x: auto;
     scrollbar-width: none;
+    /* Visually hidden labels inside are absolutely positioned; without this they escape the scroll box and widen the page. */
+    position: relative;
   }
   .ys-library__tools > *,
   .ys-library__toggles > *,
@@ -2022,81 +1956,11 @@ a.ys-shelf__row:hover {
   }
 }
 
-/* ------------------------------------------------------------------ prompts */
-.ys-prompts {
-  display: grid;
-  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-  gap: var(--ys-space-6);
-  max-width: 1180px;
-  margin-inline: auto;
-  padding: var(--ys-space-7) var(--ys-space-6);
-}
-.ys-prompts__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ys-space-3);
-  min-width: 0;
-}
-.ys-prompts__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ys-space-3);
-}
-.ys-prompts__filters {
-  display: flex;
-  align-items: center;
-  gap: var(--ys-space-3);
-}
 .ys-check-inline {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: var(--ys-text-sm);
-}
-.ys-prompts__items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ys-prompts__items a {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  color: var(--ys-text) !important;
-  text-decoration: none;
-  border-radius: var(--ys-radius);
-}
-.ys-prompts__items a:hover,
-.ys-prompts__items a[aria-current='page'] {
-  background: var(--ys-accent-soft);
-}
-.ys-prompts__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 560;
-}
-.ys-prompts__meta {
-  font-size: var(--ys-text-xs);
-  color: var(--ys-text-3);
-}
-.ys-prompts__detail {
-  min-width: 0;
-}
-.ys-prompts__use {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ys-space-3);
-  padding-top: var(--ys-space-4);
-  border-top: 1px solid var(--ys-border);
-}
-@media (max-width: 860px) {
-  .ys-prompts {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--ys-space-6) var(--ys-space-5);
-  }
 }
 @media (max-width: 560px) {
   .ys-home2__actions {

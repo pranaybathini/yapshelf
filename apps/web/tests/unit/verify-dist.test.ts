@@ -27,3 +27,8 @@ describe('verify-dist', () => {
     expect(jsProblems('const ns="http://www.w3.org/2000/svg"', 'site.test')).toEqual([]);
   });
 });
+
+it('allows reserved local picture identifiers in JS while rejecting remote image loads in HTML',()=>{
+ expect(jsProblems('const key="https://local.yapshelf.invalid/image"', 'site.test')).toEqual([]);
+ expect(htmlProblems(CSP+'<img src="https://local.yapshelf.invalid/image">','site.test')).toHaveLength(1);
+});

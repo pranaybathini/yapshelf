@@ -73,3 +73,12 @@ describe('who may send what', () => {
     expect(parseRequest(badRole, contentSender, RUNTIME, ORIGIN)).toBeNull();
   });
 });
+
+it('restricts launcher requests to supported top frame content scripts',()=>{
+ const request={type:'ys:prompt-menu'};
+ expect(parseRequest(request,contentSender,RUNTIME,ORIGIN)?.kind).toBe('launcher');
+ for(const sender of [pageSender,{...contentSender,frameId:1},{...contentSender,url:'https://example.org/'}]){
+   expect(parseRequest(request,sender,RUNTIME,ORIGIN)).toBeNull();
+ }
+ expect(parseRequest({...request,tabId:20},contentSender,RUNTIME,ORIGIN)).toBeNull();
+});

@@ -1,3 +1,6 @@
+import {Handoff} from '../../components/Handoff';
+import {relevantDecisions} from '@yapshelf/core/discovery';
+import {snapshotOf} from '../../data/store';
 import { Markdown } from '@yapshelf/ui';
 import type { Project } from '@yapshelf/core/model';
 import { ProviderAvatar, Section, TypeBadge } from '../../components/common';
@@ -17,6 +20,7 @@ export function OverviewTab({ project }: { project: Project }) {
     .sort((a, b) => (b.updatedAt ?? b.savedAt) - (a.updatedAt ?? a.savedAt));
   const decisions = currentDecisions(items);
   const open = items.filter((i) => (i.type === 'question' || i.type === 'task') && i.status === 'open');
+  const related=relevantDecisions(snapshotOf(library),project.id);
   const waiting = view.itemsFor(project.id).filter((i) => i.review === 'suggested').length;
 
   return (
@@ -39,6 +43,7 @@ export function OverviewTab({ project }: { project: Project }) {
           <dd>{formatNumber(waiting)}</dd>
         </div>
       </dl>
+      <Handoff projectId={project.id}/>
 
       <div className="ys-two-col">
         <Section title="Memory" actions={<a href={href({ name: 'project', id: project.id, tab: 'memory' })}>{project.memory ? 'Edit' : 'Write'}</a>}>
@@ -67,6 +72,9 @@ export function OverviewTab({ project }: { project: Project }) {
               <p className="ys-muted">No decisions recorded.</p>
             )}
           </Section>
+          {!!related.length && <Section title="Related decisions from outside this project">
+            {related.map(({item,shared})=><a className="ys-studio-row" key={item.id} href={href({name:'knowledge',id:item.id})}><strong>{item.title}</strong><small>Shared topics · {shared.slice(0,4).join(', ')}</small></a>)}
+          </Section>}
           <Section title="Recent conversations">
             {conversations.length ? (
               <ul className="ys-list ys-list--compact">

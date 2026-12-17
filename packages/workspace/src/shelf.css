@@ -1,0 +1,770 @@
+/*
+ * The shelf: YapShelf's visual layer. Loaded after editorial.css, so it replaces rules one by one.
+ *
+ * World: a reference-book shelf in the manner of banded paperbacks. Cool paper, black ink, one
+ * Pelican-blue accent, hairline rules. Colour is kept for meaning: each source gets a spine
+ * (ChatGPT green, Claude orange, Claude Code slate) and each kind of knowledge keeps its own hue.
+ * Fraunces sets titles; Source Serif 4 sets what you read; Figtree sets the interface.
+ *
+ * Only tokens are used, so every theme and accent follows.
+ */
+
+/* ------------------------------------------------------------------ source spines */
+.ys-spine {
+  --spine: var(--ys-src-other);
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 28px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, var(--spine) 0 30%, var(--ys-surface) 30% 42%, var(--spine) 42% 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--spine) 30%, transparent);
+}
+.ys-spine[data-src='chatgpt'] { --spine: var(--ys-src-chatgpt); }
+.ys-spine[data-src='claude'] { --spine: var(--ys-src-claude); }
+.ys-spine[data-src='claude-code'] { --spine: var(--ys-src-claude-code); }
+
+/* ------------------------------------------------------------------ sidebar */
+.ys-shell__sidebar {
+  background: var(--ys-surface-2);
+}
+.ys-sidebar {
+  gap: var(--ys-space-5);
+}
+.ys-sidebar__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ys-sidebar__group-label {
+  margin: 0;
+  padding: 0 var(--ys-space-3) var(--ys-space-1);
+  font-size: var(--ys-text-xs);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ys-text-3);
+}
+.ys-sidebar__link.is-active {
+  background: var(--ys-surface);
+  box-shadow: 0 0 0 1px var(--ys-border-strong), var(--ys-shadow-1);
+}
+.ys-sidebar__link.is-active .ys-sidebar__label {
+  font-weight: 620;
+}
+.ys-brand {
+  font-weight: 640;
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+.ys-search-launch {
+  height: 38px;
+  gap: var(--ys-space-2);
+  padding: 0 var(--ys-space-2) 0 var(--ys-space-3);
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border-strong);
+  color: var(--ys-text-2);
+  font-size: var(--ys-text-md);
+  box-shadow: var(--ys-shadow-1);
+}
+.ys-search-launch:hover {
+  background: var(--ys-surface);
+  border-color: var(--ys-control-border);
+  color: var(--ys-text);
+}
+.ys-search-launch span:first-of-type {
+  flex: 1;
+  text-align: left;
+}
+
+/* Collapsed to a rail: group names give way to a hairline. */
+.ys-sidebar.is-collapsed {
+  gap: var(--ys-space-3);
+}
+.ys-sidebar.is-collapsed .ys-sidebar__group + .ys-sidebar__group {
+  padding-top: var(--ys-space-3);
+  border-top: 1px solid var(--ys-border);
+}
+.ys-sidebar.is-collapsed .ys-sidebar__group-label {
+  display: none;
+}
+
+/* The sheet holds the links. On desktop it is invisible to layout; on a phone it is the menu. */
+.ys-sidebar__sheet {
+  display: contents;
+}
+.ys-sidebar__menu-btn {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ headings: one voice */
+.ys-page-header__title,
+.ys-home2__title {
+  font-family: var(--ys-font-display);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.ys-home2__title {
+  font-size: clamp(38px, 4.4vw, 54px);
+  line-height: 1.04;
+}
+.ys-home2__lede {
+  max-width: 56ch;
+  margin-top: var(--ys-space-2);
+}
+.ys-section__header {
+  align-items: baseline;
+  margin-bottom: var(--ys-space-2);
+}
+.ys-section__title {
+  font-family: var(--ys-font-display);
+  font-size: var(--ys-text-xl);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--ys-text);
+}
+.ys-section__actions a {
+  font-size: var(--ys-text-sm);
+  font-weight: 560;
+}
+
+.ys-page-header {
+  margin-bottom: var(--ys-space-5);
+}
+.ys-page-header__title {
+  line-height: 1.1;
+}
+.ys-page-header__description {
+  margin-top: var(--ys-space-2);
+  max-width: 60ch;
+  color: var(--ys-text-2);
+}
+.ys-tile {
+  min-height: 68px;
+}
+
+/* ------------------------------------------------------------------ home */
+.ys-home2__hero {
+  border-bottom: 0;
+  padding-bottom: var(--ys-space-5);
+  margin-bottom: var(--ys-space-5);
+}
+.ys-home2__search {
+  height: 46px;
+  border-color: var(--ys-control-border);
+  box-shadow: var(--ys-shadow-1);
+}
+.ys-home2__search:focus-within {
+  border-color: var(--ys-accent);
+  box-shadow: var(--ys-focus);
+}
+.ys-home2__notice {
+  background: var(--ys-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--ys-accent) 30%, transparent);
+  border-radius: var(--ys-radius);
+  color: var(--ys-text);
+}
+.ys-home2__grid {
+  gap: var(--ys-space-7);
+}
+
+/* Pick up: the first conversation leads, the rest follow it. */
+.ys-continue {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ys-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-continue li:first-child {
+  grid-column: 1 / -1;
+}
+.ys-continue__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'spine title' 'spine meta';
+  column-gap: var(--ys-space-3);
+  align-items: center;
+  height: 100%;
+  padding: var(--ys-space-4);
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius);
+  text-decoration: none;
+  transition:
+    border-color var(--ys-dur-fast) var(--ys-ease),
+    transform var(--ys-dur) var(--ys-ease);
+}
+.ys-continue__item:hover {
+  border-color: var(--ys-control-border);
+  transform: translateY(-1px);
+}
+.ys-continue__item .ys-spine {
+  grid-area: spine;
+  height: 44px;
+  width: 11px;
+}
+.ys-continue__title {
+  grid-area: title;
+  font-family: var(--ys-font-display);
+  font-size: var(--ys-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  color: var(--ys-text);
+}
+.ys-continue li:first-child .ys-continue__title {
+  font-size: var(--ys-text-xl);
+}
+.ys-continue__meta {
+  grid-area: meta;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-3);
+}
+
+/* Rows: a spine, a title, where it came from, when. Hairlines divide, nothing else. */
+.ys-shelf {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-shelf li + li {
+  border-top: 1px solid var(--ys-border);
+}
+.ys-shelf__row {
+  display: flex;
+  align-items: center;
+  gap: var(--ys-space-3);
+  padding: var(--ys-space-3) 0;
+  margin: 0;
+  border-radius: 0;
+  text-decoration: none;
+  color: var(--ys-text);
+}
+a.ys-shelf__row:hover {
+  background: none;
+}
+a.ys-shelf__row:hover .ys-shelf__title {
+  color: var(--ys-accent);
+}
+.ys-shelf__row--stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ys-space-1);
+}
+.ys-shelf__row--stack .ys-shelf__title {
+  white-space: normal;
+}
+.ys-shelf__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ys-text-md);
+  font-weight: 560;
+}
+.ys-shelf__source,
+.ys-shelf__meta {
+  flex: none;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ys-shelf__source {
+  width: 5.5em;
+}
+.ys-shelf__meta {
+  min-width: 6.5em;
+  text-align: right;
+}
+.ys-quotes blockquote {
+  padding-left: 0;
+  border-left: 0;
+  font-family: var(--ys-font-reading);
+  font-size: var(--ys-text-lg);
+}
+.ys-quotes blockquote::before {
+  content: '“';
+  margin-right: 2px;
+  color: var(--ys-accent);
+}
+
+/* ------------------------------------------------------------------ the right-hand column */
+.ys-home2__side {
+  padding: var(--ys-space-5);
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius-lg);
+  align-self: start;
+}
+
+/* ------------------------------------------------------------------ library */
+.ys-library__title {
+  font-weight: 620;
+  letter-spacing: -0.028em;
+}
+.ys-library__tools .ys-input,
+.ys-library__tools select {
+  border-color: var(--ys-control-border);
+}
+.ys-library__hint {
+  font-size: var(--ys-text-sm);
+}
+.ys-conv-row.is-picked .ys-spine,
+.ys-vlist__row:hover .ys-conv-row__pick + .ys-spine {
+  display: none;
+}
+.ys-conv-row__line .ys-spine {
+  margin-inline: 3px;
+}
+.ys-conv-row__title {
+  font-weight: 580;
+}
+.ys-conv-row__group {
+  font-size: var(--ys-text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ys-text-3);
+}
+.ys-folder {
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius-sm);
+}
+
+/* ------------------------------------------------------------------ reader */
+.ys-reader__eyebrow {
+  gap: var(--ys-space-3);
+  font-size: var(--ys-text-md);
+  font-weight: 600;
+  color: var(--ys-text);
+}
+.ys-reader__title {
+  font-size: clamp(30px, 3.6vw, 42px);
+  font-weight: 620;
+  line-height: 1.12;
+  margin-top: var(--ys-space-3);
+}
+.ys-reader__dates {
+  margin-top: var(--ys-space-3);
+  font-size: var(--ys-text-md);
+}
+/* Your prompts: a tinted block with a full outline. The assistant's turns sit on the page. */
+.ys-message--user {
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius-lg);
+  padding: var(--ys-space-4) var(--ys-space-5);
+}
+.ys-message--user .ys-message__role {
+  color: var(--ys-text-2);
+}
+.ys-message__role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ys-space-2);
+  font-size: var(--ys-text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ys-message--assistant .ys-message__role::before {
+  content: '';
+  width: 6px;
+  height: 14px;
+  border-radius: 1.5px;
+  background: var(--ys-src-other);
+}
+[data-src='chatgpt'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-chatgpt); }
+[data-src='claude'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-claude); }
+[data-src='claude-code'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-claude-code); }
+.ys-reader__eyebrow .ys-spine {
+  height: 22px;
+  width: 8px;
+}
+
+/* ------------------------------------------------------------------ insights: a ledger, not tiles */
+.ys-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--ys-space-7);
+  margin: var(--ys-space-5) 0 var(--ys-space-7);
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.ys-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label value' 'hint value';
+  align-items: baseline;
+  column-gap: var(--ys-space-4);
+  padding: var(--ys-space-3) 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ys-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+.ys-tile dt {
+  grid-area: label;
+  font-size: var(--ys-text-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ys-text);
+}
+.ys-tile dd:not(.ys-tile__hint) {
+  grid-area: value;
+  margin: 0;
+  font-family: var(--ys-font-display);
+  font-size: var(--ys-text-2xl);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ys-tile__hint {
+  grid-area: hint;
+  margin: 0;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-3);
+}
+@media (max-width: 700px) {
+  .ys-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------------ lighter pass
+ * Finer weights, hairlines instead of boxes, smaller controls, more air. Last so it wins. */
+.ys-brand {
+  font-size: 19px;
+  font-weight: 540;
+}
+.ys-page-header__title,
+.ys-home2__title,
+.ys-library__title,
+.ys-reader__title {
+  font-weight: 470;
+  letter-spacing: -0.022em;
+}
+.ys-home2__title {
+  font-size: clamp(34px, 3.8vw, 44px);
+}
+.ys-library__title,
+.ys-page-header__title {
+  font-size: clamp(30px, 3.2vw, 38px);
+}
+.ys-reader__title {
+  font-size: clamp(28px, 3.2vw, 36px);
+  line-height: 1.15;
+}
+.ys-section__title {
+  font-size: 18px;
+  font-weight: 500;
+}
+.ys-page {
+  padding-top: var(--ys-space-8);
+}
+.ys-section {
+  margin-bottom: var(--ys-space-2);
+}
+
+/* Sidebar: lighter, narrower, no shadow on the active link. */
+.ys-sidebar__link {
+  height: 32px;
+  font-weight: 450;
+  font-size: 14px;
+}
+.ys-sidebar__link.is-active {
+  background: color-mix(in srgb, var(--ys-text) 7%, transparent);
+  box-shadow: none;
+}
+.ys-sidebar__link.is-active .ys-sidebar__label {
+  font-weight: 540;
+}
+.ys-search-launch {
+  height: 34px;
+  box-shadow: none;
+  border-color: var(--ys-border-strong);
+  font-size: 14px;
+}
+.ys-sidebar__group-label {
+  font-weight: 560;
+}
+
+/* Home: controls and lists on hairlines, no boxes. */
+.ys-home2__search {
+  height: 40px;
+  box-shadow: none;
+}
+.ys-home2__notice {
+  background: none;
+  border: 0;
+  border-block: 1px solid var(--ys-border);
+  border-radius: 0;
+  padding-inline: 0;
+}
+.ys-home2__side {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.ys-continue__item {
+  border: 1px solid var(--ys-border);
+  background: var(--ys-surface);
+  padding: var(--ys-space-3) var(--ys-space-4);
+}
+.ys-continue__item:hover {
+  transform: none;
+  border-color: var(--ys-border-strong);
+}
+.ys-continue__title {
+  font-weight: 500;
+  font-size: 16px;
+}
+.ys-continue li:first-child .ys-continue__title {
+  font-size: 19px;
+}
+.ys-spine,
+.ys-continue__item .ys-spine {
+  width: 7px;
+  height: 22px;
+}
+.ys-continue__item .ys-spine {
+  height: 34px;
+  width: 8px;
+}
+.ys-shelf__title {
+  font-weight: 460;
+}
+.ys-shelf__row {
+  padding-block: 10px;
+}
+.ys-tile dd:not(.ys-tile__hint) {
+  font-size: 26px;
+  font-weight: 480;
+}
+.ys-tile dt {
+  font-weight: 500;
+}
+
+/* Library and reader. */
+.ys-conv-row__title {
+  font-weight: 500;
+  font-size: 16px;
+}
+.ys-library__tools .ys-input,
+.ys-library__tools select {
+  border-color: var(--ys-border-strong);
+}
+.ys-message--user {
+  border-color: var(--ys-border);
+  border-radius: var(--ys-radius);
+  padding: var(--ys-space-3) var(--ys-space-4);
+}
+.ys-message__role {
+  font-weight: 560;
+}
+.ys-message--assistant .ys-message__role::before {
+  width: 5px;
+  height: 12px;
+}
+.ys-reader__eyebrow {
+  font-weight: 540;
+  font-size: var(--ys-text-sm);
+}
+.ys-reader__eyebrow .ys-spine {
+  width: 6px;
+  height: 18px;
+}
+
+/* ------------------------------------------------------------------ browser surfaces */
+::selection {
+  background: color-mix(in srgb, var(--ys-accent) 28%, transparent);
+  color: inherit;
+}
+.ys-workspace {
+  caret-color: var(--ys-accent);
+  scrollbar-color: var(--ys-border-strong) transparent;
+  scrollbar-width: thin;
+}
+.ys-workspace a:not([class]) {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+@media (max-width: 960px) {
+  .ys-continue {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ys-shelf__source {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ys-continue__item,
+  .ys-continue__item:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ phone: a top bar and a sheet */
+@media (max-width: 860px) {
+  .ys-shell,
+  .ys-shell.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ys-shell__sidebar {
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--ys-border);
+    position: relative;
+    z-index: 30;
+  }
+  .ys-sidebar {
+    /* The old scrolling strip faded its right edge with a mask, which would also clip the sheet. */
+    -webkit-mask-image: none;
+    mask-image: none;
+    position: static;
+    overflow: visible;
+    min-height: 0;
+    padding: var(--ys-space-2) var(--ys-space-3);
+    gap: 0;
+    flex-direction: row;
+    align-items: center;
+  }
+  .ys-sidebar__header {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  .ys-sidebar__header .ys-brand-row {
+    justify-content: flex-start;
+  }
+  .ys-sidebar__header .ys-icon-button,
+  .ys-sidebar__header .ys-brand__name {
+    display: none;
+  }
+  .ys-sidebar__header {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ys-space-3);
+  }
+  .ys-search-launch {
+    flex: 1;
+    max-width: 260px;
+    margin-left: auto;
+  }
+  .ys-sidebar__menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ys-space-2);
+    height: 38px;
+    padding: 0 var(--ys-space-3);
+    margin-left: var(--ys-space-2);
+    font: inherit;
+    font-size: var(--ys-text-md);
+    font-weight: 600;
+    color: var(--ys-text);
+    background: var(--ys-surface);
+    border: 1px solid var(--ys-border-strong);
+    border-radius: var(--ys-radius);
+    cursor: pointer;
+  }
+  .ys-sidebar__menu-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .ys-sidebar__sheet {
+    display: none;
+  }
+  .ys-sidebar.is-menu-open .ys-sidebar__sheet {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: calc(100dvh - 63px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ys-space-5);
+    padding: var(--ys-space-4) var(--ys-space-4) var(--ys-space-7);
+    overflow-y: auto;
+    background: var(--ys-bg);
+    border-top: 1px solid var(--ys-border);
+  }
+  .ys-sidebar__sheet .ys-sidebar__link {
+    width: auto;
+    height: 48px;
+    padding: 0 var(--ys-space-3);
+    justify-content: flex-start;
+    font-size: var(--ys-text-lg);
+  }
+  .ys-sidebar__sheet .ys-sidebar__label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    overflow: visible;
+  }
+  .ys-sidebar__sheet .ys-sidebar__count {
+    position: static;
+    min-width: 20px;
+    font-size: var(--ys-text-xs);
+    line-height: 18px;
+  }
+  .ys-sidebar__list--secondary {
+    margin-top: 0;
+    border-top: 1px solid var(--ys-border);
+    padding-top: var(--ys-space-3);
+  }
+  .ys-sidebar__list--secondary .ys-sidebar__link {
+    font-size: var(--ys-text-md);
+  }
+  .ys-sidebar__sheet .ys-sidebar__list,
+  .ys-sidebar__sheet .ys-sidebar__list--secondary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .ys-sidebar__sheet .ys-sidebar__group {
+    gap: var(--ys-space-1);
+  }
+  .ys-search-launch kbd {
+    display: none;
+  }
+  /* A long label wraps rather than pushing the page wider than the screen. */
+  .ys-page .ys-button {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    padding-block: var(--ys-space-2);
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+.ys-home-map {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  color: var(--ys-text);
+  text-decoration: none;
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+  background: var(--ys-accent-soft);
+}
+.ys-home-map:hover { border-color: var(--ys-accent-base); }
+.ys-home-map > svg:first-child { width: 26px; height: 26px; color: var(--ys-accent-base); }
+.ys-home-map > svg:last-child { width: 16px; margin-left: auto; }
+.ys-home-map strong, .ys-home-map small { display: block; }
+.ys-home-map small { margin-top: 2px; color: var(--ys-text-2); }

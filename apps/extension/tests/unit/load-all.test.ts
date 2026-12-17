@@ -103,8 +103,8 @@ describe('loadWholeChat timing', () => {
   it('finishes quickly when the whole chat is already on the page, and still loads older parts when it is not', async () => {
     lazyPage(2);
     let t = performance.now();
-    const done = await loadWholeChat(document, { messageSelector: '.msg' });
-    expect(done).toMatchObject({ before: 2, after: 2, stopped: 'done', rounds: 1 });
+    const done = await loadWholeChat(document, { messageSelector: '.msg', isAtStart: () => true });
+    expect(done).toMatchObject({ before: 2, after: 2, stopped: 'done', rounds: 0 });
     expect(performance.now() - t).toBeLessThan(600);
 
     // A page that adds older messages after a short delay, as the real sites do.
@@ -129,7 +129,7 @@ describe('loadWholeChat timing', () => {
       },
     });
     t = performance.now();
-    const r = await loadWholeChat(document, { messageSelector: '.msg' });
+    const r = await loadWholeChat(document, { messageSelector: '.msg', isAtStart: () => list.children.length >= 6 });
     expect(r.after).toBe(6);
     expect(performance.now() - t).toBeLessThan(3_000);
   });

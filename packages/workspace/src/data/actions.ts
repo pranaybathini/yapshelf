@@ -1,7 +1,10 @@
+import {receive} from '@yapshelf/core/recovery';
+import {fileProjects,type Filing} from '@yapshelf/core/organize';
+import {readStudio,mergeStudio} from '@yapshelf/core/studio';
 import type { ItemPatch, NewItem, NewProject, SaveSummary } from '@yapshelf/core/db';
 import { planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
 import { exportConversationWithImages, imageUrls } from '@yapshelf/core/export-images';
-import { exportAllZip, exportZipName } from '@yapshelf/core/export';
+import { exportStudioZip, exportZipName } from '@yapshelf/core/export';
 import { announceBackup } from './backup-reminder';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
@@ -13,7 +16,7 @@ import type { WorkspaceBackend } from '../backend';
 export interface ImportSummary {
   fileName: string;
   kind: string;
-  conversations: SaveSummary;
+  conversations: SaveSummary & {review?:number};
   /** Rows the file had that failed validation and were left out. */
   skipped: number;
   projects: number;
@@ -48,6 +51,7 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
 
   return {
     // ------------------------------------------------------------ projects
+    organize: (groups:Filing[])=>run('organize chats',()=>fileProjects(repo,groups),n=>n===1?'Filed one chat':`Filed ${n} chats`),
     createProject: (input: NewProject) => run('create the project', () => repo.createProject(input), (p) => `Created “${p.name}”`),
     updateProject: (id: string, patch: Partial<Pick<Project, 'name' | 'description' | 'color'>>) =>
       run('save the project', () => repo.updateProject(id, patch), 'Project saved'),
@@ -108,14 +112,15 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
         notify({ tone: 'info', title: 'This chat has no images', description: 'Use Export Markdown file instead.' });
         return;
       }
-      // Asked first, while the click is still fresh, because browsers only show the prompt then.
-      const allowed = (await backend.requestImageAccess?.()) ?? true;
-      if (!allowed) {
-        notify({ tone: 'error', title: 'Images were not downloaded', description: 'Allow access to the image sites and try again.' });
-        return;
-      }
       return run('export with images', async () => {
-        const r = await exportConversationWithImages(c, fetchImage);
+        let allowed: boolean | undefined;
+        const r = await exportConversationWithImages(c, async url => {
+          const local = await backend.getImage?.(c.id,url);
+          if (local) return local;
+          if (new URL(url).hostname === 'local.yapshelf.invalid') return null;
+          allowed ??= (await backend.requestImageAccess?.()) ?? true;
+          return allowed ? fetchImage(url) : null;
+        });
         backend.download(r.zip, r.fileName, 'application/zip');
         return r;
       }, (r) => (r.failed ? `Saved ${r.saved} images. ${r.failed} could not be downloaded and stay as links.` : `Saved with ${r.saved} ${r.saved === 1 ? 'image' : 'images'}`));
@@ -169,13 +174,14 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
       run('export the backup', async () => {
         const now = new Date();
         const backup = makeBackup(await repo.snapshot(), now);
+        backup.studio=await readStudio(repo.database);
         backend.download(JSON.stringify(backup, null, 2), BACKUP_FILE_NAME.replace('.json', `-${now.toISOString().slice(0, 10)}.json`), 'application/json');
         noteBackup(now.getTime(), backend);
       }, 'Backup saved'),
     exportZip: () =>
       run('export the library', async () => {
         const now = new Date();
-        backend.download(exportAllZip(await repo.snapshot(), now), exportZipName(now), 'application/zip');
+        backend.download(exportStudioZip(await repo.snapshot(), now, await readStudio(repo.database)), exportZipName(now), 'application/zip');
         noteBackup(now.getTime(), backend);
       }, 'Export saved'),
     importFile: (bytes: Uint8Array, fileName: string): Promise<ImportSummary> =>
@@ -186,8 +192,9 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
             result.skipped > 0 ? `None of the ${result.skipped} conversations in that file could be read.` : 'That file has no conversations in it.',
           );
         }
-        const conversations = await repo.save(result.conversations, 'import');
+        const conversations = await receive(repo,result.conversations,{importing:true});
         const merged = result.extras ? await repo.mergeExtras(result.extras) : { projects: 0, items: 0 };
+        if(result.studio)await mergeStudio(repo.database,result.studio);
         return { fileName, kind: result.kind, conversations, skipped: result.skipped, ...merged };
       }),
     clearLibrary: () => run('clear the library', () => repo.clear(), 'Library cleared'),

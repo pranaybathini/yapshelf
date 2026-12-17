@@ -11,7 +11,7 @@ export { Menu, Popover, type MenuItem, type MenuProps, type MenuTriggerProps, ty
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { ToastProvider, useToast, type ToastInput, type ToastTone } from './Toast';
 export { Avatar, EmptyState, Kbd, Skeleton, VisuallyHidden, type AvatarProps, type EmptyStateProps, type SkeletonProps } from './Misc';
-export { AppShell, PageHeader, Sidebar, SplitView, type AppShellProps, type PageHeaderProps, type SidebarNavItem, type SidebarProps, type SplitViewProps } from './Layout';
+export { AppShell, PageHeader, Sidebar, SplitView, type AppShellProps, type PageHeaderProps, type SidebarGroup, type SidebarNavItem, type SidebarProps, type SplitViewProps } from './Layout';
 export { VirtualListbox, visibleRange, type VirtualListboxProps } from './VirtualList';
 export { Markdown, type MarkdownProps, type MarkSpec } from './Markdown';
 export { applyMarks, foldWithMap } from './markdown/marks';

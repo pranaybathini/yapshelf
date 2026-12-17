@@ -4,6 +4,7 @@ import { expect, importFile, importResult, openFakePage, openSection, tabIdFor, 
 import {
   chatgptExport,
   chatgptPageHtml,
+  chatgptPageHtmlV2,
   CLAUDE_ORG,
   CLAUDE_PAGE_ID,
   claudeExport,
@@ -51,7 +52,7 @@ test('saves a ChatGPT conversation from the popup and shows it in the library', 
   await expect(popup.getByTestId('save-result')).toContainText(/Updated|Already saved/);
 
   const library = await openLibrary();
-  await openSection(library, 'All conversations');
+  await openSection(library, 'Library');
   await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
   const reader = library.getByRole('article');
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Counting words in Python');
@@ -124,6 +125,13 @@ test('popup explains unsupported tabs', async ({ context, extensionId }) => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(popup.getByText('Open a ChatGPT or Claude conversation to save it.')).toBeVisible();
+  const query=popup.getByRole('searchbox',{name:'Search saved chats'});
+  await query.fill('climate & energy');
+  const opened=context.waitForEvent('page');
+  await query.press('Enter');
+  const results=await opened;
+  await expect(results.getByRole('searchbox',{name:'Search',exact:true})).toHaveValue('climate & energy');
+
 });
 
 test('imports ChatGPT and Claude exports, searches, filters and exports everything', async ({ openLibrary }) => {
@@ -138,7 +146,7 @@ test('imports ChatGPT and Claude exports, searches, filters and exports everythi
   await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
   await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
 
-  await openSection(library, 'All conversations');
+  await openSection(library, 'Library');
   await expect(library.getByText('4 conversations', { exact: true })).toBeVisible();
   await library.getByRole('combobox', { name: 'Source' }).selectOption('claude');
   await expect(library.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -179,7 +187,7 @@ test('downloads one conversation as Markdown, deletes one, then clears everythin
   const library = await openLibrary();
   await importFile(library, { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(claudeExport)) });
   await expect(importResult(library, 'conversations.json')).toContainText('2 new conversations');
-  await openSection(library, 'All conversations');
+  await openSection(library, 'Library');
   const list = library.getByRole('listbox', { name: 'Conversations' });
   await expect(list.getByRole('option')).toHaveCount(2);
   await list.getByRole('option', { name: /Trip plan for Lisbon/ }).click();
@@ -224,7 +232,7 @@ test('restores from its own export file', async ({ openLibrary }) => {
   // The download is saved under a temporary name, so the result is matched without it.
   await library.getByLabel('Choose a file to import').setInputFiles(zipPath);
   await expect(library.getByRole('status').filter({ hasText: /^Imported / })).toContainText('2 new conversations');
-  await openSection(library, 'All conversations');
+  await openSection(library, 'Library');
   await expect(library.getByRole('listbox', { name: 'Conversations' }).getByRole('option')).toHaveCount(2);
 });
 
@@ -244,4 +252,135 @@ test('turns a text selection into Markdown for a clip', async ({ context, worker
   expect(selection.ok).toBe(true);
   expect(selection.markdown).toContain('Fast lookups');
   expect(selection.url).toBe(CHATGPT_URL);
+});
+
+// A 1x1 transparent PNG.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+test('keeps the pictures and every line of code of a saved ChatGPT chat, and shows them in the library', async ({
+  context,
+  worker,
+  extensionId,
+  openLibrary,
+}) => {
+  // The one picture the page links to is served locally; any other request stays blocked.
+  await context.route('https://images.openai.com/static/a.png', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }),
+  );
+  const codeLines = ['def f(x):', '    return x + 1', '', 'print(f(2))'];
+  const editor = codeLines.map((l) => `<div class="cm-line">${l ? `<span>${l}</span>` : '<br>'}</div>`).join('');
+  const html = chatgptPageHtmlV2().replace('Fast lookups','<a href="/docs/sql?q=1&amp;lang=en">Fast lookups</a>').replace(/<pre>[\s\S]*?<\/pre>/, `<pre><div><div>python</div><div class="cm-content">${editor}</div></div></pre>`);
+  const chat = await openFakePage(context, CHATGPT_URL, html);
+  const tabId = await tabIdFor(worker, CHATGPT_URL);
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByTestId('save-result')).toContainText('Saved: 2 messages');
+  await expect(popup.getByTestId('image-note')).toHaveCount(0);
+
+  const library = await openLibrary();
+  await openSection(library, 'Library');
+  await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+  await expect(popup.getByTestId('save-result')).toContainText('1 of 1 images stored locally');
+  await chat.close();
+  await library.reload();
+  const reader = library.getByRole('article');
+  await expect(reader.locator('pre').first()).toContainText('return x + 1');
+  expect(await reader.locator('pre').first().innerText()).toContain(codeLines.join('\n'));
+  // The picture is shown from this device (a blob address), not loaded from its link.
+  const picture = reader.getByRole('img', { name: 'A chart' });
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute('src', /^blob:/);
+  await expect(reader.getByRole('link',{name:'Fast lookups'})).toHaveAttribute('href','https://chatgpt.com/docs/sql?q=1&lang=en');
+  await expect(reader.locator('strong').filter({hasText:'HashMap'})).toBeVisible();
+  await expect.poll(()=>picture.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});
+
+test('when a site changes its markup: reads the chat from its labels, and offers other ways when it cannot', async ({ context, worker, extensionId }) => {
+  // 1. Markup the adapter has never seen, but with the screen-reader labels: saved, marked approximate.
+  const changed = `<!doctype html><html><head><title>Sorting - ChatGPT</title></head><body><main>
+    <div class="a1"><h4 class="sr-only">You said:</h4><div>How do I sort a list?</div></div>
+    <div class="a2"><h4 class="sr-only">ChatGPT said:</h4><div><p>Use <code>sorted()</code>.</p></div></div>
+  </main></body></html>`;
+  const page = await openFakePage(context, CHATGPT_URL, changed);
+  const tabId = await tabIdFor(worker, CHATGPT_URL);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByTestId('save-result')).toContainText('Saved: 2 messages');
+  await expect(popup.getByTestId('partial-warning')).toContainText('backup method');
+  await page.close();
+
+  // 2. Nothing recognisable at all: an honest error, the alternatives, and a report with no text.
+  const other = 'https://chatgpt.com/c/11111111-2222-3333-4444-555555555555';
+  const blank = await openFakePage(context, other, '<!doctype html><html><head><title>X - ChatGPT</title></head><body><main><p>Secret words that must not leak</p></main></body></html>');
+  const blankId = await tabIdFor(worker, other);
+  const popup2 = await context.newPage();
+  await popup2.goto(`chrome-extension://${extensionId}/popup.html?tabId=${blankId}`);
+  await popup2.getByTestId('save-button').click();
+  await expect(popup2.getByTestId('save-result')).toContainText('No messages were found');
+  await expect(popup2.getByTestId('alternatives')).toBeVisible();
+  await expect(popup2.getByTestId('import-instead')).toBeVisible();
+  // Chromium grants no clipboard permission to extension pages in tests, so record what would be copied.
+  await popup2.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async (text: string) => void ((window as unknown as { copied: string }).copied = text) });
+  });
+  await popup2.getByTestId('layout-report').click();
+  await expect(popup2.getByTestId('layout-report')).toContainText('Copied');
+  const report = await popup2.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(report).toContain('YapShelf page layout report');
+  expect(report).toContain('message selector matched: 0 elements');
+  expect(report).not.toContain('Secret words');
+  await blank.close();
+});
+
+test('Claude page data keeps rendered links and images alongside original Markdown offline',async({context,extensionId,worker,openLibrary})=>{
+ const chat=await context.newPage();
+ await chat.route('https://claude.ai/api/**',route=>route.fulfill({json:route.request().url().endsWith('/organizations')?claudeOrganizations:claudePageConversation}));
+ const extra='<a href="/docs/guide(s)">Read the guide</a><img alt="Diagram" src="data:image/png;base64,'+PNG.toString('base64')+'">';
+ await chat.route(CLAUDE_URL,r=>r.fulfill({contentType:'text/html',body:claudePageHtml().replace('Add an index:</p>','Add an index:</p>'+extra)}));
+ await chat.goto(CLAUDE_URL);
+ const id=await tabIdFor(worker,CLAUDE_URL);
+ const popup=await context.newPage();
+ await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${id}`);
+ await popup.getByTestId('save-button').click();
+ await expect(popup.getByTestId('save-result')).toContainText('Saved: 4 messages');
+ await expect(popup.getByTestId('save-result')).toContainText('1 of 1 images stored locally');
+ await chat.reload();
+ await popup.getByTestId('save-button').click();
+ await expect(popup.getByTestId('save-result')).toContainText('Already saved');
+ await chat.close();
+ const page=await openLibrary();await openSection(page,'Library');
+ await page.getByRole('listbox',{name:'Conversations'}).getByRole('option').first().click();
+ await page.reload();
+ const reader=page.getByRole('article');
+ await expect(reader.locator('pre code').first()).toContainText('CREATE INDEX');
+ await expect(reader.getByRole('link',{name:'Read the guide'})).toHaveAttribute('href','https://claude.ai/docs/guide%28s%29');
+ await expect(reader.getByRole('img',{name:'Diagram'})).toHaveAttribute('src',/^blob:/);
+ await expect.poll(()=>reader.getByRole('img',{name:'Diagram'}).evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});
+
+test('keeps an edited chat in review until the user accepts the replacement',async({context,extensionId,worker,openLibrary})=>{
+ const chat=await openFakePage(context,CHATGPT_URL,chatgptPageHtml());
+ const id=await tabIdFor(worker,CHATGPT_URL);
+ const popup=await context.newPage();
+ await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${id}`);
+ await popup.getByTestId('save-button').click();
+ await expect(popup.getByTestId('save-result')).toContainText('Saved:');
+ await chat.locator('pre code').first().evaluate(el=>{el.textContent='print("Changed code")'});
+ await popup.getByTestId('save-button').click();
+ await expect(popup.getByTestId('save-result')).toContainText('Changes need review');
+ const library=await openLibrary();
+ await openSection(library,'Library');
+ await library.getByRole('button',{name:/Recovery/}).click();
+ const dialog=library.getByRole('dialog');
+ await expect(dialog.getByText(/1 edited/)).toBeVisible();
+ await dialog.getByText('Compare before replacing').click();
+ await expect(dialog.getByText(/Changed code/)).toBeVisible();
+ await dialog.getByRole('button',{name:'Replace with incoming copy'}).click();
+ await expect(dialog.getByText('Updated the saved chat.')).toBeVisible();
+ await library.keyboard.press('Escape');
+ await library.getByRole('listbox',{name:'Conversations'}).getByRole('option').first().click();
+ await expect(library.getByRole('article').locator('pre code').first()).toContainText('Changed code');
 });

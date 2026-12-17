@@ -20,7 +20,7 @@ describe('WorkspaceApp navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Workspace' });
     expect(within(nav).getByRole('link', { name: /Home/ }).getAttribute('aria-current')).toBe('page');
 
-    await user.click(within(nav).getByRole('link', { name: /All conversations/ }));
+    await user.click(within(nav).getByRole('link', { name: /Library/ }));
     await waitFor(() => expect(location.hash).toBe('#/conversations'));
     expect(await screen.findByRole('listbox', { name: 'Conversations' })).toBeTruthy();
 
@@ -141,7 +141,7 @@ describe('knowledge review', () => {
     const user = userEvent.setup();
     await renderApp(makeBackend(repo), '#/knowledge/review');
     const nav = screen.getByRole('navigation', { name: 'Workspace' });
-    expect(within(nav).getByRole('link', { name: /Highlights/ }).textContent).toContain('4');
+    expect(within(nav).getByRole('link', { name: /Knowledge/ }).textContent).toContain('4');
 
     const queue = await screen.findByRole('list', { name: 'Waiting for review' });
     await user.click(within(queue).getByRole('button', { name: 'Approve “Use Postgres”' }));

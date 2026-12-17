@@ -1,4 +1,5 @@
 import { Layout, PageIntro } from '../components/Layout';
+import { FlowRow } from '../components/FlowRow';
 import { McpReference } from '../components/McpReference';
 import { McpSetup } from '../components/McpSetup';
 import { FlowDiagram, McpIllustration } from '../illustrations/Illustrations';
@@ -14,6 +15,16 @@ export default function Mcp() {
       </PageIntro>
 
       <div className="container narrow prose">
+        <FlowRow
+          label="How an AI client reaches your library"
+          nodes={[
+            { icon: 'shelf', kicker: 'Your library', name: 'Projects, memory, decisions', desc: 'Saved and reviewed by you.' },
+            { icon: 'folder', kicker: 'A folder you pick', name: 'yapshelf-library.json', desc: 'Written by folder sync.' },
+            { icon: 'server', kicker: 'Your computer', name: 'yapshelf-mcp', desc: 'Search and read tools. Suggest-only writes.' },
+            { icon: 'plug', kicker: 'Your AI client', name: 'Claude, Cursor…', desc: 'Asks for context. Never reaches the network through YapShelf.' },
+          ]}
+          links={['writes', 'reads', 'stdio']}
+        />
         <McpIllustration />
 
         <h2 id="what">What is MCP?</h2>

@@ -1,7 +1,12 @@
+import { displayedPictures } from '../adapters/media';
+import { installLauncher } from '../ui/launcher';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { adapterFor, capture, probe } from '../adapters/capture';
+import { fetchChatImages } from '../adapters/fetch-images';
+import { layoutReport } from '../adapters/layout-report';
 import { loadWholeChat } from '../adapters/load-all';
+import { imageLinks, IMAGE_LIMITS } from '@yapshelf/core/images';
 import { selectionToMarkdown } from '../adapters/html-to-markdown';
 import { describeMessage, locateMessage, messageIdFromHash, selectionTarget } from '../adapters/locate';
 import { CaptureError, type PageContext } from '../adapters/types';
@@ -15,7 +20,7 @@ import { PREF_KEYS, readPrefs } from '../ui/prefs';
 
 /**
  * Runs on supported sites only. It reads the page when the extension asks (save,
- * highlight), and otherwise only notices three things: the text you select (to offer the
+ * highlight), and otherwise also listens for a slash in an empty chat composer, the text you select (to offer the
  * Highlight button), the element you right-click (for "Save this message to YapShelf"),
  * and a `#yapshelf-msg=` link (to scroll to a saved message). It never changes the
  * conversation, and it sends data only to the extension's own background worker.
@@ -32,6 +37,7 @@ export default defineContentScript({
     });
     const adapter = adapterFor(new URL(location.href));
     if (!adapter) return;
+    const setLauncher = installLauncher();
 
     // The element under the last right-click, for the "Save this message" menu.
     let lastRightClicked: Node | null = null;
@@ -71,11 +77,13 @@ export default defineContentScript({
     });
     void readPrefs(browser.storage.local).then(
       (prefs) => {
+        setLauncher(prefs.promptLauncher);
         inlineOn = prefs.inlineHighlighter;
       },
       () => {},
     );
     browser.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[PREF_KEYS.promptLauncher]) setLauncher(changes[PREF_KEYS.promptLauncher]?.newValue !== false);
       const change = changes[PREF_KEYS.inlineHighlighter];
       if (area !== 'local' || !change) return;
       inlineOn = change.newValue !== false;
@@ -95,6 +103,13 @@ export default defineContentScript({
       switch (message.type) {
         case 'tk:probe':
           sendResponse(probe(context()));
+          return false;
+        case 'ys:layout':
+          sendResponse(
+            adapter
+              ? { ok: true, report: layoutReport(document, adapter.messageSelector, { host: location.hostname, version: browser.runtime.getManifest().version }) }
+              : { ok: false },
+          );
           return false;
         case 'tk:selection': {
           const markdown = selectionToMarkdown(window.getSelection());
@@ -123,10 +138,19 @@ export default defineContentScript({
           return false;
         case 'tk:capture':
           // Older turns load as you scroll up; bring them in first so the whole chat is saved.
-          (adapter ? loadWholeChat(document, { messageSelector: adapter.messageSelector }).catch(() => undefined) : Promise.resolve())
+          (adapter ? loadWholeChat(document, { messageSelector: adapter.messageSelector, isAtStart: adapter.isAtStart ? () => adapter.isAtStart!(document) : undefined }).catch(() => undefined) : Promise.resolve())
             .then(() => capture(context()))
             .then(
-            ({ conversation, complete, warnings }) => sendResponse({ ok: true, conversation, complete, warnings } satisfies CaptureResponse),
+            async ({ conversation, complete, warnings }) => {
+              // Keep the pictures too: the page's own session can read them, the reader later cannot.
+              const urls=imageLinks(conversation.messages);
+              const {images}=await fetchChatImages(urls).catch(()=>({images:[] as import('@yapshelf/core/images').CapturedImage[]}));
+              const missing=urls.slice(0,IMAGE_LIMITS.count).filter(url=>!images.some(img=>img.url===url));
+              const used=images.reduce((sum,img)=>sum+Math.ceil(img.data.length*.75),0);
+              images.push(...displayedPictures(document,missing,used));
+              const failed=urls.length-images.length;
+              sendResponse({ ok: true, conversation, complete, warnings, images, imagesFailed: failed } satisfies CaptureResponse);
+            },
             (error: unknown) => {
               const known = error instanceof CaptureError || error instanceof ValidationError;
               if (!known) console.error('YapShelf capture failed', error);

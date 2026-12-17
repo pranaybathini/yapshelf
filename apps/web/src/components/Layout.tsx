@@ -149,10 +149,21 @@ export function Layout({ children }: { children: ReactNode }) {
 /** A standard page opening: eyebrow, the page's one h1 and an introduction. */
 export function PageIntro({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
   return (
-    <div className="page-intro container">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1>{title}</h1>
-      {children && <div className="lede">{children}</div>}
+    <div className="page-hero">
+      <div className="page-hero__net" aria-hidden="true" />
+      <div className="page-intro container">
+        {eyebrow && (
+          <p className="eyebrow" data-hero-in>
+            {eyebrow}
+          </p>
+        )}
+        <h1 data-hero-in>{title}</h1>
+        {children && (
+          <div className="lede" data-hero-in>
+            {children}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

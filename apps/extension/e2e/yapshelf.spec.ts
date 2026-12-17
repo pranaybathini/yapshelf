@@ -53,7 +53,8 @@ test('creates a project from the popup and adds the chat to it', async ({ contex
 
   const library = await openLibrary();
   await openSection(library, 'Projects');
-  await library.getByRole('link', { name: /Python tips/ }).click();
+  await expect(library.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+  await library.getByRole('main').getByRole('link', { name: /Python tips/ }).click();
   await expect(library.getByRole('heading', { level: 1 })).toHaveText('Python tips');
   await library.getByRole('tab', { name: /^Conversations/ }).click();
   const panel = library.getByRole('tabpanel');
@@ -99,7 +100,7 @@ test('saves a selected passage as a decision and jumps back to it in the library
   await page.keyboard.press('Enter');
 
   const library = await openLibrary();
-  await openSection(library, 'All conversations');
+  await openSection(library, 'Library');
   await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
   // Narrow windows keep the side panel closed until it is asked for.
   const panelToggle = library.getByRole('button', { name: /highlights panel/ });

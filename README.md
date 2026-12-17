@@ -182,13 +182,13 @@ Unit and integration tests (Vitest), from the last run of `pnpm test` (all passi
 
 | Package | Tests |
 | --- | --- |
-| `@yapshelf/core` | 133 |
-| `@yapshelf/ui` | 196 |
-| `@yapshelf/workspace` | 46 |
-| `@yapshelf/extension` | 63 |
+| `@yapshelf/core` | 245 |
+| `@yapshelf/ui` | 367 |
+| `@yapshelf/workspace` | 106 |
+| `@yapshelf/extension` | 95 |
 | `@yapshelf/web` | 73 |
 | `@yapshelf/mcp` | 48 |
-| **Total** | **559** |
+| **Total** | **934** |
 
 Playwright suites live in `apps/extension/e2e` (the built extension in Chromium, against recorded
 ChatGPT and Claude pages) and `apps/web/e2e` (the built website). Run them locally:

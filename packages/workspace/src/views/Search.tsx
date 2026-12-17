@@ -1,7 +1,10 @@
-import { Button, EmptyState, Input, PageHeader, Select } from '@yapshelf/ui';
+import {narrowHits, scopes, type Scope} from '@yapshelf/core/search-refine';
+import {useMeaning} from '../data/useMeaning';
+import { Button, Dialog, EmptyState, Input, PageHeader, Select } from '@yapshelf/ui';
 import { PROVIDERS, type Provider } from '@yapshelf/core/schema';
-import { Bookmark, Search as SearchIcon, X } from 'lucide-react';
+import { Bookmark, PanelRightOpen, Search as SearchIcon, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { ResultPreview } from '../components/ResultPreview';
 import { HighlightTerms, ProviderAvatar } from '../components/common';
 import { useLibrary, useSearchIndexHolder } from '../context';
 import { SEARCH_ADAPTER, SEARCH_KINDS, type LibraryHit } from '../data/search-adapter';
@@ -15,12 +18,17 @@ const LIMIT = 50;
 export function SearchView({ query }: { query: string }) {
   const library = useLibrary();
   const input = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState('');
+  const [sheet, setSheet] = useState(false);
   const [text, setText] = useState(query);
   const [provider, setProvider] = useState<'' | Provider>('');
   const [projectId, setProjectId] = useState('');
   const deferred = useDeferredValue(text);
   const saved = useSavedSearches();
-  const current = { query: text, provider: provider || undefined, projectId: projectId || undefined };
+  const [semantic,setSemantic]=useState(false);
+  const [filter,setFilter]=useState<Scope>('All results');
+  const [limit,setLimit]=useState(LIMIT);
+  const current = { semantic,filter,query: text, provider: provider || undefined, projectId: projectId || undefined };
 
   useEffect(() => {
     input.current?.focus();
@@ -41,16 +49,23 @@ export function SearchView({ query }: { query: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, library.conversations, library.items, library.projectConversations]);
+  const meaning=useMeaning(semantic,library,deferred,provider,projectId,Number.MAX_SAFE_INTEGER);
   const result = useMemo(
-    () => (deferred.trim() && built > 0 ? index.search(deferred, { provider: provider || undefined, projectId: projectId || undefined, limit: LIMIT }) : undefined),
-    // `built` re-runs the search once the index has caught up with the library.
-    [index, built, deferred, provider, projectId],
+    () => {
+      if(!deferred.trim())return;
+      const raw=semantic?meaning.result:built?index.search(deferred,{provider:provider||undefined,projectId:projectId||undefined,limit:Number.MAX_SAFE_INTEGER}):undefined;
+      if(!raw)return;
+      const hits=narrowHits(raw.hits,filter,library.conversationsById,library.items);
+      return {hits:hits.slice(0,limit),total:hits.length};
+    },[semantic,meaning.result,index,built,deferred,provider,projectId,filter,library,limit],
   );
 
   const scope = SEARCH_ADAPTER === 'conversation-fallback' ? 'Searching conversation titles and text.' : 'Searching conversations, messages and knowledge.';
 
+  const keyOf = (hit: LibraryHit) => JSON.stringify([hit.kind, hit.id]);
+  const currentHit = result?.hits.find((h) => keyOf(h) === selected) ?? result?.hits[0];
   return (
-    <div className="ys-page ys-page--narrow">
+    <div className="ys-page ys-search-desk">
       <PageHeader eyebrow="Search" title="Search your library" />
       <form
         role="search"
@@ -66,10 +81,19 @@ export function SearchView({ query }: { query: string }) {
           label="Search"
           hideLabel
           type="search"
-          placeholder="Search everything"
+          placeholder='Search chats and knowledge, or use "exact phrases"'
           value={text}
-          hint={scope}
-          onChange={(e) => setText(e.target.value)}
+          hint={semantic?"Meaning search learns related words from your local library.":scope}
+          onKeyDown={(e) => {
+            if(e.key==='Enter'&&currentHit&&!e.nativeEvent.isComposing){e.preventDefault();location.hash=hitHref(currentHit);return}
+            if (!result?.hits.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+            e.preventDefault();
+            const index = currentHit ? result.hits.indexOf(currentHit) : -1;
+            const next = result.hits[Math.max(0, Math.min(result.hits.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))]!;
+            setSelected(keyOf(next));
+            if (matchMedia('(max-width: 960px)').matches) setSheet(true);
+          }}
+          onChange={(e) => {setText(e.target.value);setLimit(LIMIT);setSelected('')}}
         />
         <div className="ys-filters__row">
           <Select
@@ -89,7 +113,11 @@ export function SearchView({ query }: { query: string }) {
         </div>
       </form>
 
+      <div className="ys-query-scope" role="group" aria-label="Filter results">
+        {scopes.filter(s=>!semantic||s!=='Titles').map(s=><button type="button" key={s} aria-pressed={filter===s} onClick={()=>{setFilter(s);setLimit(LIMIT);setSelected('')}}>{s}</button>)}
+      </div>
       <div className="ys-saved">
+        <Button size="sm" aria-pressed={semantic} variant={semantic?'primary':'secondary'} onClick={()=>{if(filter==='Titles')setFilter('All results');setSemantic(!semantic)}}>Search by meaning</Button>
         <Button
           size="sm"
           variant="secondary"
@@ -102,7 +130,7 @@ export function SearchView({ query }: { query: string }) {
         {saved.length ? (
           <ul className="ys-saved__list" aria-label="Saved searches (on this device)">
             {saved.map((q) => {
-              const label = [q.query, q.provider ? providerLabel(q.provider) : '', q.projectId ? library.projects.find((p) => p.id === q.projectId)?.name ?? '' : ''].filter(Boolean).join(' · ');
+              const label = [q.query,q.semantic?'Meaning':'',q.filter&&q.filter!=='All results'?q.filter:'', q.provider ? providerLabel(q.provider) : '', q.projectId ? library.projects.find((p) => p.id === q.projectId)?.name ?? '' : ''].filter(Boolean).join(' · ');
               return (
                 <li key={q.id}>
                   <button
@@ -110,6 +138,7 @@ export function SearchView({ query }: { query: string }) {
                     className="ys-saved__use"
                     onClick={() => {
                       setText(q.query);
+                      setFilter(scopes.find(s=>s===q.filter)??'All results');setSemantic(q.semantic===true);
                       setProvider(q.provider ?? '');
                       setProjectId(q.projectId ?? '');
                       navigate({ name: 'search', q: q.query }, { replace: true });
@@ -128,19 +157,25 @@ export function SearchView({ query }: { query: string }) {
       </div>
 
       <div aria-live="polite" className="ys-search-count">
-        {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > LIMIT ? `, showing the first ${LIMIT}` : ''}` : '') : ''}
+        {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > limit ? `, showing the first ${limit}` : ''}` : '') : ''}
       </div>
 
-      {!result && deferred.trim() && built === 0 ? (
+      {semantic && meaning.failed ? (
+        <p role="alert">Could not start the local meaning index. Switch off meaning search to use text search.</p>
+      ) : !result && deferred.trim() && (semantic || built === 0) ? (
         <p className="ys-muted" role="status">
           Getting your library ready to search…
         </p>
       ) : !result ? (
         <EmptyState icon={<SearchIcon />} title="Find anything you saved" description={`Type to search. ${SEARCH_KINDS.length < 3 ? 'Knowledge items are listed in Knowledge.' : ''}`} />
       ) : result.hits.length ? (
-        <ol className="ys-results">
+        <div className="ys-search-spread"><ol className="ys-results">
           {result.hits.map((hit) => (
-            <li key={`${hit.kind}:${hit.id}`}>
+            <li key={keyOf(hit)} className={hit === currentHit ? 'is-previewed' : undefined}>
+              <button className="ys-preview-toggle" type="button" aria-label={`Preview ${hit.title}`} aria-pressed={hit === currentHit} onClick={() => {
+                setSelected(keyOf(hit));
+                if (matchMedia('(max-width: 960px)').matches) setSheet(true);
+              }}><PanelRightOpen /></button>
               <a className="ys-result" href={hitHref(hit)}>
                 <span className="ys-result__head">
                   {hit.provider ? <ProviderAvatar provider={hit.provider} /> : null}
@@ -157,9 +192,13 @@ export function SearchView({ query }: { query: string }) {
               </a>
             </li>
           ))}
+          {result.total>limit&&<li><Button onClick={()=>setLimit(limit+LIMIT)}>Show more results</Button></li>}
         </ol>
+        {currentHit && <aside className="ys-search-preview" aria-label="Reading preview"><ResultPreview hit={currentHit} /></aside>}
+        {sheet && currentHit && <Dialog open onClose={() => setSheet(false)} title="Reading preview" className="ys-preview-sheet"><ResultPreview hit={currentHit} /></Dialog>}
+        </div>
       ) : (
-        <EmptyState title="No results" description="Try fewer or different words. Search matches word beginnings and small typos." />
+        <EmptyState title="No results" description={semantic?"Try a related topic or switch back to text search.":"Try fewer or different words. Search matches word beginnings and small typos."} />
       )}
     </div>
   );

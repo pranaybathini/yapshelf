@@ -21,9 +21,9 @@ import {
 
 /** Swatches shown in the previews. They mirror tokens.css so a preview matches the real theme. */
 const PREVIEW: Record<Exclude<ThemeChoice, 'system'>, { bg: string; side: string; surface: string; text: string; muted: string; line: string; accent: string }> = {
-  paper: { bg: '#F8F7F3', side: '#F1F0EA', surface: '#FFFFFF', text: '#252525', muted: '#77746D', line: '#E8E6DF', accent: '#A18A67' },
-  light: { bg: '#FFFFFF', side: '#F7F8FA', surface: '#FFFFFF', text: '#202124', muted: '#777B84', line: '#E9EBEF', accent: '#64748B' },
-  midnight: { bg: '#17191F', side: '#20232B', surface: '#20232B', text: '#F0F0F2', muted: '#A5A5B5', line: '#30343D', accent: '#A99BCB' },
+  paper: { bg: '#F4F2EA', side: '#EBE8DD', surface: '#FFFEFB', text: '#1A1C21', muted: '#777A86', line: '#E0DCCF', accent: '#2F63AD' },
+  light: { bg: '#FFFFFF', side: '#F7F8FA', surface: '#FFFFFF', text: '#202124', muted: '#777B84', line: '#E9EBEF', accent: '#2F63AD' },
+  midnight: { bg: '#0F1318', side: '#171C24', surface: '#171C24', text: '#ECEFF4', muted: '#9FA8B8', line: '#262D38', accent: '#7FB0EA' },
   sepia: { bg: '#F1E8D8', side: '#E8DDCA', surface: '#FCF5E9', text: '#41382D', muted: '#847766', line: '#DED1BB', accent: '#987B55' },
 };
 
@@ -126,23 +126,25 @@ function Toggle({ label, description, checked, onChange }: { label: string; desc
 }
 
 const ACCENT_SWATCH: Record<AccentChoice, string> = {
-  auto: 'conic-gradient(#a18a67 0 25%, #64748b 0 50%, #a99bcb 0 75%, #987b55 0)',
+  auto: 'conic-gradient(#2f63ad 0 25%, #7fb0ea 0 50%, #987b55 0 75%, #2b7a5c 0)',
   neutral: '#7b7e86',
-  blue: '#4f7cc4',
+  blue: '#2f63ad',
   violet: '#8b72c9',
-  bronze: '#b0804a',
+  bronze: '#9a6c38',
   rose: '#c2607a',
 };
 const ACCENT_LABEL: Record<AccentChoice, string> = { auto: 'Theme default', neutral: 'Neutral', blue: 'Blue', violet: 'Violet', bronze: 'Bronze', rose: 'Rose' };
 
 const UI_FONT_OPTIONS: Option<UiFont>[] = [
+  { value: 'figtree', label: 'Figtree', hint: 'Friendly and clear', sample: 'var(--ys-font-figtree)' },
   { value: 'inter', label: 'Inter', hint: 'Neutral and crisp', sample: 'var(--ys-font-inter)' },
   { value: 'geist', label: 'Geist', hint: 'Modern, a little sharper', sample: 'var(--ys-font-geist)' },
   { value: 'serif', label: 'Source Serif 4', hint: 'Editorial throughout', sample: 'var(--ys-font-serif)' },
   { value: 'system', label: 'System font', hint: 'Your device’s own', sample: 'var(--ys-font-system)' },
 ];
 const READ_FONT_OPTIONS: Option<ReadFont>[] = [
-  { value: 'serif', label: 'Source Serif 4', hint: 'Like a printed article', sample: 'var(--ys-font-serif)' },
+  { value: 'serif', label: 'Source Serif 4', hint: 'Like a printed book', sample: 'var(--ys-font-serif)' },
+  { value: 'figtree', label: 'Figtree', sample: 'var(--ys-font-figtree)' },
   { value: 'inter', label: 'Inter', sample: 'var(--ys-font-inter)' },
   { value: 'geist', label: 'Geist', sample: 'var(--ys-font-geist)' },
   { value: 'system', label: 'System font', sample: 'var(--ys-font-system)' },
@@ -188,7 +190,7 @@ export function AppearanceSettings(): ReactNode {
               <span className="ys-theme-card__frame">{t === 'system' ? <SystemThumb /> : <ThemeThumb theme={t} />}</span>
               <span className="ys-theme-card__label">{THEME_LABELS[t]}</span>
               <span className="ys-chip__hint">
-                {t === 'system' ? 'Warm Paper by day, Midnight by night' : t === 'paper' ? 'The default' : t === 'light' ? 'Clean and cool' : t === 'midnight' ? 'Soft dark, easy on the eyes' : 'Warm and low glare'}
+                {t === 'system' ? 'Paper by day, Midnight by night' : t === 'paper' ? 'The default' : t === 'light' ? 'Clean and bright' : t === 'midnight' ? 'Soft dark, easy on the eyes' : 'Warm and low glare'}
               </span>
             </label>
           ))}
@@ -217,7 +219,7 @@ export function AppearanceSettings(): ReactNode {
 
       <div className="ys-appearance__group">
         <h3 className="ys-appearance__legend">Layout</h3>
-        <Toggle label="Collapse the sidebar" description="Icons only, with names in tooltips. Also Ctrl/⌘ B." checked={a.sidebarCollapsed} onChange={(sidebarCollapsed) => patch({ sidebarCollapsed })} />
+        <Toggle label="Collapse the sidebar" description="Hide the sidebar on desktop. Use the top bar or Ctrl/⌘ B to bring it back." checked={a.sidebarCollapsed} onChange={(sidebarCollapsed) => patch({ sidebarCollapsed })} />
         <Toggle label="Show the side panel in the reader" description="Contents, highlights and notes beside a conversation. It hides itself on narrow screens." checked={a.contextPanel} onChange={(contextPanel) => patch({ contextPanel })} />
       </div>
 

@@ -10,7 +10,7 @@ export const RECENT_LIMIT = 12;
 
 interface LocalState {
   /** Newest first. */
-  recent: readonly { id: string; at: number }[];
+  recent: readonly { id: string; at: number; messageId?: string }[];
 }
 
 function load(): LocalState {
@@ -19,7 +19,7 @@ function load(): LocalState {
     return {
       recent: Array.isArray(rec)
         ? rec
-            .filter((x): x is { id: string; at: number } => !!x && typeof x.id === 'string' && typeof x.at === 'number')
+            .filter((x): x is { id: string; at: number; messageId?: string } => !!x && typeof x.id === 'string' && typeof x.at === 'number')
             .slice(0, RECENT_LIMIT)
         : [],
     };
@@ -42,10 +42,12 @@ function commit(next: LocalState): void {
   listeners.forEach((l) => l());
 }
 
-export function noteOpened(id: string, at = Date.now()): void {
+export function noteOpened(id: string, at = Date.now(), messageId?: string): void {
   const s = get();
-  if (s.recent[0]?.id === id) return;
-  commit({ ...s, recent: [{ id, at }, ...s.recent.filter((r) => r.id !== id)].slice(0, RECENT_LIMIT) });
+  const last = s.recent.find((r) => r.id === id);
+  const passage = messageId ?? last?.messageId;
+  if (s.recent[0]?.id === id && passage === last?.messageId) return;
+  commit({ ...s, recent: [{ id, at, messageId: passage }, ...s.recent.filter((r) => r.id !== id)].slice(0, RECENT_LIMIT) });
 }
 
 export function resetLocalState(): void {

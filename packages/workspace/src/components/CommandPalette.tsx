@@ -2,6 +2,7 @@ import { Dialog, Kbd } from '@yapshelf/ui';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLibrary } from '../context';
 import { conversationTime } from '../data/store';
+import { Search } from 'lucide-react';
 import { navigate } from '../router';
 
 export interface PaletteCommand {
@@ -55,8 +56,18 @@ function PaletteDialog({ onClose, commands }: { onClose: () => void; commands: P
             run: () => navigate({ name: 'conversations', id: c.id }),
           }))
       : [];
-    return [...own, ...chats];
-  }, [commands, library.conversations, query]);
+    const q = query.trim();
+    const prompts:PaletteCommand[]=q?library.prompts.filter(p=>matchesQuery([p.title,p.body,...p.tags??[]].join(' '),q)).slice(0,4).map(p=>({
+      id:'prompt:'+p.id,group:'Prompts',label:p.title,run:()=>navigate({name:'prompts',id:p.id})
+    })):[];
+    const projects:PaletteCommand[]=q?library.projects.filter(p=>!p.archivedAt&&matchesQuery(p.name,q)).slice(0,3).map(p=>({
+      id:'project:'+p.id,group:'Projects',label:p.name,run:()=>navigate({name:'project',id:p.id,tab:'overview'})
+    })):[];
+    const full: PaletteCommand[] = q
+      ? [{ id: 'search:all', group: 'Search', label: `Search all text for “${q}”`, hint: 'Every message', icon: <Search />, run: () => navigate({ name: 'search', q }) }]
+      : [];
+    return [...own, ...chats,...projects,...prompts, ...full];
+  }, [commands, library.conversations,library.projects,library.prompts, query]);
 
   const index = Math.min(active, Math.max(entries.length - 1, 0));
   const choose = (entry: PaletteCommand | undefined) => {
@@ -94,8 +105,8 @@ function PaletteDialog({ onClose, commands }: { onClose: () => void; commands: P
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={entries.length ? `${listId}-${index}` : undefined}
-          aria-label="Type a command or search your conversations"
-          placeholder="Type a command or search conversations…"
+          aria-label="Search everything, or type a command"
+          placeholder="Search everything, or type a command…"
           value={query}
           onChange={(e) => {
             setQuery(e.currentTarget.value);

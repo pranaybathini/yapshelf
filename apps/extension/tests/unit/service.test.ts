@@ -1,7 +1,7 @@
 import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import { parseClaudeExport } from '@yapshelf/core/import/claude';
 import type { ContentRequest } from '../../src/core/protocol';
-import { probeTab, saveSelection, saveTab, type ServiceDeps } from '../../src/core/service';
+import { handlePageRequest, probeTab, saveSelection, saveTab, type ServiceDeps } from '../../src/core/service';
 import { claudeExport } from '@yapshelf/core/testing/data';
 
 const conversation = parseClaudeExport(claudeExport, 1).conversations[0]!;
@@ -92,4 +92,27 @@ describe('saving a selection as a clip', () => {
     expect(await saveSelection(d, 1, '  plain words  ')).toMatchObject({ ok: true, title: 'plain words' });
     expect(await saveSelection(d, 1, '   ')).toMatchObject({ ok: false, error: 'Select some text first.' });
   });
+});
+
+describe('when the page cannot be read', () => {
+  it('saves the selected text as a clip from the popup, without reading the chat', async () => {
+    const d = deps({
+      reply: (m) => (m.type === 'tk:selection' ? { ok: true, markdown: 'The part I wanted', title: 'T', url: `https://claude.ai/chat/${conversation.sourceId}` } : { ok: false, error: 'No messages were found on this page.' }),
+    });
+    expect(await handlePageRequest(d, { type: 'ys:clip-tab', tabId: 1 })).toMatchObject({ ok: true, messageCount: 1 });
+    expect(await d.repo.count()).toBe(1);
+  });
+
+  it('hands back a layout report from the page, and says so when the page cannot give one', async () => {
+    const ok = deps({ reply: (m) => (m.type === 'ys:layout' ? { ok: true, report: 'main\n  div' } : null) });
+    expect(await handlePageRequest(ok, { type: 'ys:layout-report', tabId: 1 })).toEqual({ ok: true, report: 'main\n  div' });
+    expect(await handlePageRequest(deps(), { type: 'ys:layout-report', tabId: 1 })).toMatchObject({ ok: false, error: expect.stringMatching(/Reload the page/) });
+  });
+});
+
+it.each([true,false])('respects the automatic project filing preference (%s)', async enabled=>{
+ const d=deps({autoFile:async()=>enabled,reply:()=>({ok:true,conversation:{...conversation,title:'Alpine trail planning'}})});
+ const project=await d.repo.createProject({name:'Alpine trail'});
+ expect(await saveTab(d,1)).toMatchObject({ok:true,status:'added'});
+ expect(await d.repo.projectIdsFor(conversation.id)).toEqual(enabled?[project.id]:[]);
 });

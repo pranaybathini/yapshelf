@@ -43,7 +43,7 @@ describe('migration from version 4', () => {
     old.close();
     const db = new YapShelfDB(name);
     const repo = new Repository(db);
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(8);
     expect((await repo.listFolders()).map((f) => f.name)).toEqual(['Keep me']);
     expect(await repo.listPrompts()).toEqual([]);
   });

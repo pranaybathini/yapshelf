@@ -4,12 +4,13 @@
  * (see docs/architecture/agent-ownership.md). Keep every existing name so all surfaces
  * stay in step; new tokens may be added.
  *
- * Direction: an editorial knowledge library. Soft neutral paper surfaces, quiet ink, one
- * restrained accent, hairline separators, a serif for titles and reading, Inter for the
- * interface. Content first, interface second. No gradients, no glass, no neon.
+ * Direction: a reference-book shelf, after the banded paperbacks of Tschichold's Penguin series.
+ * Cool paper, black ink, one Pelican-blue accent, hairline rules, and colour kept for meaning:
+ * a coloured spine for each source and each kind of knowledge. Fraunces for titles, Source Serif 4
+ * for reading, Figtree for the interface. Content first. No gradients, no glass, no neon.
  *
  * Themes (set with `data-ys-theme` on the root element):
- *   paper     Warm Paper, the default
+ *   paper     Paper, the default
  *   light     Minimal Light
  *   midnight  Midnight (the old value `dark` is an alias)
  *   sepia     Sepia Reading
@@ -34,24 +35,24 @@
   color-scheme: light;
 
   /* Surfaces: --ys-bg is the page, --ys-surface the reading surface, -2 and -3 recessed. */
-  --ys-bg: #f8f7f3;
-  --ys-surface: #ffffff;
-  --ys-surface-2: #f1f0ea;
-  --ys-surface-3: #e6e3d9;
-  --ys-border: #e8e6df;
-  --ys-border-strong: #d6d3c7;
+  --ys-bg: #f4f2ea;
+  --ys-surface: #fffefb;
+  --ys-surface-2: #ebe8dd;
+  --ys-surface-3: #dedacb;
+  --ys-border: #e0dccf;
+  --ys-border-strong: #c9c4b2;
   /* Borders of form controls: 3:1 against surfaces (WCAG 1.4.11). */
-  --ys-control-border: #857f70;
+  --ys-control-border: #7d7868;
 
   /* Text */
-  --ys-text: #252525;
-  --ys-text-2: #55524b;
-  --ys-text-3: #6b6861;
+  --ys-text: #1a1c21;
+  --ys-text-2: #474a53;
+  --ys-text-3: #5d606c;
 
-  /* Accent */
-  --ys-accent-base: #a18a67;
-  --ys-accent-mix: 62%;
-  --ys-accent-mix-hover: 45%;
+  /* Accent: Pelican blue */
+  --ys-accent-base: #2f63ad;
+  --ys-accent-mix: 70%;
+  --ys-accent-mix-hover: 48%;
   --ys-accent: color-mix(in srgb, var(--ys-accent-base) var(--ys-accent-mix), var(--ys-text));
   --ys-accent-hover: color-mix(in srgb, var(--ys-accent-base) var(--ys-accent-mix-hover), var(--ys-text));
   --ys-accent-text: #ffffff;
@@ -73,38 +74,46 @@
   /* Project colours (Project['color']) */
   --ys-project-ink: #3d3a35;
   --ys-project-moss: #4d6b3c;
-  --ys-project-clay: #a2553a;
+  --ys-project-clay: #8f4529;
   --ys-project-sky: #3b6a8f;
   --ys-project-plum: #74466f;
   --ys-project-sand: #7a5f30;
 
+  /* Source spines: one colour for where a conversation came from. */
+  --ys-src-chatgpt: #2b7a5c;
+  --ys-src-claude: #c4622d;
+  --ys-src-claude-code: #3a3f4b;
+  --ys-src-other: #7a7568;
+
   /* Status */
   --ys-danger: #b42318;
   --ys-danger-soft: #fbeae8;
-  --ys-ok: #1f7a4a;
+  --ys-ok: #1a6e42;
   --ys-warn: #855800;
   --ys-warn-soft: #f8efd6;
 
   /* Type. Fonts are bundled by fonts.css (optional); system stacks follow. */
+  --ys-font-figtree: 'Figtree Variable', 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ys-font-fraunces: 'Fraunces Variable', 'Fraunces', 'Source Serif 4 Variable', 'Iowan Old Style', Georgia, serif;
   --ys-font-inter: 'Inter Variable', 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ys-font-geist: 'Geist Variable', 'Geist', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ys-font-serif: 'Source Serif 4 Variable', 'Source Serif 4', 'Iowan Old Style', 'Charter', 'Palatino Linotype', Georgia, serif;
   --ys-font-system: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --ys-font: var(--ys-font-inter);
-  --ys-font-display: var(--ys-font-serif);
+  --ys-font: var(--ys-font-figtree);
+  --ys-font-display: var(--ys-font-fraunces);
   --ys-font-reading: var(--ys-font-serif);
   --ys-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --ys-text-xs: 12px;
   --ys-text-sm: 13px;
-  --ys-text-md: 14px;
-  --ys-text-lg: 16px;
-  --ys-text-xl: 20px;
-  --ys-text-2xl: 30px;
+  --ys-text-md: 15px;
+  --ys-text-lg: 17px;
+  --ys-text-xl: 22px;
+  --ys-text-2xl: 32px;
   --ys-text-3xl: 44px;
   --ys-text-4xl: 60px;
   --ys-leading: 1.5;
   --ys-leading-reading: 1.7;
-  --ys-tracking-title: -0.022em;
+  --ys-tracking-title: -0.02em;
 
   /* Reading density (conversation text) */
   --ys-read-size: 17px;
@@ -124,17 +133,17 @@
 
   /* Layout */
   --ys-reading-width: 720px;
-  --ys-sidebar-width: 244px;
+  --ys-sidebar-width: 232px;
   --ys-list-width: 380px;
 
   /* Shape and depth */
-  --ys-radius-sm: 6px;
-  --ys-radius: 8px;
-  --ys-radius-lg: 12px;
-  --ys-shadow-1: 0 1px 2px rgb(60 50 30 / 6%);
-  --ys-shadow-2: 0 14px 36px rgb(60 50 30 / 12%), 0 2px 6px rgb(60 50 30 / 6%);
+  --ys-radius-sm: 4px;
+  --ys-radius: 6px;
+  --ys-radius-lg: 10px;
+  --ys-shadow-1: 0 1px 2px rgb(30 35 50 / 7%);
+  --ys-shadow-2: 0 14px 36px rgb(30 35 50 / 14%), 0 2px 6px rgb(30 35 50 / 7%);
   --ys-focus: 0 0 0 3px color-mix(in srgb, var(--ys-accent) 38%, transparent);
-  --ys-scrim: rgb(37 33 25 / 32%);
+  --ys-scrim: rgb(24 28 38 / 36%);
 
   /* Code blocks (soft) */
   --ys-code-bg: var(--ys-surface-2);
@@ -165,7 +174,7 @@
   --ys-text: #202124;
   --ys-text-2: #4f535b;
   --ys-text-3: #656a74;
-  --ys-accent-base: #64748b;
+  --ys-accent-base: #2f63ad;
   --ys-accent-text: #ffffff;
   --ys-mark: #fbe9b0;
   --ys-warn-soft: #fbf1d9;
@@ -222,18 +231,22 @@
 :root[data-ys-theme='midnight'],
 :root[data-ys-theme='dark'] {
   color-scheme: dark;
-  --ys-bg: #17191f;
-  --ys-surface: #20232b;
-  --ys-surface-2: #20232b;
-  --ys-surface-3: #2b2f39;
-  --ys-border: #30343d;
-  --ys-border-strong: #404552;
-  --ys-control-border: #7c8292;
-  --ys-text: #f0f0f2;
-  --ys-text-2: #c5c5d0;
-  --ys-text-3: #a5a5b5;
-  --ys-accent-base: #a99bcb;
-  --ys-accent-text: #17141f;
+  --ys-src-chatgpt: #5fc29b;
+  --ys-src-claude: #ee9a6a;
+  --ys-src-claude-code: #b3b9c7;
+  --ys-src-other: #a5a89d;
+  --ys-bg: #0f1318;
+  --ys-surface: #171c24;
+  --ys-surface-2: #171c24;
+  --ys-surface-3: #222934;
+  --ys-border: #262d38;
+  --ys-border-strong: #343d4b;
+  --ys-control-border: #7a8497;
+  --ys-text: #eceff4;
+  --ys-text-2: #c3c9d4;
+  --ys-text-3: #9fa8b8;
+  --ys-accent-base: #7fb0ea;
+  --ys-accent-text: #0a1422;
   --ys-decision: #6fd0c4;
   --ys-idea: #e0b05c;
   --ys-question: #93aee6;
@@ -258,7 +271,7 @@
   --ys-shadow-1: 0 1px 2px rgb(0 0 0 / 35%);
   --ys-shadow-2: 0 14px 36px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%);
   --ys-scrim: rgb(5 6 10 / 58%);
-  --ys-code-bg: #15171c;
+  --ys-code-bg: #0b0f14;
   --ys-syn-keyword: #d19ad9;
   --ys-syn-string: #8fd1a4;
   --ys-syn-number: #e6a07d;
@@ -269,18 +282,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-ys-theme]) {
     color-scheme: dark;
-    --ys-bg: #17191f;
-    --ys-surface: #20232b;
-    --ys-surface-2: #20232b;
-    --ys-surface-3: #2b2f39;
-    --ys-border: #30343d;
-    --ys-border-strong: #404552;
-    --ys-control-border: #7c8292;
-    --ys-text: #f0f0f2;
-    --ys-text-2: #c5c5d0;
-    --ys-text-3: #a5a5b5;
-    --ys-accent-base: #a99bcb;
-    --ys-accent-text: #17141f;
+    --ys-src-chatgpt: #5fc29b;
+    --ys-src-claude: #ee9a6a;
+    --ys-src-claude-code: #b3b9c7;
+    --ys-src-other: #a5a89d;
+    --ys-bg: #0f1318;
+    --ys-surface: #171c24;
+    --ys-surface-2: #171c24;
+    --ys-surface-3: #222934;
+    --ys-border: #262d38;
+    --ys-border-strong: #343d4b;
+    --ys-control-border: #7a8497;
+    --ys-text: #eceff4;
+    --ys-text-2: #c3c9d4;
+    --ys-text-3: #9fa8b8;
+    --ys-accent-base: #7fb0ea;
+    --ys-accent-text: #0a1422;
     --ys-decision: #6fd0c4;
     --ys-idea: #e0b05c;
     --ys-question: #93aee6;
@@ -305,7 +322,7 @@
     --ys-shadow-1: 0 1px 2px rgb(0 0 0 / 35%);
     --ys-shadow-2: 0 14px 36px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%);
     --ys-scrim: rgb(5 6 10 / 58%);
-    --ys-code-bg: #15171c;
+    --ys-code-bg: #0b0f14;
     --ys-syn-keyword: #d19ad9;
     --ys-syn-string: #8fd1a4;
     --ys-syn-number: #e6a07d;
@@ -316,15 +333,17 @@
 
 /* Accent choices. The theme's own accent is the default. */
 :root[data-ys-accent='neutral'] { --ys-accent-base: #7b7e86; }
-:root[data-ys-accent='blue'] { --ys-accent-base: #4f7cc4; }
+:root[data-ys-accent='blue'] { --ys-accent-base: #2f63ad; }
 :root[data-ys-accent='violet'] { --ys-accent-base: #8b72c9; }
-:root[data-ys-accent='bronze'] { --ys-accent-base: #b0804a; }
+:root[data-ys-accent='bronze'] { --ys-accent-base: #9a6c38; }
 :root[data-ys-accent='rose'] { --ys-accent-base: #c2607a; }
 
 /* Interface and reading fonts */
+:root[data-ys-font='inter'] { --ys-font: var(--ys-font-inter); }
 :root[data-ys-font='geist'] { --ys-font: var(--ys-font-geist); }
 :root[data-ys-font='serif'] { --ys-font: var(--ys-font-serif); }
 :root[data-ys-font='system'] { --ys-font: var(--ys-font-system); }
+:root[data-ys-read-font='figtree'] { --ys-font-reading: var(--ys-font-figtree); }
 :root[data-ys-read-font='inter'] { --ys-font-reading: var(--ys-font-inter); }
 :root[data-ys-read-font='geist'] { --ys-font-reading: var(--ys-font-geist); }
 :root[data-ys-read-font='system'] { --ys-font-reading: var(--ys-font-system); }

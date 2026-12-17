@@ -418,3 +418,19 @@ export function layoutGraph(graph: KnowledgeGraph, opts: { steps?: number; width
   }
   return graph.nodes.map((node, i) => ({ id: node.id, x: Math.round(x[i]! * 10) / 10, y: Math.round(y[i]! * 10) / 10 }));
 }
+
+/** Words present in both chats. Prioritize the topic's terms and then the titles. */
+export function sharedTerms(
+  left: LibrarySnapshot['conversations'][number],
+  right: LibrarySnapshot['conversations'][number],
+  topic: readonly string[] = [],
+): string[] {
+  const a = new Set(termsFor(left, 30_000).terms);
+  const b = new Set(termsFor(right, 30_000).terms);
+  const matches: string[] = [];
+  for (const word of new Set([...topic, ...a])) {
+    if (a.has(word) && b.has(word)) matches.push(word);
+    if (matches.length === 3) break;
+  }
+  return matches;
+}

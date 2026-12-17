@@ -1,7 +1,13 @@
-import { claudeConversationToModel, currentBranch, type ClaudeConversation } from '@yapshelf/core/import/claude';
+import {
+  claudeConversationToModel,
+  currentBranch,
+  renderClaudeContent,
+  type ClaudeConversation,
+} from '@yapshelf/core/import/claude';
 import { cleanTitle, conversationId, type Conversation, type Message } from '@yapshelf/core/schema';
-import { firstLine, outermost, plainText, stripTitleSuffix } from './dom';
-import { elementToMarkdown } from './html-to-markdown';
+import { firstLine, outermost, stripTitleSuffix } from './dom';
+import { turnMarkdown } from './html-to-markdown';
+import { APPROXIMATE_WARNING, structuralMessages } from './structure';
 import { CaptureError, type PageContext, type ProviderAdapter, type StrategyResult } from './types';
 
 /**
@@ -50,9 +56,11 @@ function organizationIds(data: unknown): string[] {
       !!o && typeof o === 'object' && typeof (o as { uuid?: unknown }).uuid === 'string',
   );
   // Organizations with chat first; the order is otherwise the server's.
-  const withChat = (o: { capabilities?: unknown }) =>
-    Array.isArray(o.capabilities) && o.capabilities.includes('chat') ? 0 : 1;
-  return [...orgs].sort((a, b) => withChat(a) - withChat(b)).map((o) => o.uuid).slice(0, 10);
+  const withChat = (o: { capabilities?: unknown }) => (Array.isArray(o.capabilities) && o.capabilities.includes('chat') ? 0 : 1);
+  return [...orgs]
+    .sort((a, b) => withChat(a) - withChat(b))
+    .map((o) => o.uuid)
+    .slice(0, 10);
 }
 
 const UUID = /^[0-9a-fA-F-]{36}$/;
@@ -94,6 +102,36 @@ async function fromPageData(ctx: PageContext): Promise<StrategyResult | null> {
     if (!data || typeof data !== 'object') continue;
     const raw = data as ClaudeConversation;
     if (raw.uuid !== sourceId) continue;
+    if (!Array.isArray(raw.chat_messages)) continue;
+    // Attach rendered sources before parsing so an image-only turn keeps its UUID.
+    const branch = currentBranch(raw.chat_messages, raw.current_leaf_message_uuid ?? undefined);
+    const turns = outermost(Array.from(ctx.document.querySelectorAll(SELECTORS.user + ', ' + SELECTORS.assistant)));
+    const aligned =
+      branch.length === turns.length &&
+      turns.every((el, i) => branch[i]?.sender === (el.matches(SELECTORS.user) ? 'human' : 'assistant'));
+    for (const [i, el] of turns.entries()) {
+      if (!el.querySelector('a[href],img')) continue;
+      const user = el.matches(SELECTORS.user);
+      const id = el.getAttribute('data-message-id') ?? el.closest('[data-message-uuid]')?.getAttribute('data-message-uuid');
+      const msg = id ? branch.find((m) => m.uuid === id) : aligned ? branch[i] : undefined;
+      if (!msg || msg.sender !== (user ? 'human' : 'assistant')) continue;
+      const md = turnMarkdown(el, ctx.url.href, user);
+      const original = renderClaudeContent(msg);
+      const links = new Map<string, string>();
+      for (const match of md.matchAll(/!?\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g)) {
+        if (!original.includes(match[2]!)) links.set(match[2]!, match[0]);
+      }
+      // A linked thumbnail has two destinations. Keep the surrounding link too.
+      for (const match of md.matchAll(/\)\]\((https?:\/\/[^\s)]+)\)/g)) {
+        if (!original.includes(match[1]!)) links.set(match[1]!, '[Source](' + match[1] + ')');
+      }
+      if (links.size) {
+        msg.text = [original, ...links.values()].filter(Boolean).join('\n\n');
+        msg.content = [];
+        msg.files = [];
+        msg.attachments = [];
+      }
+    }
     const conversation = claudeConversationToModel(raw, ctx.now(), 'page-data');
     if (!conversation) return null;
     return { conversation, warnings: claudeDroppedMessages(raw, conversation.messages.length) };
@@ -106,6 +144,25 @@ function fromPageDom(ctx: PageContext): StrategyResult | null {
   if (!sourceId) return null;
   const elements = outermost(Array.from(ctx.document.querySelectorAll(`${SELECTORS.user}, ${SELECTORS.assistant}`)));
   if (elements.length === 0) {
+    // The markup above is gone: read turns from the page's screen-reader labels instead.
+    const turns = structuralMessages(ctx.document, ctx.url.href);
+    if (turns.some((t) => t.role === 'user') && turns.some((t) => t.role === 'assistant')) {
+      const messages: Message[] = turns.map((t, i) => ({ id: `${sourceId}-${i + 1}`, role: t.role, content: t.content }));
+      const firstUser = messages.find((m) => m.role === 'user');
+      const conversation: Conversation = {
+        id: conversationId('claude', sourceId),
+        provider: 'claude',
+        sourceId,
+        kind: 'conversation',
+        title: cleanTitle(claudeAdapter.title(ctx) || (firstUser ? firstLine(firstUser.content) : '')),
+        url: `https://claude.ai/chat/${sourceId}`,
+        savedAt: ctx.now(),
+        capturedVia: 'page-dom',
+        messages,
+        schemaVersion: 1,
+      };
+      return { conversation, warnings: [APPROXIMATE_WARNING] };
+    }
     throw new CaptureError(
       'No messages were found on this page. If Claude has changed its layout, import your Claude export instead.',
       'no-messages',
@@ -113,7 +170,7 @@ function fromPageDom(ctx: PageContext): StrategyResult | null {
   }
   const messages: Message[] = elements.map((el, i) => {
     const isUser = el.matches(SELECTORS.user);
-    const content = isUser ? plainText(el) : elementToMarkdown(el);
+    const content = turnMarkdown(el, ctx.url.href, isUser);
     if (!content.trim()) {
       throw new CaptureError(`Message ${i + 1} came out empty, so the conversation was not saved.`, 'empty-message');
     }

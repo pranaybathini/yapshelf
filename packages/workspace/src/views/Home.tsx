@@ -1,20 +1,17 @@
 import { Button, Kbd } from '@yapshelf/ui';
-import { ArrowRight, Check, Plug, Search, Star, X } from 'lucide-react';
+import { ArrowRight, Check, Plug, Search, Shuffle, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { GraphView } from './Graph';
 import { BackupReminder } from '../components/BackupReminder';
+import { UpgradeCopyNotice } from '../components/UpgradeCopyNotice';
 import { ImportButton } from '../components/ImportButton';
-import { ProjectDot, ProviderAvatar, Section, TypeBadge } from '../components/common';
+import { ProjectDot, Section, SourceSpine, TypeBadge } from '../components/common';
 import { SyncStatusLine } from '../components/SyncStatus';
-import { useActions, useLibrary, useView } from '../context';
+import { useActions, useBackend, useLibrary, useView } from '../context';
 import { useKept } from '../data/kept';
 import { useLocalState } from '../data/local-state';
 import { displayQuote, formatNumber, plural, relativeTime } from '../format';
 import { href, navigate } from '../router';
-
-function greeting(now = new Date()): string {
-  const h = now.getHours();
-  return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 export function HomeView() {
   const library = useLibrary();
@@ -24,17 +21,33 @@ export function HomeView() {
   const kept = useKept();
   const [query, setQuery] = useState('');
 
-  const bySaved = useMemo(() => [...library.conversations].sort((a, b) => b.savedAt - a.savedAt), [library.conversations]);
-  const opened = useMemo(
-    () => local.recent.map((r) => library.conversationsById.get(r.id)).filter((c) => c !== undefined).slice(0, 4),
-    [local.recent, library.conversationsById],
-  );
-  const favorites = useMemo(
-    () => kept.favorites.map((id) => library.conversationsById.get(id)).filter((c) => c !== undefined).slice(0, 5),
-    [kept.favorites, library.conversationsById],
-  );
+  const [filter, setFilter] = useState<'Recent' | 'Starred' | 'Bookmarks' | 'Highlights' | 'Projects'>('Recent');
+  const [rediscovered, setRediscovered] = useState<string>();
+  const bySaved = useMemo(() => library.conversations
+    .filter((c) => !library.meta.get(c.id)?.archivedAt)
+    .sort((a, b) => b.savedAt - a.savedAt), [library.conversations, library.meta]);
+  const recent = local.recent.find((entry) => library.conversationsById.has(entry.id) && !library.meta.get(entry.id)?.archivedAt);
+  const last = recent ? library.conversationsById.get(recent.id) : undefined;
+  const featured = bySaved.find((c) => c.id === rediscovered) ?? last ?? bySaved[0];
+  const resume = !!last && featured === last;
+  const passage = featured?.messages.find((m) => resume && m.id === recent?.messageId) ?? featured?.messages[0];
+  const bookmarks = useMemo(() => filter !== 'Bookmarks' ? [] : bySaved.flatMap((chat) => {
+    const saved = library.meta.get(chat.id)?.bookmarks;
+    if (!saved?.length) return [];
+    const messages = new Map(chat.messages.map((m) => [m.id, m]));
+    return saved.flatMap((bookmark) => {
+      const message = messages.get(bookmark.messageId);
+      return message ? [{ chat, message, bookmark }] : [];
+    });
+  }).sort((a, b) => b.bookmark.createdAt - a.bookmark.createdAt), [bySaved, library.meta, filter]);
+
+  const rediscover = () => {
+    const candidates = bySaved.filter((c) => c !== featured && c !== last);
+    setRediscovered(candidates[Math.floor(Math.random() * candidates.length)]?.id);
+  };
+  const chats = filter === 'Starred' ? bySaved.filter((c) => kept.isFavorite(c.id)) : bySaved.slice(0, 8);
   const highlights = useMemo(
-    () => library.items.filter((i) => i.anchor && i.review !== 'rejected' && !i.supersededBy).slice(0, 4),
+    () => library.items.filter((i) => i.anchor && i.review !== 'rejected' && !i.supersededBy).slice(0, 30),
     [library.items],
   );
   const suggested = useMemo(() => library.items.filter((i) => i.review === 'suggested'), [library.items]);
@@ -43,6 +56,11 @@ export function HomeView() {
     [library.items],
   );
   const projects = library.projects.filter((p) => !p.archivedAt);
+  const projectNames = (id: string) => view.projectIdsFor(id)
+    .map((projectId) => view.projectsById.get(projectId))
+    .filter((project) => project && !project.archivedAt)
+    .map((project) => project?.name)
+    .join(', ');
 
   if (!library.conversations.length && !library.projects.length && !library.items.length) return <Welcome />;
 
@@ -53,29 +71,40 @@ export function HomeView() {
 
   return (
     <div className="ys-page ys-home2">
+      <UpgradeCopyNotice />
       <BackupReminder />
-      <header className="ys-home2__hero">
-        <p className="ys-home2__eyebrow">{greeting()}</p>
-        <h1 className="ys-home2__title">Your library</h1>
-        <p className="ys-home2__lede">
-          {plural(library.conversations.length, 'conversation')} saved
-          {projects.length ? `, shelved in ${plural(projects.length, 'project')}` : ''}
-          {highlights.length ? `, with ${plural(library.items.filter((i) => i.anchor && i.review !== 'rejected').length, 'highlight')}` : ''}.
-        </p>
-        <div className="ys-home2__actions">
-          <form className="ys-home2__search" role="search" onSubmit={search}>
-            <Search aria-hidden="true" />
-            <input type="search" aria-label="Search your library" placeholder="Search everything you have saved" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <Kbd>/</Kbd>
-          </form>
-          <ImportButton>Import</ImportButton>
-        </div>
+      <header className="ys-home-search">
+        <h1 className="ys-visually-hidden">Your library</h1>
+        <form className="ys-home2__search" role="search" onSubmit={search}>
+          <Search aria-hidden="true" />
+          <input type="search" aria-label="Search your library" placeholder="Search your library" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Kbd>/</Kbd>
+        </form>
+        <ImportButton>Import</ImportButton>
       </header>
+      {featured ? (
+        <section className="ys-home2__hero" aria-label="Reading suggestions">
+          <div className="ys-home-intro">
+            <p className="ys-resume-label">{resume ? 'Continue reading' : featured.id === rediscovered ? 'From your library' : 'Last saved'} · {providerName(featured.provider)}</p>
+            <h2>{featured.title}</h2>
+            <p className="ys-resume-quote">{displayQuote(passage?.content.slice(0, 400) ?? '')}</p>
+            <div className="ys-resume-actions">
+              <a className="ys-button ys-button--primary ys-button--md" href={href({ name: 'conversations', id: featured.id, messageId: passage?.id })}>
+                {resume ? 'Resume' : 'Read chat'} <ArrowRight aria-hidden="true" />
+              </a>
+              {bySaved.length > 1 && <Button variant="ghost" icon={<Shuffle />} onClick={rediscovered ? () => setRediscovered(undefined) : rediscover}>
+                {rediscovered ? 'Back to latest' : 'Rediscover'}
+              </Button>}
+            </div>
+          </div>
+          <GraphView preview />
+        </section>
+      ) : <a href={href({ name: 'conversations' })}>Browse the library and archive</a>}
 
       {suggested.length ? (
         <a className="ys-home2__notice" href={href({ name: 'knowledge', queue: true })}>
           <span>
-            <strong>{plural(suggested.length, 'suggestion')}</strong> waiting for your review
+            <strong>{plural(suggested.length, 'highlight')}</strong> proposed for you to keep or dismiss
           </span>
           <span className="ys-home2__notice-go">
             Review <ArrowRight aria-hidden="true" />
@@ -83,40 +112,46 @@ export function HomeView() {
         </a>
       ) : null}
 
-      <div className="ys-home2__grid">
-        <div className="ys-home2__main">
-          {opened.length ? (
-            <Section title="Continue reading">
-              <ul className="ys-continue">
-                {opened.map((c) => (
-                  <li key={c.id}>
-                    <a className="ys-continue__item" href={href({ name: 'conversations', id: c.id })}>
-                      <span className="ys-continue__title">{c.title}</span>
-                      <span className="ys-continue__meta">
-                        {providerName(c.provider)} · opened {relativeTime(local.recent.find((r) => r.id === c.id)!.at)}
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
-
-          <Section title="Recently saved" actions={<a href={href({ name: 'conversations' })}>All conversations</a>}>
+      <div className="ys-home2__main">
+          <div className="ys-home-filters" role="group" aria-label="Browse your library">
+            {(['Recent', 'Starred', 'Bookmarks', 'Highlights', 'Projects'] as const).map((name) => (
+              <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>
+            ))}
+          </div>
+          {filter === 'Bookmarks' && <Section title="Bookmarked messages">
+            {bookmarks.length ? <ul className="ys-shelf">
+              {bookmarks.map(({ chat, message, bookmark }) => (
+                <li key={bookmark.id}>
+                  <a className="ys-shelf__row" href={href({ name: 'conversations', id: chat.id, messageId: message.id })}>
+                    <SourceSpine provider={chat.provider} />
+                    <span className="ys-recent-text"><strong>{bookmark.label ?? chat.title}</strong>
+                      <small>{displayQuote(message.content.slice(0, 170))}</small>
+                    </span>
+                    <span className="ys-shelf__meta">{relativeTime(bookmark.createdAt)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul> : <p className="ys-muted">Bookmark a message while reading to return to that exact spot.</p>}
+          </Section>}
+          {(filter === 'Recent' || filter === 'Starred') && <Section title={filter === 'Recent' ? 'Recently saved' : 'Starred conversations'} actions={<a href={href({ name: 'conversations' })}>Open the library</a>}>
             <ul className="ys-shelf">
-              {bySaved.slice(0, 6).map((c) => (
+              {!chats.length && <li className="ys-muted">{filter === 'Starred' ? 'Star a chat in the reader to pin it here.' : 'No active chats yet.'}</li>}
+              {chats.map((c) => (
                 <li key={c.id}>
                   <a className="ys-shelf__row" href={href({ name: 'conversations', id: c.id })}>
-                    <ProviderAvatar provider={c.provider} />
-                    <span className="ys-shelf__title">{c.title}</span>
+                    <SourceSpine provider={c.provider} />
+                    <span className="ys-recent-text"><strong>{c.title}</strong>
+                      <small>{[projectNames(c.id), displayQuote(c.messages[0]?.content.slice(0, 170) ?? '')].filter(Boolean).join(' · ')}</small>
+                    </span>
+                    <span className="ys-shelf__source">{providerName(c.provider)}</span>
                     <span className="ys-shelf__meta">{relativeTime(c.savedAt)}</span>
                   </a>
                 </li>
               ))}
             </ul>
-          </Section>
+          </Section>}
 
-          <Section title="Recent highlights" actions={highlights.length ? <a href={href({ name: 'knowledge' })}>All highlights</a> : undefined}>
+          {filter === 'Highlights' && <Section title="Lines you kept" actions={highlights.length ? <a href={href({ name: 'knowledge' })}>All highlights</a> : undefined}>
             {highlights.length ? (
               <ul className="ys-quotes">
                 {highlights.map((item) => (
@@ -133,10 +168,10 @@ export function HomeView() {
             ) : (
               <p className="ys-muted">Select text in any conversation and choose Highlight. What you keep shows up here.</p>
             )}
-          </Section>
+          </Section>}
 
           {open.length ? (
-            <Section title="Open questions and tasks">
+            <Section title="Still open">
               <ul className="ys-shelf">
                 {open.slice(0, 5).map((item) => (
                   <li key={item.id} className="ys-shelf__row ys-shelf__row--static">
@@ -152,30 +187,10 @@ export function HomeView() {
               </ul>
             </Section>
           ) : null}
-        </div>
-
-        <aside className="ys-home2__side" aria-label="Shelves">
-          <Section title="Favourites">
-            {favorites.length ? (
-              <ul className="ys-mini">
-                {favorites.map((c) => (
-                  <li key={c.id}>
-                    <a href={href({ name: 'conversations', id: c.id })}>
-                      <Star aria-hidden="true" className="ys-mini__star" />
-                      <span>{c.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ys-muted ys-small">Star a conversation to keep it close.</p>
-            )}
-          </Section>
-
-          <Section title="Projects" actions={<a href={href({ name: 'projects' })}>All</a>}>
+          {filter === 'Projects' && <Section title="Projects" actions={<a href={href({ name: 'projects' })}>All</a>}>
             {projects.length ? (
               <ul className="ys-mini">
-                {projects.slice(0, 6).map((p) => (
+                {projects.map((p) => (
                   <li key={p.id}>
                     <a href={href({ name: 'project', id: p.id, tab: 'overview' })}>
                       <ProjectDot color={p.color} />
@@ -190,14 +205,10 @@ export function HomeView() {
                 No projects yet. <a href={href({ name: 'projects' })}>Create one</a> to group related conversations.
               </p>
             )}
-          </Section>
-
-          <Section title="Backup and sync">
-            <SyncStatusLine />
-          </Section>
+          </Section>}
 
           {suggested.length ? (
-            <Section title="To review">
+            <Section title="Waiting for you">
               <ul className="ys-shelf">
                 {suggested.slice(0, 3).map((item) => (
                   <li key={item.id} className="ys-shelf__row ys-shelf__row--static ys-shelf__row--stack">
@@ -217,7 +228,10 @@ export function HomeView() {
               </ul>
             </Section>
           ) : null}
-        </aside>
+          <details className="ys-local-status">
+            <summary>Backup and folder sync</summary>
+            <SyncStatusLine />
+          </details>
       </div>
     </div>
   );
@@ -229,35 +243,27 @@ function providerName(p: string): string {
 
 /** The first screen of an empty library: what YapShelf is for, and the ways to start. */
 function Welcome() {
+  const backend = useBackend();
+  const capture = backend.capabilities.captureTabs;
   return (
     <div className="ys-page ys-welcome">
       <div className="ys-welcome__art" aria-hidden="true">
-        <svg viewBox="0 0 320 180" focusable="false">
-          <line x1="20" y1="150" x2="300" y2="150" className="ys-art__shelf" />
-          <rect x="42" y="58" width="26" height="92" rx="3" className="ys-art__book ys-art__book--a" />
-          <rect x="72" y="42" width="30" height="108" rx="3" className="ys-art__book ys-art__book--b" />
-          <rect x="106" y="66" width="22" height="84" rx="3" className="ys-art__book ys-art__book--c" />
-          <rect x="132" y="50" width="28" height="100" rx="3" className="ys-art__book ys-art__book--a" />
-          <path d="M168 150 L182 66 L206 70 L192 152 Z" className="ys-art__book ys-art__book--lean" />
-          <rect x="226" y="72" width="40" height="78" rx="3" className="ys-art__book ys-art__book--d" />
-          <rect x="272" y="60" width="18" height="90" rx="3" className="ys-art__book ys-art__book--b" />
-          <line x1="50" y1="76" x2="60" y2="76" className="ys-art__line" />
-          <line x1="80" y1="62" x2="94" y2="62" className="ys-art__line" />
-          <line x1="236" y1="88" x2="256" y2="88" className="ys-art__line" />
-          <line x1="236" y1="96" x2="250" y2="96" className="ys-art__line" />
-        </svg>
+        <div className="ys-floating-pages">
+          <div /><div /><div><Search /><i /><i /><i /></div>
+        </div>
       </div>
-      <p className="ys-home2__eyebrow">{greeting()}</p>
       <h1 className="ys-welcome__title">A quiet place for the conversations worth keeping.</h1>
       <p className="ys-welcome__lede">
         Save your best chats with AI, find them again, highlight what matters and gather it into projects. Everything stays in this browser;
         nothing is uploaded.
       </p>
       <div className="ys-welcome__actions">
-        <ImportButton variant="primary">Import an export</ImportButton>
-        <a className="ys-button ys-button--secondary ys-button--md" href={href({ name: 'connections' })}>
+        {capture && <Button variant="primary" onClick={() => backend.openExternal('https://chatgpt.com/')}>Open ChatGPT</Button>}
+        {capture && <Button onClick={() => backend.openExternal('https://claude.ai/')}>Open Claude</Button>}
+        <ImportButton variant={capture ? 'secondary' : 'primary'}>Import an export</ImportButton>
+        {!capture && <a className="ys-button ys-button--secondary ys-button--md" href={href({ name: 'connections' })}>
           <Plug aria-hidden="true" /> Connect an AI app
-        </a>
+        </a>}
       </div>
       <p className="ys-welcome__providers">
         Works with <strong>ChatGPT</strong> and <strong>Claude</strong>

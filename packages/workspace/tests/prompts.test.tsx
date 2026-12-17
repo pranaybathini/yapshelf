@@ -18,6 +18,42 @@ describe('Prompts', () => {
     await waitFor(() => expect(location.hash).toMatch(/^#\/prompts\/[^/]+$/));
   });
 
+  it('tries a starter before saving, preserves inputs, resets them and duplicates only the template', async () => {
+    const repo = newRepo();
+    const user = userEvent.setup();
+    await renderApp(makeBackend(repo), '#/prompts');
+    await user.click(await screen.findByRole('button', { name: /Turn notes into actions/ }));
+    await user.type(await screen.findByLabelText('notes'), 'First{enter}Second');
+    expect(screen.getByLabelText('The finished prompt').textContent).toContain('First\nSecond');
+    expect(await repo.listPrompts()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save prompt' }));
+    await screen.findByRole('button', { name: 'Copy prompt' });
+    expect((screen.getByLabelText('notes') as HTMLTextAreaElement).value).toBe('First\nSecond');
+    await user.click(screen.getByRole('button', { name: 'Clear fields' }));
+    expect(screen.getByText(/Not filled in: notes/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Duplicate' }));
+    expect((await screen.findByLabelText('Name') as HTMLInputElement).value).toBe('Copy of Turn notes into actions');
+    expect(await repo.listPrompts()).toHaveLength(1);
+    expect((await repo.listPrompts())[0]!.body).toContain('{{notes}}');
+  });
+
+  it('searches tags and sorts by actual use', async () => {
+    const repo = newRepo();
+    const a = await repo.createPrompt({ title: 'Alpha', body: 'Hello', tags: ['letters'] });
+    const b = await repo.createPrompt({ title: 'Beta', body: 'Hi {{constructor}}' });
+    await repo.setPromptFavorite(a.id, true);
+    await repo.markPromptUsed(b.id);
+    const user = userEvent.setup();
+    await renderApp(makeBackend(repo), '#/prompts');
+    const list = within(await screen.findByRole('region', { name: 'Prompt library' }));
+    await user.selectOptions(list.getByLabelText('Sort prompts'), 'used');
+    expect(list.getAllByRole('link')[0]!.textContent).toContain('Beta');
+    await user.click(list.getAllByRole('link')[0]!);
+    expect((await screen.findByLabelText('The finished prompt')).textContent).toBe('Hi {{constructor}}');
+    await user.type(list.getByLabelText('Search prompts'), 'letters');
+    expect(list.getByRole('link').textContent).toContain('Alpha');
+  });
+
   it('fills placeholders, copies the finished text, and counts the use', async () => {
     const repo = newRepo();
     const p = await repo.createPrompt({ title: 'Email', body: 'Write to {{person}} about {{topic}}' });
@@ -38,6 +74,7 @@ describe('Prompts', () => {
     const p = await repo.createPrompt({ title: 'One', body: 'Hello' });
     const user = userEvent.setup();
     await renderApp(makeBackend(repo), `#/prompts/${p.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
     const body = await screen.findByLabelText('Prompt');
     await user.type(body, ' there');
     expect((screen.getByRole('button', { name: 'Copy prompt' }) as HTMLButtonElement).disabled).toBe(true);

@@ -1,7 +1,8 @@
 import { Layout, PageIntro } from '../components/Layout';
+import { FlowRow } from '../components/FlowRow';
 import { GITHUB } from '../site/config';
 
-export const PRIVACY_UPDATED = 'December 13, 2026';
+export const PRIVACY_UPDATED = 'December 15, 2026';
 
 export default function Privacy() {
   return (
@@ -11,6 +12,15 @@ export default function Privacy() {
       </PageIntro>
 
       <div className="container narrow prose">
+        <FlowRow
+          label="Where your data lives"
+          nodes={[
+            { icon: 'lock', kicker: 'Your device', name: 'Your library', desc: 'Kept in your browser. Nothing is uploaded.' },
+            { icon: 'folder', kicker: 'Only if you choose', name: 'A folder you pick', desc: 'Folder sync writes a plain file there.' },
+            { icon: 'server', kicker: 'Not part of YapShelf', name: 'A YapShelf server', desc: 'There is none: no account, no telemetry.', none: true },
+          ]}
+          links={['optional', '']}
+        />
         <h2 id="short">The short version</h2>
         <p>
           YapShelf keeps your conversations on your own device. It does not send them, or anything else about you, to the developer or
@@ -32,7 +42,10 @@ export default function Privacy() {
           <li>
             <strong>Conversations you choose to save.</strong> When you click Save, press the shortcut, or right-click “Save
             selection”, the extension reads that one conversation or selection from the page you have open on chatgpt.com,
-            chat.openai.com or claude.ai.
+            chat.openai.com or claude.ai. The pictures in that conversation are downloaded once, by the same page and with your
+            own session, from chatgpt.com, claude.ai or images.openai.com, and kept on your device with the chat. Nothing else is
+            contacted, no referrer is sent, and the pictures never leave your device. A picture that was not kept is shown as its
+            description and is never loaded from its link.
           </li>
           <li>
             <strong>Files you choose to import.</strong> When you import a ChatGPT or Claude data export, or a YapShelf backup, the
