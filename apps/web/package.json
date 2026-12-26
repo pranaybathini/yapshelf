@@ -20,19 +20,16 @@
     "@yapshelf/core": "workspace:*",
     "@yapshelf/ui": "workspace:*",
     "@yapshelf/workspace": "workspace:*",
-    "gsap": "^3.15.1",
-    "lenis": "^1.3.30",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "0.134.0",
-    "vanta": "^0.5.24"
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "0.134.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",

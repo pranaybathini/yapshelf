@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
-import { GITHUB, SITE } from '../site/config';
+import { GITHUB, MAKER, SITE } from '../site/config';
 import { useRoute } from '../site/route-context';
-import { LogoMark } from './Logo';
-import { ThemeToggle } from './ThemeToggle';
+import { Brand } from './Logo';
+import { ThemeSwitch } from './ThemeSwitch';
 
 const NAV = [
   { href: '/features/', label: 'Features' },
-  { href: '/how-it-works/', label: 'How it works' },
-  { href: '/mcp/', label: 'MCP' },
   { href: '/docs/', label: 'Docs' },
-  { href: '/privacy/', label: 'Privacy' },
+  { href: '/mcp/', label: 'MCP' },
+  { href: '/blog/', label: 'Blog' },
+  { href: '/support/', label: 'Support' },
 ] as const;
 
 function isCurrent(current: string, href: string): boolean {
-  return href === '/docs/' ? current.startsWith('/docs/') : current === href;
+  return href === '/docs/' || href === '/blog/' ? current.startsWith(href) : current === href;
 }
 
 function NavLinks({ current }: { current: string }) {
@@ -30,32 +30,45 @@ function NavLinks({ current }: { current: string }) {
   );
 }
 
+function GitHubMark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
+  );
+}
+
 export function SiteHeader() {
   const route = useRoute();
   return (
     <header className="site-header">
       <div className="container site-header__inner">
-        <a className="brand" href="/" aria-label="YapShelf home">
-          <LogoMark />
-          <span className="brand__name">YapShelf</span>
-        </a>
+        <Brand />
         <nav className="site-nav site-nav--wide" aria-label="Main">
           <NavLinks current={route.path} />
         </nav>
         <div className="site-header__actions">
-          <ThemeToggle />
-          <a className="button button--small" href="/install/">
+          <ThemeSwitch />
+          <a className="icon-link" href={GITHUB.repo} aria-label="YapShelf on GitHub" title="YapShelf on GitHub">
+            <GitHubMark />
+          </a>
+          <a className="button button--quiet site-header__try" href="/app/">
+            Try it
+          </a>
+          <a className="button button--primary" href="/install/">
             Install
           </a>
           {/* A disclosure works before (and without) JavaScript. */}
           <details className="site-nav site-nav--narrow">
-            <summary className="icon-button" aria-label="Menu">
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <summary aria-label="Menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 8h16M4 16h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
             </summary>
             <nav className="site-nav__panel" aria-label="Main">
               <NavLinks current={route.path} />
+              <a href="/app/">Try the demo</a>
+              <ThemeSwitch />
             </nav>
           </details>
         </div>
@@ -69,28 +82,38 @@ const FOOTER_GROUPS: { title: string; links: { href: string; label: string }[] }
     title: 'Product',
     links: [
       { href: '/features/', label: 'Features' },
-      { href: '/how-it-works/', label: 'How it works' },
       { href: '/mcp/', label: 'MCP server' },
       { href: '/install/', label: 'Install' },
-      { href: '/app/', label: 'Web workspace' },
+      { href: '/app/', label: 'Try it in the browser' },
+      { href: '/changelog/', label: 'Changelog' },
     ],
   },
   {
     title: 'Learn',
     links: [
+      { href: '/blog/', label: 'Blog' },
+      { href: '/blog/how-yapshelf-works/', label: 'How YapShelf works' },
       { href: '/docs/', label: 'Documentation' },
       { href: '/docs/getting-started/', label: 'Getting started' },
-      { href: '/docs/faq/', label: 'FAQ' },
-      { href: '/changelog/', label: 'Changelog' },
+      { href: '/docs/faq/', label: 'Questions and answers' },
     ],
   },
   {
-    title: 'Project',
+    title: 'Policies',
     links: [
+      { href: '/privacy/', label: 'Privacy' },
+      { href: '/terms/', label: 'Terms' },
+      { href: '/security/', label: 'Security' },
       { href: '/open-source/', label: 'Open source' },
-      { href: '/privacy/', label: 'Privacy policy' },
-      { href: '/contact/', label: 'Contact' },
-      { href: GITHUB.repo, label: 'GitHub' },
+    ],
+  },
+  {
+    title: 'Pranay Bathini',
+    links: [
+      { href: MAKER.site, label: 'pranaybathini.com' },
+      { href: MAKER.blog, label: 'Personal blog' },
+      { href: MAKER.stilltab, label: 'Stilltab' },
+      { href: MAKER.spriteBuddy, label: 'Sprite Buddy' },
     ],
   },
 ];
@@ -98,33 +121,38 @@ const FOOTER_GROUPS: { title: string; links: { href: string; label: string }[] }
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div className="container site-footer__inner">
-        <div className="site-footer__about">
-          <a className="brand" href="/">
-            <LogoMark />
-            <span className="brand__name">YapShelf</span>
-          </a>
-          <p>{SITE.tagline}</p>
-          <p className="muted">Local-first. No account, no tracking. This site loads nothing from other servers.</p>
+      <div className="container">
+        <div className="site-footer__top">
+          <div className="site-footer__about">
+            <Brand />
+            <p>
+              A personal project by <a href={MAKER.site}>pranaybathini.com</a>. It is free, open source and has no account, no ads and no tracking.
+            </p>
+            <p className="site-footer__help">
+              <a href="/support/">Support</a>
+              <a href="/support/#help">Get help</a>
+              <a href={GITHUB.repo}>GitHub</a>
+            </p>
+          </div>
+          {FOOTER_GROUPS.map((group) => (
+            <nav key={group.title} aria-label={group.title}>
+              <h2>{group.title}</h2>
+              <ul>
+                {group.links.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href}>{link.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
-        {FOOTER_GROUPS.map((group) => (
-          <nav key={group.title} className="site-footer__group" aria-label={group.title}>
-            <h2>{group.title}</h2>
-            <ul>
-              {group.links.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href}>{link.label}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ))}
-      </div>
-      <div className="container site-footer__base">
-        <p className="muted">
-          Version {SITE.version} in development. ChatGPT is a trademark of OpenAI; Claude is a trademark of Anthropic. YapShelf is
-          not affiliated with either.
-        </p>
+        <div className="site-footer__base">
+          <p>
+            Made by <a href={MAKER.site}>{MAKER.name}</a>. Version {SITE.version}, under the GPL 3.0 licence.
+          </p>
+          <p>ChatGPT, Claude, Gemini and the other names belong to their owners. YapShelf is not affiliated with any of them.</p>
+        </div>
       </div>
     </footer>
   );
@@ -133,7 +161,7 @@ export function SiteFooter() {
 /** The frame of every marketing and docs page: skip link, header, main landmark, footer. */
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <>
+    <div className="site">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -142,28 +170,49 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }
 
-/** A standard page opening: eyebrow, the page's one h1 and an introduction. */
-export function PageIntro({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+/** A standard page opening: the page's one h1 and an introduction. */
+export function PageIntro({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="page-hero">
-      <div className="page-hero__net" aria-hidden="true" />
-      <div className="page-intro container">
-        {eyebrow && (
-          <p className="eyebrow" data-hero-in>
-            {eyebrow}
-          </p>
-        )}
-        <h1 data-hero-in>{title}</h1>
-        {children && (
-          <div className="lede" data-hero-in>
-            {children}
-          </div>
-        )}
-      </div>
+    <div className="container page-intro">
+      <h1>{title}</h1>
+      {children && <div className="lede">{children}</div>}
     </div>
+  );
+}
+
+export interface Heading {
+  id: string;
+  title: string;
+}
+
+/** A page of text: the opening, the text, and beside it the way to each heading. */
+export function TextPage({ title, intro, headings, children }: { title: string; intro?: ReactNode; headings?: Heading[]; children: ReactNode }) {
+  return (
+    <Layout>
+      <PageIntro title={title}>{intro}</PageIntro>
+      <div className={headings ? 'container text-page text-page--toc' : 'container text-page'}>
+        {headings && <Contents headings={headings} />}
+        <div className="prose">{children}</div>
+      </div>
+    </Layout>
+  );
+}
+
+export function Contents({ headings }: { headings: Heading[] }) {
+  return (
+    <nav className="toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        {headings.map((h) => (
+          <li key={h.id}>
+            <a href={`#${h.id}`}>{h.title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

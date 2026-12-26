@@ -1,9 +1,11 @@
+import { CONNECTOR } from '../../src/site/mcp-data';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { htmlProblems } from '../../scripts/verify-dist.mjs';
 import { prerenderSite } from '../../src/entry-server';
-import { SITE } from '../../src/site/config';
-import { CSP } from '../../src/site/document';
+import { postPath, POSTS } from '../../src/blog/posts';
+import { ALLOWED_LINK_HOSTS, SITE, SUPPORT } from '../../src/site/config';
+import { APP_CSP, CSP } from '../../src/site/document';
 import { APP_PATH, matchRoute, normalizePath, NOT_FOUND_PATH, outputFileFor, ROUTES } from '../../src/site/routes';
 
 const template = readFileSync(join(__dirname, '../../index.html'), 'utf8');
@@ -31,21 +33,26 @@ describe('route table', () => {
     const expected = [
       '/',
       '/features/',
-      '/how-it-works/',
       '/mcp/',
       '/privacy/',
       '/open-source/',
       '/docs/',
       '/docs/getting-started/',
       '/docs/extension/',
+      '/docs/notes-and-diagrams/',
       '/docs/projects-and-highlights/',
+      '/docs/graph-and-words/',
       '/docs/knowledge/',
       '/docs/mcp/',
       '/docs/backup-and-sync/',
       '/docs/faq/',
       '/changelog/',
       '/install/',
-      '/contact/',
+      '/support/',
+      '/terms/',
+      '/security/',
+      '/blog/',
+      ...POSTS.map((p) => postPath(p.slug)),
       APP_PATH,
       NOT_FOUND_PATH,
     ];
@@ -67,9 +74,10 @@ describe('route table', () => {
 
 describe('prerendered pages', () => {
   it('writes one HTML file per route plus sitemap and robots', () => {
-    expect(files.size).toBe(ROUTES.length + 2);
+    expect(files.size).toBe(ROUTES.length + 3);
     expect(files.has('sitemap.xml')).toBe(true);
     expect(files.has('robots.txt')).toBe(true);
+    expect(files.has('blog/feed.xml')).toBe(true);
   });
 
   it.each(ROUTES.map((r) => [r.path, r] as const))('%s has its title, one h1, description, canonical and CSP', (_path, route) => {
@@ -80,7 +88,10 @@ describe('prerendered pages', () => {
     expect(count(html, /<h1[\s>]/g)).toBe(1);
     expect(count(html, /<meta name="description" content="[^"]{50,}"/g)).toBe(1);
     expect(count(html, /<link rel="canonical" href="https:\/\/[^"]+"/g)).toBe(1);
-    expect(html).toContain(`http-equiv="Content-Security-Policy" content="${CSP}"`);
+    expect(html).toContain(`http-equiv="Content-Security-Policy" content="${route.path === APP_PATH ? APP_CSP : CSP}"`);
+    // Only the workspace may have inline styles, and nothing may have inline scripts.
+    expect(html.includes('unsafe-inline')).toBe(route.path === APP_PATH);
+    expect(html).toContain("script-src 'self';");
     expect(html).toContain('property="og:image"');
     expect(html).not.toContain('<!--app-->');
     expect(html).not.toContain('<!--head-->');
@@ -98,27 +109,31 @@ describe('prerendered pages', () => {
     }
   });
 
-  it('only links to known pages, GitHub or the Chrome Web Store', () => {
+  it('only links to known pages, reviewed hosts and the ways to reach the maker', () => {
     const known = new Set(ROUTES.map((r) => r.path));
     for (const [file, html] of files) {
       if (!file.endsWith('.html')) continue;
       for (const m of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
-        const href = m[1]!;
+        const href = m[1]!.replaceAll('&amp;', '&');
         if (href.startsWith('#')) continue;
-        if (href.startsWith('/')) {
-          expect(known.has(href.split('#')[0]!), `${file} links to ${href}`).toBe(true);
+        if (/^\/downloads\//.test(href)) {
+          expect(Object.values(CONNECTOR), `${file} links to ${href}`).toContain(href);
+        } else if (href.startsWith('/')) {
+          expect(known.has(href.split('#')[0]!) || files.has(href.slice(1)), `${file} links to ${href}`).toBe(true);
         } else {
-          expect(['github.com', 'chromewebstore.google.com'], `${file} links to ${href}`).toContain(new URL(href).host);
+          const direct = href === SUPPORT.upi || href.split('?')[0] === `mailto:${SUPPORT.email}`;
+          if (!direct) expect(ALLOWED_LINK_HOSTS, `${file} links to ${href}`).toContain(new URL(href).host);
         }
       }
     }
   });
 
   it('renders the full content of marketing and docs pages, and only a shell for the app', () => {
-    expect(files.get('index.html')).toContain('Your memory.');
+    expect(files.get('index.html')).toContain(SITE.tagline);
     expect(files.get('docs/mcp/index.html')).toContain('search_conversations');
-    expect(files.get('mcp/index.html')).toContain('yapshelf://projects/{id}/decisions');
-    expect(files.get('mcp/index.html')).toContain('node /path/to/yapshelf/apps/mcp/dist/index.js');
+    // A long address may break after a slash.
+    expect(files.get('mcp/index.html')!.replaceAll('<wbr/>', '')).toContain('yapshelf://projects/{id}/decisions');
+    for (const page of ['mcp/index.html', 'docs/mcp/index.html']) expect(files.get(page)).toContain('href="/downloads/yapshelf.mcpb"');
     const app = files.get('app/index.html')!;
     expect(app).toContain('Loading the workspace');
     expect(app).not.toContain('site-footer');
@@ -128,7 +143,7 @@ describe('prerendered pages', () => {
     const html = [...files.values()].join('\n');
     const githubLinks = html.match(/https:\/\/github\.com\/[^"#\s<]+/g) ?? [];
     expect(githubLinks.length).toBeGreaterThan(0);
-    for (const link of githubLinks) expect(link.startsWith(SITE.githubUrl)).toBe(true);
+    for (const link of githubLinks) expect(link === SUPPORT.sponsor || link.startsWith(SITE.githubUrl), link).toBe(true);
   });
 
   it('lists indexable pages in the sitemap and points robots at it', () => {

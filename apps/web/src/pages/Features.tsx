@@ -1,107 +1,119 @@
+import type { ReactNode } from 'react';
+import { DecisionHistory } from '../components/diagrams';
+import { LibraryFlow } from '../components/flows/LibraryFlow';
+import { McpPlayer } from '../components/flows/McpPlayer';
 import { Layout, PageIntro } from '../components/Layout';
-import { CaptureIllustration, DecisionHistoryIllustration } from '../illustrations/Illustrations';
+import { Shot } from '../components/Shot';
 
-interface Feature {
+interface Group {
+  id: string;
   title: string;
-  body: string;
-  status?: string;
+  intro: string;
+  picture?: ReactNode;
+  features: { title: string; body: string }[];
 }
 
-const GROUPS: { id: string; title: string; intro: string; features: Feature[] }[] = [
+const GROUPS: Group[] = [
   {
     id: 'capture',
-    title: 'Capture and import',
-    intro: 'Get your conversations onto the shelf, one at a time or all at once.',
+    title: 'Save and import',
+    intro: 'Get your chats onto the shelf, one at a time, by themselves or all at once.',
+    picture: <LibraryFlow />,
     features: [
       {
-        title: 'Save the open conversation',
-        body: 'Click Save in the extension popup, or press Alt+Shift+S, on chatgpt.com, chat.openai.com or claude.ai. YapShelf reads only the conversation you have open, only when you ask.',
+        title: 'Save the open chat',
+        body: 'Click Save in the popup or press Alt+Shift+S (⌘⇧Y on Mac), on ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek or Copilot. A short message on the page says what was saved.',
       },
       {
-        title: 'Refuses partial saves',
-        body: 'If a reply is still being written, or a message comes out empty, nothing is saved and you are told why. You never end up with half a conversation that looks complete.',
+        title: 'Save automatically',
+        body: 'Turn it on and the chat you have open is saved with its pictures once a reply is finished. New messages are added and saved ones stay.',
       },
       {
-        title: 'Clip a passage',
-        body: 'Select text in a chat, right-click and save just that selection as a clip.',
+        title: 'No half chats',
+        body: 'If a reply is still being written or a message comes out empty, nothing is saved and you are told why.',
       },
       {
-        title: 'Import your whole history',
-        body: 'Request your data export from ChatGPT or Claude and drop in the .zip or conversations.json. Parsing happens in your browser, off the main thread.',
+        title: 'Import your history',
+        body: 'Ask ChatGPT or Claude for your data export and drop in the .zip. It is read in your browser. Chats from elsewhere can come in as Markdown or text.',
       },
+      { title: 'Clip a passage', body: 'Select text in a chat, right-click and save only that.' },
       {
-        title: 'Re-saving is safe',
-        body: 'Save the same chat again later and YapShelf keeps the newer copy. Highlights are re-attached to their message; if a message disappeared, the highlight is kept and marked as having no source.',
+        title: 'Save again without worry',
+        body: 'A chat you save twice is one chat. Your highlights stay on their message and if that message is gone the highlight is kept and marked.',
       },
+    ],
+  },
+  {
+    id: 'graph',
+    title: 'Graph',
+    intro: 'What your chats have to do with each other, worked out on your device from their words, projects and tags.',
+    picture: <Shot name="chat" />,
+    features: [
+      { title: 'Choose a chat', body: 'Its connections stay bright and the rest turns grey. The list beside it says what connects them and one click opens the chat.' },
+      { title: 'Links and groups of your own', body: 'Join two chats or put several in a group with a name. They are saved with your library and nothing automatic changes them.' },
+      { title: 'Map, timeline, heatmap', body: 'The same chats as a live map, as a timeline with a row for each topic or as topics per month.' },
+      { title: 'Worth a look', body: 'Topics that grow or went quiet, a chat that ties topics together, the same subject in two apps and questions that never got an answer.' },
+      { title: 'Your chats as a picture', body: 'Pick a shape such as a sphere or a heart or use the full-page board to draw or write. Your chats form it.' },
+      { title: 'Take it with you', body: 'Export a PNG or SVG, a video of how it grew, the data behind it or a diagram for draw.io, Excalidraw or Mermaid.' },
+    ],
+  },
+  {
+    id: 'notes',
+    title: 'Notes and diagrams',
+    intro: 'Your own words and drawings next to your chats. Neither has to be linked to anything.',
+    picture: (
+      <div className="pair">
+        <Shot name="note" />
+        <Shot name="diagram" />
+      </div>
+    ),
+    features: [
+      { title: 'Notes', body: 'A full-size Markdown editor that saves as you type, with headings, lists, to-dos, tables, quotes and code.' },
+      { title: 'Links when you want them', body: 'Type [[ to link to a chat, another note or a diagram. The other side shows the link too.' },
+      { title: 'Diagrams', body: 'An Excalidraw board with shapes, arrows, handwriting and pictures. It works offline and saves as you draw.' },
+      { title: 'From text to drawing', body: 'Paste a Mermaid diagram from a chat and get shapes you can move. Open and save .excalidraw files.' },
     ],
   },
   {
     id: 'organise',
-    title: 'Projects and highlights',
-    intro: 'Turn a pile of chats into something you can work from.',
+    title: 'Projects, highlights and decisions',
+    intro: 'Keep the conclusions, not only the transcript.',
+    picture: <DecisionHistory />,
     features: [
-      {
-        title: 'Projects',
-        body: 'Group related conversations from any AI into a project. A conversation can sit in several projects. Deleting a project never deletes its conversations.',
-        status: 'In development',
-      },
-      {
-        title: 'Project memory',
-        body: 'Each project has a short Markdown memory: the goal, what was decided, what is still open. You write and edit it; YapShelf can draft one for you to review. Every version is kept.',
-        status: 'In development',
-      },
-      {
-        title: 'Highlights',
-        body: 'Mark a whole message or a selected passage as a decision, idea, question or note, and add a comment. Each highlight remembers the exact message it came from.',
-        status: 'In development',
-      },
-    ],
-  },
-  {
-    id: 'knowledge',
-    title: 'Knowledge and decisions',
-    intro: 'Keep the conclusions, not just the transcript.',
-    features: [
-      {
-        title: 'Eight kinds of knowledge',
-        body: 'Decisions, ideas, questions, notes, learnings, solutions, tasks and references. Highlights are knowledge items too, so everything is searched and reused the same way.',
-        status: 'In development',
-      },
-      {
-        title: 'Decision history',
-        body: 'When a decision is replaced, both are kept and linked. You always see the current decision and the trail that led to it.',
-        status: 'In development',
-      },
-      {
-        title: 'Suggested items wait for review',
-        body: 'Items found by automatic extraction, or written by an AI client through MCP, arrive as suggestions. Nothing becomes part of your knowledge until you approve it.',
-        status: 'In development',
-      },
-      {
-        title: 'Extraction on your terms',
-        body: 'A built-in rules-based extractor runs offline, one conversation at a time. Extraction with a language model you choose is planned.',
-        status: 'In development',
-      },
+      { title: 'Projects', body: 'Put related chats from any AI together. A chat can be in several projects and deleting a project never deletes its chats.' },
+      { title: 'Project memory', body: 'A short text per project: the goal, what was decided, what is still open. YapShelf can draft it, you edit it and every version is kept.' },
+      { title: 'Highlights', body: 'Mark a message or a passage as a decision, idea, question or note. It remembers the exact place it came from.' },
+      { title: 'Decision history', body: 'A replaced decision is kept and linked so you see what stands and what came before.' },
+      { title: 'Suggestions wait for you', body: 'A note or a decision that the built-in rules or an AI app come up with is a suggestion. It becomes yours when you approve it.' },
+      { title: 'Eight kinds of knowledge', body: 'Decisions, ideas, questions, notes, learnings, solutions, tasks and references, all searched the same way.' },
     ],
   },
   {
     id: 'find',
-    title: 'Search and reuse',
-    intro: 'Find it again, take it anywhere.',
+    title: 'Search and words',
+    intro: 'Find a thing again and see what you keep coming back to.',
+    picture: <Shot name="words" />,
     features: [
-      {
-        title: 'Full-text search',
-        body: 'Search titles and every message, with snippets around each match. Filter by ChatGPT, Claude or clips.',
-      },
-      {
-        title: 'Markdown export',
-        body: 'Copy or download one conversation as Markdown, or everything as a .zip of Markdown files with a JSON backup you can import again.',
-      },
-      {
-        title: 'Context for your AI',
-        body: 'The local MCP server lets an AI client search your library and read a project’s memory and current decisions, so a new chat can start where the last one ended.',
-        status: 'In development',
-      },
+      { title: 'Full-text search', body: 'Titles, messages, notes and the words in your diagrams, with the text around each match. If nothing has every word, you get the closest matches.' },
+      { title: 'Search by meaning', body: 'Finds chats that use related words, also when yours are not in them. It learns which words belong together from your own library, on your device.' },
+      { title: 'Ask your library', body: 'Ask a question and get the passages that match, each linked to its chat. With a browser model you turned on, it can also write an answer on your device.' },
+      { title: 'Words', body: 'A cloud, a graph, a timeline and a list of your words. They show which are more yours, which are more the AI’s and the chats behind each one.' },
+      { title: 'Insights', body: 'How much you saved and when, as a calendar of days or per week, month and year.' },
+      { title: 'Studio', body: 'Two chats side by side, the branches of a chat, collections and chats you saved twice.' },
+    ],
+  },
+  {
+    id: 'reuse',
+    title: 'Use it again',
+    intro: 'Your library is only worth something when it leaves the shelf.',
+    picture: <McpPlayer />,
+    features: [
+      { title: 'For your AI apps', body: 'Through MCP, Claude, Codex, Cursor and others search your library and follow its links. They also link, tag, file and draw for you and you can undo each step.' },
+      { title: 'Prompts', body: 'Keep good requests with blanks to fill in. Type / in an empty message box to insert one. YapShelf never presses Send.' },
+      { title: 'Brief', body: 'Collect passages while you read and copy them as one text for the next chat.' },
+      { title: 'Export', body: 'One chat as Markdown or everything as a .zip of Markdown files with your pictures and a backup you can import again.' },
+      { title: 'Backup folder', body: 'A copy of your library outside the browser. After a reinstall, choose the same folder and it is all back.' },
+      { title: 'Encrypted copies', body: 'Lock a copy with a passphrase or keep two computers in step through a folder that you already sync.' },
     ],
   },
 ];
@@ -109,14 +121,11 @@ const GROUPS: { id: string; title: string; intro: string; features: Feature[] }[
 export default function Features() {
   return (
     <Layout>
-      <PageIntro eyebrow="Features" title="What YapShelf does">
-        <p>
-          A browser extension and a workspace for the conversations you have with AI. Features marked “In development” are part of
-          version 0.1.0 and are not released yet.
-        </p>
+      <PageIntro title="What YapShelf does">
+        <p>A browser extension and a library for the conversations you have with AI. Everything on this page works in version 0.1.0.</p>
       </PageIntro>
 
-      <nav className="container toc" aria-label="On this page">
+      <nav className="container jump" aria-label="On this page">
         <ul>
           {GROUPS.map((g) => (
             <li key={g.id}>
@@ -127,41 +136,39 @@ export default function Features() {
       </nav>
 
       {GROUPS.map((group, index) => (
-        <section key={group.id} className={`section ${index % 2 ? 'section--tint' : ''}`} aria-labelledby={group.id}>
+        <section key={group.id} className={index % 2 ? 'section' : 'section section--tint'} aria-labelledby={group.id}>
           <div className="container">
-            <div className="feature-group">
-              <div className="feature-group__head">
-                <h2 id={group.id} className="section__title">
-                  {group.title}
-                </h2>
-                <p>{group.intro}</p>
-                {group.id === 'capture' && <CaptureIllustration />}
-                {group.id === 'knowledge' && <DecisionHistoryIllustration />}
-              </div>
-              <ul className="feature-list">
-                {group.features.map((f) => (
-                  <li key={f.title}>
-                    <h3>
-                      {f.title}
-                      {f.status && <span className="status status--development">{f.status}</span>}
-                    </h3>
-                    <p>{f.body}</p>
-                  </li>
-                ))}
-              </ul>
+            <div className="section__head">
+              <h2 id={group.id}>{group.title}</h2>
+              <p>{group.intro}</p>
             </div>
+            {group.picture}
+            <dl className="feature-list">
+              {group.features.map((f) => (
+                <div key={f.title}>
+                  <dt>{f.title}</dt>
+                  <dd>{f.body}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       ))}
 
-      <section className="section section--rule">
-        <div className="container narrow">
-          <h2 className="section__title">Not here yet</h2>
-          <ul className="plain-list">
-            <li>Gemini capture is planned. Today YapShelf saves ChatGPT and Claude.</li>
-            <li>There is no cloud sync. Optional sync between devices is on the roadmap.</li>
-            <li>The extension is not on the Chrome Web Store yet; you install it from source.</li>
-          </ul>
+      <section className="section" aria-labelledby="good-to-know">
+        <div className="container">
+          <div className="section__head">
+            <h2 id="good-to-know">Good to know</h2>
+            <div>
+              <p>
+                Gemini, Grok, Perplexity, DeepSeek and Copilot only hand over the messages the page has loaded. Scroll up in a long chat before you save it there.
+              </p>
+              <p>The extension is not in the Chrome Web Store yet. Until it is, you install it from source.</p>
+            </div>
+          </div>
+          <a className="button button--primary button--large" href="/install/">
+            Install the extension
+          </a>
         </div>
       </section>
     </Layout>

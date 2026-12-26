@@ -104,6 +104,13 @@
   padding-top: var(--ys-space-5);
 }
 
+.welcome :is(h2, h3) {
+  margin: 0 0 var(--ys-space-3);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
 .welcome__title {
   font-size: clamp(2rem, 1.6rem + 1.6vw, 2.8rem);
 }
@@ -202,20 +209,6 @@
   margin: 0 0 var(--ys-space-3);
 }
 
-/*
- * The site's element styles (site.css: heading fonts and sizes) are for the marketing pages.
- * Inside the workspace its own design system decides: properties it does not set fall back
- * to the browser's defaults, as in the extension. Same specificity as the site's rules and
- * later in the cascade, so the workspace's own classes still win.
- */
-:where(.ys-root) :is(h1, h2, h3, h4) {
-  font-family: revert;
-  font-size: revert;
-  font-weight: revert;
-  line-height: revert;
-  letter-spacing: revert;
-  text-wrap: revert;
-}
 
 /* ------------------------------------------------------------------ quiet chrome around the workspace */
 

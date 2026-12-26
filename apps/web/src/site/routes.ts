@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
+import { postPath, POSTS, type Post } from '../blog/posts';
 
-export type Section = 'site' | 'docs' | 'app' | 'error';
+export type Section = 'site' | 'docs' | 'blog' | 'app' | 'error';
 
 export interface RouteMeta {
   /** Always starts and ends with a slash, e.g. `/docs/mcp/`. */
@@ -15,6 +16,8 @@ export interface RouteMeta {
   noindex?: boolean;
   /** Label in the docs sidebar. */
   navLabel?: string;
+  /** The post this page shows. */
+  post?: Post;
 }
 
 export interface RouteDef extends RouteMeta {
@@ -23,13 +26,14 @@ export interface RouteDef extends RouteMeta {
 
 export const NOT_FOUND_PATH = '/404/';
 export const APP_PATH = '/app/';
+export const BLOG_PATH = '/blog/';
 
 export const ROUTES: readonly RouteDef[] = [
   {
     path: '/',
-    title: 'Your memory. Every AI. One place.',
+    title: 'A second brain from your ChatGPT, Claude and Gemini chats',
     description:
-      'YapShelf keeps your ChatGPT and Claude conversations on your device, turns them into projects, highlights, decisions and knowledge, and hands that knowledge to any AI through MCP.',
+      'A free Chrome extension that saves your chats from ChatGPT, Claude, Gemini and more, shows how they connect and lets any AI app use them.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Home'),
@@ -38,25 +42,16 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/features/',
     title: 'Features',
     description:
-      'Capture and import conversations, organise them into projects, highlight decisions and ideas, keep a decision history, search everything, and export it all. Here is what YapShelf does today.',
+      'Save and import AI chats, see how they connect in a graph, write notes and draw diagrams, keep decisions, search everything and hand it to any AI app.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Features'),
   },
   {
-    path: '/how-it-works/',
-    title: 'How it works',
-    description:
-      'Where YapShelf keeps your conversations, how saving and importing work, how highlights stay attached to the right message, and how the MCP server reads your library without a network listener.',
-    section: 'site',
-    prerender: 'full',
-    load: () => import('../pages/HowItWorks'),
-  },
-  {
     path: '/mcp/',
     title: 'MCP server',
     description:
-      'The YapShelf MCP server gives Claude Desktop, Claude Code, Cursor and other MCP clients read access to your saved conversations, projects and decisions, over stdio on your own machine.',
+      'The YapShelf MCP server lets Claude, Codex, Cursor and other apps search your saved chats and notes, follow the links between them and tag, file and link for you, on your own computer.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Mcp'),
@@ -65,15 +60,31 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/privacy/',
     title: 'Privacy policy',
     description:
-      'What YapShelf stores, where it stores it, and what leaves your device: by default, nothing. No account, no server, no telemetry.',
+      'What YapShelf stores, where it stores it and what leaves your device: by default, nothing. No account, no server, no telemetry.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Privacy'),
   },
   {
+    path: '/terms/',
+    title: 'Terms',
+    description: 'What you can expect from YapShelf and what it expects from you: free software under the GPL 3.0, your own data and no warranty.',
+    section: 'site',
+    prerender: 'full',
+    load: () => import('../pages/Terms'),
+  },
+  {
+    path: '/security/',
+    title: 'Security',
+    description: 'How YapShelf protects your library, what it cannot protect it from and how to report a security problem privately.',
+    section: 'site',
+    prerender: 'full',
+    load: () => import('../pages/Security'),
+  },
+  {
     path: '/open-source/',
     title: 'Open source',
-    description: 'YapShelf is developed in the open. How the code is organised, how to build it, and how to contribute.',
+    description: 'YapShelf is developed in the open. How the code is organised, how to build it and how to contribute.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/OpenSource'),
@@ -82,7 +93,7 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/install/',
     title: 'Install',
     description:
-      'Install the YapShelf browser extension from source in Chrome, or try the web workspace with demo data. A Chrome Web Store listing is coming soon.',
+      'Install the YapShelf browser extension from source in Chrome or try the web workspace with sample chats. A Chrome Web Store listing is coming soon.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Install'),
@@ -96,18 +107,18 @@ export const ROUTES: readonly RouteDef[] = [
     load: () => import('../pages/Changelog'),
   },
   {
-    path: '/contact/',
-    title: 'Contact',
-    description: 'Report a bug, ask a question or suggest an idea on GitHub. Security reports go privately to the maintainer.',
+    path: '/support/',
+    title: 'Support',
+    description: 'YapShelf is free and open source. Help keep it going, get help when something does not work or send an idea.',
     section: 'site',
     prerender: 'full',
-    load: () => import('../pages/Contact'),
+    load: () => import('../pages/Support'),
   },
   {
     path: '/docs/',
     title: 'Documentation',
     navLabel: 'Overview',
-    description: 'Guides to the YapShelf extension, projects, highlights, knowledge, the MCP server, and backups.',
+    description: 'Guides to the YapShelf extension, notes and diagrams, the graph, projects, highlights, knowledge, the MCP server and backups.',
     section: 'docs',
     prerender: 'full',
     load: () => import('../pages/docs/DocsIndex'),
@@ -126,7 +137,7 @@ export const ROUTES: readonly RouteDef[] = [
     title: 'The browser extension',
     navLabel: 'Browser extension',
     description:
-      'How the YapShelf extension saves the open ChatGPT or Claude conversation, clips a passage, imports exports, and which sites and permissions it uses.',
+      'How the YapShelf extension saves the open chat on ChatGPT, Claude, Gemini and four more sites, clips a passage, imports exports and which sites and permissions it uses.',
     section: 'docs',
     prerender: 'full',
     load: () => import('../pages/docs/Extension'),
@@ -136,7 +147,7 @@ export const ROUTES: readonly RouteDef[] = [
     title: 'Projects and highlights',
     navLabel: 'Projects and highlights',
     description:
-      'Group conversations into projects, keep a living project memory, and highlight the decisions, ideas, questions and notes inside them.',
+      'Group conversations into projects, keep a living project memory and highlight the decisions, ideas, questions and notes inside them.',
     section: 'docs',
     prerender: 'full',
     load: () => import('../pages/docs/ProjectsAndHighlights'),
@@ -152,6 +163,24 @@ export const ROUTES: readonly RouteDef[] = [
     load: () => import('../pages/docs/Knowledge'),
   },
   {
+    path: '/docs/notes-and-diagrams/',
+    title: 'Notes and diagrams',
+    navLabel: 'Notes and diagrams',
+    description: 'Write notes and draw diagrams next to your saved chats and link them to a chat only when it helps.',
+    section: 'docs',
+    prerender: 'full',
+    load: () => import('../pages/docs/NotesAndDiagrams'),
+  },
+  {
+    path: '/docs/graph-and-words/',
+    title: 'The graph and your words',
+    navLabel: 'Graph and words',
+    description: 'Read the graph of your chats, add links and groups of your own, turn it into a picture or a video and see which words you use most.',
+    section: 'docs',
+    prerender: 'full',
+    load: () => import('../pages/docs/GraphAndWords'),
+  },
+  {
     path: '/docs/mcp/',
     title: 'Set up the MCP server',
     navLabel: 'MCP server',
@@ -164,7 +193,7 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/docs/backup-and-sync/',
     title: 'Backup, export and folder sync',
     navLabel: 'Backup and sync',
-    description: 'Back up your library, export it as Markdown, restore it, and mirror it to a folder for the MCP server.',
+    description: 'Keep a copy of your library in a folder, bring it back after a reinstall, export it as Markdown and lock copies with a passphrase.',
     section: 'docs',
     prerender: 'full',
     load: () => import('../pages/docs/BackupAndSync'),
@@ -173,11 +202,30 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/docs/faq/',
     title: 'Frequently asked questions',
     navLabel: 'FAQ',
-    description: 'Short answers about privacy, supported AI services, the web workspace, MCP and what is still to come.',
+    description: 'Short answers about privacy, supported AI apps, notes, backups, several computers and MCP.',
     section: 'docs',
     prerender: 'full',
     load: () => import('../pages/docs/Faq'),
   },
+  {
+    path: BLOG_PATH,
+    title: 'Blog',
+    description: 'Guides to saving, searching and connecting your AI chats, writing notes beside them and letting Claude, Codex and other AI apps use them.',
+    section: 'blog',
+    prerender: 'full',
+    load: () => import('../pages/Blog'),
+  },
+  ...POSTS.map(
+    (post): RouteDef => ({
+      path: postPath(post.slug),
+      title: post.title,
+      description: post.description,
+      section: 'blog',
+      prerender: 'full',
+      post,
+      load: async () => (await import('../blog/post-page')).loadPost(post),
+    }),
+  ),
   {
     path: APP_PATH,
     title: 'Workspace',
@@ -199,6 +247,13 @@ export const ROUTES: readonly RouteDef[] = [
 ];
 
 export const DOCS_ROUTES = ROUTES.filter((r) => r.section === 'docs');
+
+/** The name of the picture that a post or a guide has. Other pages share the one of the site. */
+export function coverName(route: RouteMeta): string | undefined {
+  if (route.post) return route.post.slug;
+  const guide = /^\/docs\/([\w-]+)\/$/.exec(route.path)?.[1];
+  return guide && `docs-${guide}`;
+}
 
 /** Normalises a location pathname to a route path: adds the trailing slash, drops index.html. */
 export function normalizePath(pathname: string): string {

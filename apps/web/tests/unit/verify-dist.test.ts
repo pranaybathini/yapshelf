@@ -13,6 +13,12 @@ describe('verify-dist', () => {
     expect(htmlProblems(html, 'site.test')).toHaveLength(4);
   });
 
+  it('lets a person click a UPI payment link and nothing else load one', () => {
+    expect(htmlProblems(`${CSP}<a href="upi://pay?pa=someone@bank&amp;cu=INR">Pay</a>`, 'site.test')).toEqual([]);
+    expect(htmlProblems(`${CSP}<img src="upi://pay?pa=someone@bank">`, 'site.test')).toHaveLength(1);
+    expect(htmlProblems(`${CSP}<a href="upi://other.test/?x=//evil.test">Pay</a>`, 'site.test')).not.toEqual([]);
+  });
+
   it('rejects inline code and a missing CSP', () => {
     expect(htmlProblems('<script>alert(1)</script>', 'site.test')).toEqual(
       expect.arrayContaining(['inline <script> found', 'no Content-Security-Policy']),
@@ -31,4 +37,12 @@ describe('verify-dist', () => {
 it('allows reserved local picture identifiers in JS while rejecting remote image loads in HTML',()=>{
  expect(jsProblems('const key="https://local.yapshelf.invalid/image"', 'site.test')).toEqual([]);
  expect(htmlProblems(CSP+'<img src="https://local.yapshelf.invalid/image">','site.test')).toHaveLength(1);
+});
+
+it('lets only the drawing board name the hosts in its own help and messages', () => {
+  const help = 'link("https://docs.excalidraw.com")';
+  expect(jsProblems(help, 'site.test', 'assets/DiagramEditor-abc123.js')).toEqual([]);
+  expect(jsProblems(help, 'site.test', 'assets/index-abc123.js')).toEqual(['mentions docs.excalidraw.com']);
+  expect(jsProblems('see("https://langium.org/docs")', 'site.test', 'assets/mermaid-parser.core-abc.js')).toEqual([]);
+  expect(jsProblems('fetch("https://api.example.com")', 'site.test', 'assets/DiagramEditor-abc123.js')).toEqual(['mentions api.example.com']);
 });

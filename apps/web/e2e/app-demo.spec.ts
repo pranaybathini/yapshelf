@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const DEMO_COUNT = 11;
+const DEMO_COUNT = 28;
 
 async function openSection(page: Page, name: string) {
   const nav = page.getByRole('navigation', { name: 'Workspace' });
@@ -39,7 +39,7 @@ test.describe('web workspace', () => {
     await expect(page.getByText(`${DEMO_COUNT} conversations`, { exact: true })).toBeVisible();
     await page.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
     // Narrow windows keep the side panel closed until it is asked for.
-    const panelToggle = page.getByRole('button', { name: /highlights panel/ });
+    const panelToggle = page.getByRole('button', { name: /conversation panel/ });
     if ((await panelToggle.getAttribute('aria-pressed')) !== 'true') await panelToggle.click();
     await expect(page.getByRole('complementary', { name: 'Conversation panel' })).toBeVisible();
     // The workspace, its fonts and the conversation's Markdown load nothing from other hosts.
@@ -94,12 +94,24 @@ test.describe('web workspace', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Imported in the browser' })).toBeVisible();
   });
 
+  test('the page never scrolls past the workspace', async ({ page }) => {
+    await loadDemo(page);
+    for (const route of ['export', 'settings', 'insights', 'connections']) {
+      await page.goto(`/app/#/${route}`);
+      await expect(page.getByRole('main')).toBeVisible();
+      await page.mouse.move(400, 300);
+      await page.mouse.wheel(0, 4000);
+      const overflow = await page.evaluate(() => ({ extra: document.documentElement.scrollHeight - innerHeight, y: scrollY }));
+      expect(overflow, route).toEqual({ extra: 0, y: 0 });
+    }
+  });
+
   test('offers backup and folder sync for MCP in Settings', async ({ page }) => {
     await loadDemo(page);
     await openSection(page, 'Settings');
-    await expect(page.getByRole('heading', { name: 'Folder sync for AI apps (MCP)' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Backup folder' })).toBeVisible();
     // Chromium has the File System Access API, so the web workspace offers the shared controller.
-    await expect(page.getByRole('button', { name: 'Choose a folder' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose a folder', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Export backup/ })).toBeVisible();
   });
 });

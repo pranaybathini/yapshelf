@@ -2,7 +2,7 @@ import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import { discardSafetyCopy, readSafetyCopy, safetyNameFor } from '@yapshelf/core/safety-copy';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
 import { noteBackup } from '@yapshelf/workspace/data/actions';
-import { browserDirectoryPicker, FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
+import { browserDirectoryPicker, browserFolderWindow, FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
 import { dexieSyncStore, SyncSettingsDB, type SyncStore } from '@yapshelf/workspace/sync/store';
 import { parseInWorker, type Parser } from './importer';
 
@@ -111,6 +111,7 @@ export function createWebBackend(opts: WebBackendOptions = {}): WebBackend {
         repo,
         store: opts.syncStore ?? dexieSyncStore(new SyncSettingsDB(WEB_SETTINGS_DB_NAME)),
         pickDirectory,
+        showDirectory: typeof window === 'undefined' ? undefined : browserFolderWindow(window),
         // A write to the folder is a full copy of the library, so it counts as a backup.
         onSynced: (at) => noteBackup(at),
       })

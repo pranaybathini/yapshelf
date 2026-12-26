@@ -18,23 +18,30 @@ type View =
 type Task = { kind: 'import'; progress: ImportProgress } | { kind: 'demo' } | { kind: 'removing' };
 
 interface LibraryState {
-  count: number;
+  empty: boolean;
   hasDemo: boolean;
   error?: string;
 }
 
+/** Notes, diagrams and projects are a library too, without a single chat. */
+async function isEmpty(repo: WorkspaceBackend['repo']): Promise<boolean> {
+  if (await repo.count()) return false;
+  const [items, sketches, projects] = await Promise.all([repo.listItems(), repo.listSketches(), repo.listProjects({ includeArchived: true })]);
+  return !items.length && !sketches.length && !projects.length;
+}
+
 async function readLibraryState(backend: WorkspaceBackend): Promise<LibraryState> {
   try {
-    const [count, hasDemo] = await Promise.all([backend.repo.count(), hasDemoData(backend.repo)]);
-    return { count, hasDemo };
+    const [empty, hasDemo] = await Promise.all([isEmpty(backend.repo), hasDemoData(backend.repo)]);
+    return { empty, hasDemo };
   } catch (error) {
-    return { count: 0, hasDemo: false, error: storageError(error) };
+    return { empty: true, hasDemo: false, error: storageError(error) };
   }
 }
 
 function storageError(error: unknown): string {
   const detail = error instanceof Error && error.message ? ` (${error.message})` : '';
-  return `This browser would not let the workspace store data${detail}. Private windows and some privacy settings block it. Try a normal window, or install the extension.`;
+  return `This browser would not let the workspace store data${detail}. Private windows and some privacy settings block it. Try a normal window or install the extension.`;
 }
 
 /**
@@ -59,7 +66,7 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
     setDemo(state.hasDemo);
     // Once showing, the workspace follows the library live by itself (also when it is emptied
     // from its own settings); this only decides between it and the first-run choices.
-    setView(state.count > 0 ? { name: 'workspace' } : { name: 'welcome' });
+    setView(state.empty ? { name: 'welcome' } : { name: 'workspace' });
   }, []);
 
   const refresh = useCallback(async () => apply(await readLibraryState(backend)), [apply, backend]);
@@ -67,7 +74,8 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
   useEffect(() => {
     let cancelled = false;
     void readLibraryState(backend).then((state) => {
-      if (!cancelled) apply(state);
+      // An address of a page inside the workspace opens that page, with or without a library.
+      if (!cancelled) apply(/^#\/\w/.test(location.hash) ? { ...state, empty: false } : state);
     });
     return () => {
       cancelled = true;
@@ -104,11 +112,7 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
     setMessage(null);
     setTask({ kind: 'demo' });
     try {
-      const s = await seedDemoLibrary(backend.repo);
-      setMessage({
-        tone: 'ok',
-        text: `Demo data loaded: ${s.conversations} conversations, ${s.projects} projects and ${s.items} highlights and notes.`,
-      });
+      await seedDemoLibrary(backend.repo);
       await refresh();
     } catch (error) {
       setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'The demo data could not be loaded.' });
@@ -175,7 +179,8 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
           {demo && (
             <div className="demo-banner" role="region" aria-label="Demo data">
               <p>
-                <strong>You are looking at demo data.</strong> It is sample content, stored only in this browser.
+                <strong>You are looking at demo data.</strong> Change what you like: it is only in this browser. Try the{' '}
+                <a href="#/graph">graph</a>, the <a href="#/notes">notes</a> and the <a href="#/diagrams">diagrams</a>.
               </p>
               <button type="button" className="button button--small" onClick={removeDemo} disabled={busy}>
                 Remove demo data
@@ -224,7 +229,7 @@ export default function AppRoute({ backendFactory = createWebBackend }: { backen
           </p>
         )}
 
-        {view.name === 'welcome' && <Welcome busy={busy} onImport={chooseFile} onDemo={loadDemo} />}
+        {view.name === 'welcome' && <Welcome busy={busy} onImport={chooseFile} onDemo={loadDemo} onEmpty={() => setView({ name: 'workspace' })} />}
       </main>
     </div>
   );
@@ -250,7 +255,7 @@ function TaskStatus({ task }: { task: Task }) {
   );
 }
 
-function Welcome({ busy, onImport, onDemo }: { busy: boolean; onImport: () => void; onDemo: () => void }) {
+function Welcome({ busy, onImport, onDemo, onEmpty }: { busy: boolean; onImport: () => void; onDemo: () => void; onEmpty: () => void }) {
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title" className="welcome__title">
@@ -264,7 +269,7 @@ function Welcome({ busy, onImport, onDemo }: { busy: boolean; onImport: () => vo
         <li className="choice">
           <h3>Open an export or backup</h3>
           <p>
-            A ChatGPT or Claude data export (.zip or conversations.json), or a YapShelf backup. It is read here, in your browser.
+            A ChatGPT or Claude data export (.zip or conversations.json) or a YapShelf backup. It is read here, in your browser.
           </p>
           <button type="button" className="button button--primary" onClick={onImport} disabled={busy}>
             Choose a file
@@ -282,12 +287,18 @@ function Welcome({ busy, onImport, onDemo }: { busy: boolean; onImport: () => vo
         </li>
         <li className="choice">
           <h3>Install the extension</h3>
-          <p>Save conversations straight from ChatGPT and Claude as you go, and connect your AI client through MCP.</p>
+          <p>Save conversations straight from ChatGPT, Claude, Gemini and others as you go and connect your AI client through MCP.</p>
           <a className="button" href="/install/">
             How to install
           </a>
         </li>
       </ul>
+      <p>
+        No chats yet? Write a note or draw a diagram first.{' '}
+        <button type="button" className="button button--small" onClick={onEmpty} disabled={busy}>
+          Open an empty shelf
+        </button>
+      </p>
       <p className="muted">
         Where to get an export: in ChatGPT, Settings, Data controls, Export data. In Claude, Settings, Privacy, Export data.
       </p>

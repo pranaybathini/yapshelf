@@ -1,192 +1,204 @@
 import { Layout } from '../components/Layout';
-import { FlowRow } from '../components/FlowRow';
-import HeroDemo from '../components/HeroDemo';
-import { StatusTable } from '../components/StatusTable';
-import { DecisionHistoryIllustration, McpIllustration } from '../illustrations/Illustrations';
+import { LibraryFlow } from '../components/flows/LibraryFlow';
+import { McpPlayer } from '../components/flows/McpPlayer';
+import { StaysHere } from '../components/flows/StaysHere';
+import { LiveGraph } from '../components/graph/LiveGraph';
+import { HeroGraph } from '../components/hero/HeroGraph';
+import { HeroNet } from '../components/hero/HeroNet';
+import { NotesDemo } from '../components/notes/NotesDemo';
+import { GITHUB, SITE } from '../site/config';
+import { PostList } from './Blog';
 
-const STEPS = [
-  {
-    title: 'Keep',
-    text: 'Save the conversation you have open in ChatGPT or Claude with one click, or import your whole history from the official export. Everything lands in your browser, not on a server.',
-  },
-  {
-    title: 'Organise',
-    text: 'Group conversations into projects. One chat can belong to several. Each project keeps a short written memory that you edit, with every earlier version kept.',
-  },
-  {
-    title: 'Distil',
-    text: 'Highlight the passages that matter as decisions, ideas, questions or notes. They stay linked to the exact message they came from, even after you save the chat again.',
-  },
-  {
-    title: 'Reuse',
-    text: 'Search across every conversation and highlight. Export it all as Markdown. Or let your AI client read your projects and decisions through the local MCP server.',
-  },
+const COMPARED = [
+  { what: 'Where your chats are', alone: 'Spread over every AI app you use', here: 'In one library in your browser' },
+  { what: 'Finding an old answer', alone: 'Search one app after another', here: 'One search over all of them, by word or by meaning' },
+  { what: 'What belongs together', alone: 'You have to remember it', here: 'Joined for you, with your own links on top' },
+  { what: 'Moving to another AI', alone: 'Explain everything again', here: 'It looks up what you already worked out' },
+  { what: 'What you think about it', alone: 'Goes in some other app', here: 'In Markdown notes and diagrams beside the chat' },
+  { what: 'If you lose an account', alone: 'Its chats go with it', here: 'Your copy is still on your computer' },
 ];
 
 export default function Home() {
   return (
     <Layout>
-      <section className="hero hero--network">
-        <div className="hero__network" data-vanta aria-hidden="true" />
+      <section className="hero scene">
+        <HeroNet />
         <div className="container hero__inner">
-          <div className="hero__copy">
-            <p className="eyebrow" data-hero-in>Local-first · Private by default · Open source</p>
-            <h1 className="hero__title">
-              <span className="hero__line"><span data-hero-line>Your memory.</span></span>
-              <span className="hero__line"><span data-hero-line>Every AI.</span></span>
-              <span className="hero__line"><span data-hero-line>One place.</span></span>
-            </h1>
-            <p className="lede" data-hero-in>
-              Your AI conversations hold some of your best thinking, scattered across ChatGPT, Claude and whatever comes next. YapShelf
-              keeps them on your device, turns them into projects, highlights, decisions and reusable knowledge, and gives that
-              knowledge back to any AI through MCP.
+          <div className="hero__text">
+            <h1>{SITE.tagline}</h1>
+            <p className="lede">
+              YapShelf is a free Chrome extension. It saves your chats from ChatGPT, Claude, Gemini and four more AI apps on your own computer, joins the ones
+              that belong together and lets any AI app you connect use them.
             </p>
-            <div className="cta-row" data-hero-in>
-              <a className="button button--primary" href="/install/">
+            <div className="actions">
+              <a className="button button--primary button--large" href="/install/">
                 Install the extension
               </a>
-              <a className="button" href="/app/">
-                Try the web workspace
+              <a className="button button--large" href="/app/">
+                Try the demo
               </a>
             </div>
-            <p className="fine-print" data-hero-in>Works with ChatGPT and Claude today. Gemini is planned. Free and open source.</p>
+            <p className="hero__note">Open source. There is no account to make.</p>
           </div>
-          <div data-hero-in>
-            <HeroDemo />
-          </div>
-        </div>
-        <ul className="marquee" aria-label="Works with" data-hero-in>
-          {['ChatGPT', 'Claude', 'MCP', 'Markdown', 'Local folder sync'].flatMap((n) => [
-            <li key={n}>{n}</li>,
-            <li key={`${n}-d`} aria-hidden="true">·</li>,
-          ])}
-        </ul>
-      </section>
-
-      <section className="section section--rule" aria-labelledby="why">
-        <div className="container narrow">
-          <h2 id="why" className="section__title" data-reveal>
-            Chat history is not memory
-          </h2>
-          <p className="prose-lg prose-lg--scrub" data-scrub>
-            You worked out the architecture with one assistant, debugged the edge case with another, and decided the budget in a thread
-            you will never scroll back to. The reasoning is all there, but you cannot find it, and the next AI you talk to knows none of
-            it.
-          </p>
-          <p className="prose-lg">
-            YapShelf is a shelf for that thinking. It keeps the conversations, helps you pull out what mattered, and remembers which
-            decisions still stand.
-          </p>
+          <HeroGraph />
         </div>
       </section>
 
-      <section className="section" aria-labelledby="steps">
+      <section className="section" aria-labelledby="graph">
         <div className="container">
-          <h2 id="steps" className="section__title" data-reveal>
-            How you use it
-          </h2>
-          <FlowRow
-            label="The four steps"
-            nodes={STEPS.map((step, i) => ({ icon: (['save', 'shelf', 'mark', 'plug'] as const)[i]!, kicker: `Step ${i + 1}`, name: step.title, desc: step.text }))}
-          />
-          <p className="section__more">
-            <a href="/features/">See every feature</a>
-          </p>
+          <div className="section__head">
+            <h2 id="graph">Choose a chat and see what belongs with it</h2>
+            <div>
+              <p>
+                YapShelf joins chats that share a subject, a project or a tag, whichever app they came from. You add the links only you know about, like the long
+                run that gave you an idea for the app.
+              </p>
+              <a className="button button--small" href="/docs/graph-and-words/">
+                What the graph can do
+              </a>
+            </div>
+          </div>
+          <LiveGraph />
         </div>
       </section>
 
-      <section className="section section--tint" aria-labelledby="decisions">
-        <div className="container split">
-          <div className="split__text">
-            <p className="eyebrow">Decision history · in development</p>
-            <h2 id="decisions" className="section__title" data-reveal>
-              Know which decision still stands
-            </h2>
-            <p>
-              Plans change. When a new decision replaces an old one, YapShelf links the two instead of overwriting anything. You see
-              what is current, what it replaced, and the conversation where each was made.
-            </p>
-            <p>
-              <a href="/docs/knowledge/">How decisions and knowledge work</a>
-            </p>
-          </div>
-          <div data-float>
-            <DecisionHistoryIllustration />
-          </div>
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="mcp">
-        <div className="container split split--reverse">
-          <div className="split__text">
-            <p className="eyebrow">Model Context Protocol · in development</p>
-            <h2 id="mcp" className="section__title" data-reveal>
-              Give any AI your context back
-            </h2>
-            <p>
-              The YapShelf MCP server runs on your own computer. Claude Desktop, Claude Code, Cursor and other MCP clients can search
-              your conversations, read a project’s memory and decisions, and save new notes for you to review.
-            </p>
-            <p>It reads a file in a folder you choose. There is no network listener and no YapShelf server in between.</p>
-            <p>
-              <a href="/mcp/">What the MCP server exposes</a>
-            </p>
-          </div>
-          <div data-float>
-            <McpIllustration />
-          </div>
-        </div>
-      </section>
-
-      <section className="section section--rule" aria-labelledby="principles">
+      <section className="section section--tint" aria-labelledby="library">
         <div className="container">
-          <h2 id="principles" className="section__title" data-reveal>
-            Built on a few firm rules
-          </h2>
-          <dl className="principles" data-reveal-group>
+          <div className="section__head">
+            <h2 id="library">Every chat ends up in one library</h2>
             <div>
-              <dt>Your data stays on your device</dt>
-              <dd>No account, no YapShelf server, no telemetry. Your library lives in your browser until you export it.</dd>
+              <p>
+                Save an open chat with one click, let new ones save themselves or bring in years of them from an export file. After that it no longer matters
+                which app you asked.
+              </p>
+              <a className="button button--small" href="/blog/save-chatgpt-claude-gemini-chats/">
+                How to save your chats
+              </a>
             </div>
-            <div>
-              <dt>Nothing is overwritten quietly</dt>
-              <dd>Replaced decisions are kept, project memory keeps every revision, and highlights survive a re-import.</dd>
-            </div>
-            <div>
-              <dt>AI only where you invite it</dt>
-              <dd>Suggestions come from rules that run offline. Anything an AI client saves through MCP waits for your review.</dd>
-            </div>
-            <div>
-              <dt>Open source</dt>
-              <dd>Read the code that handles your conversations, build it yourself, and change it.</dd>
-            </div>
-          </dl>
+          </div>
+          <LibraryFlow />
         </div>
       </section>
 
-      <section className="section" aria-labelledby="status">
-        <div className="container narrow-wide">
-          <h2 id="status" className="section__title" data-reveal>
-            What works today
-          </h2>
-          <p>YapShelf is young. This is exactly where it stands.</p>
-          <StatusTable />
-          <p className="section__more">
-            <a href="/changelog/">Read the changelog</a>
-          </p>
+      <section className="section" aria-labelledby="notes">
+        <div className="container">
+          <div className="section__head">
+            <h2 id="notes">Write in Markdown, right beside your chats</h2>
+            <div>
+              <p>
+                Headings, lists, to-dos, tables and code work the way you know them and a note saves as you type. Type <code>[[</code> to link a chat, another
+                note or a diagram. The link works from both sides.
+              </p>
+              <a className="button button--small" href="/blog/markdown-notes-next-to-ai-chats/">
+                How notes and diagrams work
+              </a>
+            </div>
+          </div>
+          <NotesDemo />
         </div>
       </section>
 
-      <section className="section closing">
-        <div className="container narrow closing__inner">
-          <h2 className="section__title">Start keeping what you think</h2>
-          <p>Install the extension from source in a few minutes, or look around the web workspace with sample data first.</p>
-          <div className="cta-row cta-row--center">
-            <a className="button button--primary" href="/install/">
-              Install YapShelf
+      <section className="section section--tint" aria-labelledby="mcp">
+        <div className="container">
+          <div className="section__head">
+            <h2 id="mcp">Your AI apps can read it and tidy it when you ask</h2>
+            <div>
+              <p>
+                Claude, Codex, Cursor and other apps connect through MCP, on your own computer. They follow the links between your chats so they find what a
+                search alone would miss.
+              </p>
+              <p>
+                They can link, tag, file and draw for you and you can undo each step. They cannot delete a chat or change your words.
+              </p>
+              <a className="button button--small" href="/mcp/">
+                What an AI app can do
+              </a>
+            </div>
+          </div>
+          <McpPlayer />
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="compare">
+        <div className="container">
+          <div className="section__head">
+            <h2 id="compare">Add it to Chrome and your chats start working for you</h2>
+            <div>
+              <p>
+                There are no folders to plan and no plugins to pick. YapShelf sits in the browser where you already chat. Turn on automatic saving and your
+                library grows while you carry on as usual.
+              </p>
+              <a className="button button--small" href="/blog/second-brain-chrome-extension/">
+                Why an extension is easier
+              </a>
+            </div>
+          </div>
+          <table className="compare">
+            <thead>
+              <tr>
+                <td />
+                <th scope="col">Your AI chats today</th>
+                <th scope="col">With YapShelf</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARED.map((row) => (
+                <tr key={row.what}>
+                  <th scope="row">{row.what}</th>
+                  <td data-label="Your AI chats today">{row.alone}</td>
+                  <td data-label="With YapShelf">{row.here}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="section section--tint" aria-labelledby="private">
+        <div className="container">
+          <div className="section__head">
+            <h2 id="private">It stays on your computer</h2>
+            <div>
+              <p>
+                There is no YapShelf server so there is nowhere to send your chats. What an AI app reads goes to the company behind that app and you decide which
+                apps to connect.
+              </p>
+              <div className="actions">
+                <a className="button button--small" href="/privacy/">
+                  Privacy policy
+                </a>
+                <a className="button button--small" href={GITHUB.repo}>
+                  Source code
+                </a>
+              </div>
+            </div>
+          </div>
+          <StaysHere />
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="blog">
+        <div className="container">
+          <h2 id="blog">From the blog</h2>
+          <PostList limit={3} level={3} />
+          <p className="more">
+            <a className="button button--small" href="/blog/">
+              All posts
             </a>
-            <a className="button" href="/docs/getting-started/">
-              Read the guide
+          </p>
+        </div>
+      </section>
+
+      <section className="section section--tint closing">
+        <div className="container">
+          <h2>Start with the chats you already have</h2>
+          <p>Add YapShelf to Chrome and save the chat you have open right now. It is free and there is no account to make.</p>
+          <div className="actions">
+            <a className="button button--primary button--large" href="/install/">
+              Install the extension
+            </a>
+            <a className="button button--large" href="/app/">
+              Try the demo
             </a>
           </div>
         </div>

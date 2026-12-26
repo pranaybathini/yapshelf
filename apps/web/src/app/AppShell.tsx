@@ -1,14 +1,11 @@
 import type { ReactNode } from 'react';
-import { LogoMark } from '../components/Logo';
+import { Brand } from '../components/Logo';
 
 /** The app's top bar. Rendered at build time in the shell and again by the live app. */
 export function AppBar({ children }: { children?: ReactNode }) {
   return (
     <header className="app-bar">
-      <a className="brand" href="/">
-        <LogoMark size={20} />
-        <span className="brand__name">YapShelf</span>
-      </a>
+      <Brand />
       <span className="app-bar__label">Web workspace</span>
       <div className="app-bar__actions">{children}</div>
     </header>

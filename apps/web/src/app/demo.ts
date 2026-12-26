@@ -1,6 +1,9 @@
 import { Repository } from '@yapshelf/core/db';
 import { conversationId, SCHEMA_VERSION, type Conversation } from '@yapshelf/core/schema';
+import { linkTo } from '@yapshelf/core/notes';
 import { DEMO_CONVERSATIONS, DEMO_ITEMS, DEMO_PROJECT_PREFIX, DEMO_PROJECTS, DEMO_SUPERSEDES, type DemoConversation } from './demo-data';
+import { DEMO_DIAGRAMS, DEMO_GROUP, DEMO_LINKS, DEMO_NOTES, DEMO_PROMPTS, DEMO_STARS, DEMO_TAGS, sceneOf } from './demo-extras';
+import { DEMO_ELEMENT } from './demo-scene';
 
 /** Every demo conversation's source id starts with this, and every demo item carries DEMO_TAG. */
 export const DEMO_SOURCE_PREFIX = 'demo-';
@@ -13,6 +16,8 @@ export interface DemoSummary {
   conversations: number;
   projects: number;
   items: number;
+  diagrams: number;
+  prompts: number;
 }
 
 export function isDemoConversationId(id: string): boolean {
@@ -57,8 +62,8 @@ export async function hasDemoData(repo: Repository): Promise<boolean> {
 }
 
 /**
- * Adds the demo library: conversations, projects with memory, highlights, knowledge and a
- * replaced decision. Uses Repository methods only. Running it again replaces the old demo.
+ * Adds the demo library: conversations, projects with memory, highlights, knowledge, a replaced
+ * decision, notes, diagrams, prompts, and the links, group, tags and stars between them. Uses Repository methods only. Running it again replaces the old demo.
  */
 export async function seedDemoLibrary(repo: Repository, now = Date.now()): Promise<DemoSummary> {
   await removeDemoLibrary(repo);
@@ -106,12 +111,57 @@ export async function seedDemoLibrary(repo: Repository, now = Date.now()): Promi
     await at((replacement?.createdAt ?? now) + MINUTE).supersede(itemIds.get(oldKey)!, itemIds.get(newKey)!);
   }
 
-  return { conversations: conversations.length, projects: DEMO_PROJECTS.length, items: DEMO_ITEMS.length };
+  await addExtras(repo, now, (key) => byKey.get(key)!, (key) => projectIds.get(key)!);
+  return {
+    conversations: conversations.length,
+    projects: DEMO_PROJECTS.length,
+    items: DEMO_ITEMS.length + DEMO_NOTES.length,
+    diagrams: DEMO_DIAGRAMS.length,
+    prompts: DEMO_PROMPTS.length,
+  };
 }
 
+async function addExtras(repo: Repository, now: number, chat: (key: string) => Conversation, projectId: (key: string) => string): Promise<void> {
+  const at = (daysAgo: number) => new Repository(repo.database, () => now - daysAgo * DAY);
+  const ids = (keys: readonly string[]) => keys.map((key) => chat(key).id);
+
+  const diagrams = new Map<string, { id: string; title: string }>();
+  for (const diagram of DEMO_DIAGRAMS) {
+    const { scene, thumb } = sceneOf(diagram, (key) => addressOf(linkTo('conversations', chat(key).id, key)));
+    const { id } = await at(diagram.daysAgo).createSketch({ title: diagram.title, scene });
+    if (thumb) await at(diagram.daysAgo).updateSketch(id, { thumb });
+    diagrams.set(diagram.key, { id, title: diagram.title });
+  }
+
+  for (const note of DEMO_NOTES) {
+    const content = note.content.replace(/\{\{(chat|diagram):([\w-]+)\}\}/g, (_, kind: string, key: string) => {
+      const to = kind === 'chat' ? chat(key) : diagrams.get(key)!;
+      return linkTo(kind === 'chat' ? 'conversations' : 'diagrams', to.id, to.title);
+    });
+    await at(note.daysAgo).createItem({
+      type: 'note',
+      title: note.title,
+      content,
+      conversationId: note.chat && chat(note.chat).id,
+      projectId: note.project && projectId(note.project),
+      tags: [DEMO_TAG],
+    });
+  }
+
+  for (const [a, b] of DEMO_LINKS) await repo.linkChats(chat(a).id, chat(b).id);
+  await repo.groupChats(ids(DEMO_GROUP.chats), DEMO_GROUP.name);
+  for (const [tag, keys] of Object.entries(DEMO_TAGS)) await repo.addTags(ids(keys), [tag]);
+  await repo.setFavorite(ids(DEMO_STARS), true);
+  for (const prompt of DEMO_PROMPTS) await repo.createPrompt({ ...prompt, tags: [DEMO_TAG] });
+}
+
+/** The address in a Markdown link. */
+const addressOf = (link: string): string => link.slice(link.lastIndexOf('](') + 2, -1);
+
 /**
- * Removes everything the demo added and nothing else: items tagged `demo`, projects whose
- * description marks them as demo projects (with their memory), and demo conversations.
+ * Removes everything the demo added and nothing else: items and prompts tagged `demo`, projects whose
+ * description marks them as demo projects (with their memory), diagrams with sample shapes, and demo
+ * conversations with their links and tags.
  */
 export async function removeDemoLibrary(repo: Repository): Promise<DemoSummary> {
   const items = (await repo.listItems({ includeSuperseded: true })).filter((i) => i.tags?.includes(DEMO_TAG));
@@ -120,5 +170,9 @@ export async function removeDemoLibrary(repo: Repository): Promise<DemoSummary> 
   for (const project of projects) await repo.deleteProject(project.id, { deleteItems: false });
   const conversations = (await repo.all()).filter((c) => isDemoConversationId(c.id));
   await repo.delete(conversations.map((c) => c.id));
-  return { conversations: conversations.length, projects: projects.length, items: items.length };
+  const diagrams = (await repo.listSketches()).filter((s) => s.scene.includes(`"${DEMO_ELEMENT}`));
+  for (const { id } of diagrams) await repo.deleteSketch(id);
+  const prompts = (await repo.listPrompts()).filter((p) => p.tags?.includes(DEMO_TAG));
+  for (const { id } of prompts) await repo.deletePrompt(id);
+  return { conversations: conversations.length, projects: projects.length, items: items.length, diagrams: diagrams.length, prompts: prompts.length };
 }

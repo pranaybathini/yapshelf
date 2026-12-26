@@ -118,11 +118,11 @@ describe('web backend', () => {
       getFile: async () => {
         const text = files.get(name);
         if (text === undefined) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
-        return { text: async () => text };
+        return { text: async () => text, arrayBuffer: async () => new TextEncoder().encode(text).buffer };
       },
       createWritable: async () => {
         let buffer = '';
-        return { write: async (d: string) => void (buffer += d), close: async () => void files.set(name, buffer) };
+        return { write: async (d) => void (buffer += d as string), close: async () => void files.set(name, buffer) };
       },
     });
     const dir: SyncDirectoryHandle = {
@@ -131,6 +131,10 @@ describe('web backend', () => {
       getFileHandle: async (name, options) => {
         if (!files.has(name) && !options?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
         return file(name);
+      },
+      getDirectoryHandle: async () => dir,
+      keys: async function* () {
+        yield* files.keys();
       },
       removeEntry: async (name) => void files.delete(name),
     };

@@ -1,7 +1,7 @@
 import '@yapshelf/ui/tokens.css';
 import './styles/fonts.css';
 import './styles/site.css';
-import './styles/illustrations.css';
+import './styles/drawings.css';
 import './styles/app.css';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -25,7 +25,6 @@ async function main(): Promise<void> {
   }
 
   const { default: Page } = await route.load();
-  const startMotionAfterPaint = () => void import('./motion').then((m) => m.startMotion());
   const tree: ReactNode = (
     <StrictMode>
       <RouteContext.Provider value={route}>
@@ -40,8 +39,6 @@ async function main(): Promise<void> {
     document.title = fullTitle(route);
     createRoot(container).render(tree);
   }
-  // Marketing and docs pages only; the app returned above.
-  requestAnimationFrame(() => requestAnimationFrame(startMotionAfterPaint));
 }
 
 void main();
