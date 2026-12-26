@@ -1,4 +1,5 @@
 import { EncryptedCopies, usePair } from '../components/EncryptedCopies';
+import { HelpLinks } from '../components/HelpLinks';
 import { ModelSettings } from '../components/ModelSettings';
 import { Handoff } from '../components/Handoff';
 import { Button, ConfirmDialog, PageHeader, Panel, Select } from '@yapshelf/ui';
@@ -110,6 +111,13 @@ export function SettingsView() {
             <li>Suggestions use offline rules or an installed browser model you explicitly select.</li>
             <li>Folder updates write local files. Your folder service may copy those files to other devices.</li>
           </ul>
+        </Panel>
+
+        <Panel title="Help and links">
+          <div className="ys-stack">
+            <p>Ask a question, report a problem, read the code or find tips on the blog. These pages open in a new tab.</p>
+            <HelpLinks />
+          </div>
         </Panel>
 
         <Panel title="Danger zone" className="ys-danger-zone">

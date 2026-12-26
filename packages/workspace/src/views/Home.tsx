@@ -11,6 +11,7 @@ import { useActions, useBackend, useLibrary, useView } from '../context';
 import { useKept } from '../data/kept';
 import { useLocalState } from '../data/local-state';
 import { displayQuote, formatNumber, plural, providerLabel, relativeTime } from '../format';
+import { HelpLinks } from '../components/HelpLinks';
 import { SiteLinks } from '../components/SiteLinks';
 import { siteNames } from '@yapshelf/core/hosts';
 import { href, navigate } from '../router';
@@ -234,6 +235,7 @@ export function HomeView() {
             <SyncStatusLine />
           </footer>
       </div>
+      <HelpLinks />
     </div>
   );
 }
@@ -277,6 +279,7 @@ function Welcome() {
           <p>Select a passage to keep it as a highlight, then group related chats into projects.</p>
         </li>
       </ol>
+      <HelpLinks />
     </div>
   );
 }

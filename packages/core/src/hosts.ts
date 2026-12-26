@@ -30,6 +30,13 @@ export const SITES: readonly { provider: Provider; name: string; url: string }[]
   { provider: 'copilot', name: 'Copilot', url: 'https://copilot.microsoft.com/' },
 ];
 
+/** YapShelf's own pages. They open only when a person clicks them. */
+export const HELP_LINKS: readonly { name: string; url: string }[] = [
+  { name: 'Support', url: 'https://yapshelf.pranaybathini.com/support/' },
+  { name: 'GitHub', url: 'https://github.com/pranaybathini/yapshelf' },
+  { name: 'Blog', url: 'https://yapshelf.pranaybathini.com/blog/' },
+];
+
 /** "ChatGPT, Claude, … or Copilot", for a sentence. */
 export function siteNames(last: 'and' | 'or' = 'and'): string {
   const names = SITES.map((s) => s.name);

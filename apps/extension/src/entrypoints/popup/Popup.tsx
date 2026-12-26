@@ -3,6 +3,7 @@ import { themeIcons } from '@yapshelf/workspace/theme-icons';
 import { THEMES, THEME_LABELS, useTheme, type ThemeChoice } from '@yapshelf/workspace/theme';
 import { browser } from 'wxt/browser';
 import { getDb } from '@yapshelf/core/db';
+import { HELP_LINKS } from '@yapshelf/core/hosts';
 import { conversationId as toConversationId, PROVIDER_LABELS } from '@yapshelf/core/schema';
 import type { ConversationState, ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
 import { plural } from '../../ui/format';
@@ -227,6 +228,15 @@ export function Popup() {
         )}
       </details>
       <SaveShortcut />
+      <ul className="popup-links" aria-label="YapShelf on the web">
+        {HELP_LINKS.map((link) => (
+          <li key={link.name}>
+            <a href={link.url} target="_blank" rel="noreferrer">
+              {link.name}
+            </a>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

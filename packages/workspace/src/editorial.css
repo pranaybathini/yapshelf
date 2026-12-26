@@ -455,6 +455,25 @@ a.ys-shelf__row:hover {
   justify-content: center;
   margin-top: var(--ys-space-6);
 }
+.ys-help-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ys-space-2) var(--ys-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ys-text-sm);
+}
+.ys-help-links a {
+  display: inline-block;
+  padding-block: 4px;
+}
+.ys-page > .ys-help-links {
+  justify-content: center;
+  margin-top: var(--ys-space-8);
+  padding-top: var(--ys-space-4);
+  border-top: 1px solid var(--ys-border);
+}
 .ys-welcome__steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
