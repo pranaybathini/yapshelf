@@ -13,7 +13,7 @@ submitting is the owner's decision. Keep it in step with the manifest
 
 A second brain from your AI chats. Save ChatGPT, Claude, Gemini and more on your computer, see how they connect and find them again.
 
-**Category:** Productivity
+**Category:** Workflow & Planning (in the Productivity group)
 
 **Language:** English
 
@@ -25,6 +25,7 @@ SAVE
 - Save the chat you have open with one click or press Alt+Shift+S (⌘⇧Y on Mac).
 - Turn on automatic saving and the chats you have open keep themselves up to date.
 - Import your whole history from the export file of ChatGPT or Claude.
+- Pictures your AI makes are saved with the chat.
 - Works on ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and Copilot. On sites other than ChatGPT and Claude it saves the messages the page has loaded so scroll to the top of a long chat first.
 
 CONNECT AND FIND
