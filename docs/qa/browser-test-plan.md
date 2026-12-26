@@ -1,5 +1,10 @@
 # Browser test plan (manual and Playwright MCP)
 
+Record results in the [manual launch checklist](v1-launch-checklist.md).
+
+Start with the [v1 user walkthroughs](#user-walkthroughs) for prompts, manual captures across
+seven providers, encrypted folders, Insights, the graph and MCP.
+
 A numbered plan for testing YapShelf 0.1.0 on your own machine before a release. It covers what
 the unit tests and the Playwright suites cannot: the live ChatGPT and Claude sites, Chrome's
 right-click menu and keyboard commands, the folder picker and its permission prompts, and real
@@ -27,8 +32,7 @@ pnpm install --frozen-lockfile
 pnpm check            # typecheck, lint, unit tests, build
 ```
 
-Expected: every step succeeds; `pnpm test` reports 559 passing tests (or the current number in
-[docs/testing.md](../testing.md)).
+Every step must pass. Record the test counts and durations for this build.
 
 0.3 *(manual)* Run the Playwright suites:
 
@@ -42,11 +46,11 @@ Expected: both suites pass (`apps/extension/e2e`, `apps/web/e2e`).
 0.4 *(manual)* Load the extension: `chrome://extensions` → Developer mode on → Load unpacked →
 `apps/extension/.output/chrome-mv3`. Pin YapShelf.
 Expected: the card shows "YapShelf: save and organize your AI chats", version 0.1.0, no errors.
-"Details" lists no site access beyond chatgpt.com, chat.openai.com and claude.ai.
+Compare site access against the [eight supported hosts](../permissions.md#host-access).
 
 0.5 *(manual)* Open `apps/extension/.output/chrome-mv3/manifest.json`.
-Expected: `permissions` is exactly `["contextMenus", "storage"]`; no `host_permissions`;
-content-script matches are the three hosts; CSP is
+Expected: `permissions` is exactly `["contextMenus", "storage", "unlimitedStorage"]`; no `host_permissions`;
+content-script matches cover eight hosts, with only the three documented optional image hosts. CSP is
 `script-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'`.
 
 0.6 *(manual)* Upgrade path (do once): in a profile with Threadkeep 0.1 installed and some saved
@@ -72,7 +76,7 @@ Expected: an error that ChatGPT is still writing a reply; nothing saved.
 1.5 *(manual)* Repeat 1.1–1.4 on claude.ai. Expected: the same results ("Claude is still writing
 a reply" for 1.4).
 
-1.6 *(manual)* On a chat page press **Alt+Shift+S** without opening the popup.
+1.6 *(manual)* On a chat page press **Alt+Shift+S (⌘⇧Y on Mac)** without opening the popup.
 Expected: the toolbar badge shows ✓ for about 4 seconds; hovering the button shows
 "YapShelf: Saved: <title>".
 
@@ -321,7 +325,7 @@ button to open Settings.
 
 ## 13. Folder sync (extension)
 
-13.1 *(manual)* Settings → **Folder sync for MCP** → **Choose a folder**, pick an empty folder
+13.1 *(manual)* Settings → **Backup folder** → **Choose a folder**, pick an empty folder
 you own (not a cloud-synced one), allow editing. Expected: status shows the folder name and a
 sync time; the folder holds `yapshelf-library.json`, a v2 backup with an `appliedInbox` array.
 
@@ -338,6 +342,11 @@ or deleted. Choose it again."
 
 13.6 *(manual)* **Disconnect**. Expected: no more writes; the files already in the folder stay.
 
+13.6b *(automated, `reinstall.spec.ts`; the real folder window is manual)* With a folder connected, remove
+YapShelf at `chrome://extensions` and install it again. The library is empty. On Home choose **Bring back
+my library** and the same folder. Expected: every chat, project, highlight, prompt and picture is back,
+and `yapshelf-library.json` still has them. A folder without that file is refused and nothing is written to it.
+
 13.7 *(manual)* After a folder sync, open the popup. Expected: no backup reminder (a sync counts
 as a backup).
 
@@ -345,7 +354,7 @@ as a backup).
 
 14.1 *(manual)* Serve the site (`pnpm --filter @yapshelf/web build` then
 `pnpm --filter @yapshelf/web preview`) and open `/app/` in Chrome. Load demo data, then
-Settings → Folder sync for MCP → choose a different folder than the extension's.
+Settings → Backup folder → choose a different folder than the extension's.
 Expected: `yapshelf-library.json` written with the demo library.
 
 14.2 *(manual)* Open `/app/` in Firefox or Safari. Expected: folder sync explains that this
@@ -359,10 +368,8 @@ error.
 
 15.2 *(manual)* Claude Code: `claude mcp add yapshelf -- node <abs>/apps/mcp/dist/index.js
 --library <abs folder from 13.1>`, then `claude mcp list`. Expected: yapshelf connected. In a
-session, ask it to list YapShelf's tools. Expected: `search_conversations`,
-`get_conversation`, `search_knowledge`, `get_project`, `get_project_context`,
-`get_project_decisions`, `save_knowledge`, `create_note`, `create_project`,
-`update_knowledge`.
+session, ask it to list YapShelf's tools. Expected: the 18 tools in
+[apps/mcp/README.md](../../apps/mcp/README.md#tools).
 
 15.3 *(manual)* Claude Desktop: add the server to `claude_desktop_config.json` as in
 [apps/mcp/README.md](../../apps/mcp/README.md), restart. Expected: the YapShelf tools,
@@ -393,7 +400,7 @@ approved).
 
 15.9 *(manual)* Ask it to change an item you created yourself. Expected: refused.
 
-15.10 *(manual)* Restart the server with `--read-only`. Expected: the four save tools and the
+15.10 *(manual)* Restart the server with `--read-only`. Expected: the eight tools that write and the
 `capture_session` prompt are not listed.
 
 15.11 *(manual)* Replace `yapshelf-library.json` with a symbolic link to a file outside the
@@ -422,8 +429,9 @@ database; the extension's library is unaffected.
 
 ## 17. Website
 
-17.1 *(PW-MCP)* Visit every page in the header and footer: Home, Features, How it works, MCP,
-Install, Docs (each guide), Privacy, Open source, Changelog, Contact, and a missing page.
+17.1 *(PW-MCP)* Visit every page in the header and footer: Home, Features, Docs (each guide), MCP,
+Blog (each post), Support, Install, Privacy, Terms, Security, Open source, Changelog and a missing page.
+The old addresses /how-it-works/ and /contact/ lead to a post and to Support.
 Expected: one `h1` per page, working links, a 404 page with ways back.
 
 17.2 *(PW-MCP)* In the browser's network panel, load each page. Expected: every request goes to
@@ -440,6 +448,18 @@ and moves focus to the content; every control shows a visible focus ring.
 
 17.6 *(PW-MCP)* Privacy page. Expected: matches [PRIVACY.md](../../PRIVACY.md) (same date and
 cases).
+
+17.7 *(automated, `interactive.spec.ts`)* On Home, choose another chat in the graph, then **Show all**. Drag the
+sphere, choose a topic, find a chat by name and use only the arrow keys, Enter and Escape. Expected: the chosen chat is in
+the middle with its connections around it. The sphere turns for a few seconds, rests and follows a drag. With reduced
+motion nothing moves by itself.
+
+17.8 *(automated, `interactive.spec.ts`)* In the notes on Home, tick a to-do, write a line and follow a link. On MCP, open
+`/mcp/#connector` and pick another AI app. Expected: the tick is in the text, the line is on the page and the link opens
+the chat. Only the steps for the app you picked are shown. Without scripts, all of them are.
+
+17.9 *(PW-MCP)* Look at the cards on Home, Blog and Docs and at the link preview of one post. Expected: every post and
+guide has a picture of its own.
 
 ## 18. Accessibility and themes in the workspace
 
@@ -479,3 +499,144 @@ by anyone; record findings.)
 | 16 Web app | | |
 | 17 Website | | |
 | 18 Accessibility | | |
+
+## Additional unreleased checks
+
+Use only synthetic material. Record browser, build and results in the release report.
+
+- On each supported site, confirm no automatic save before opt-in. Enable it, wait for a
+  settled reply, switch tabs during a stream, disable it, then navigate between chats. Check
+  private windows and verify existing images survive automatic updates.
+- On Gemini, save a loaded chat, check the partial warning, highlight a repeated phrase and
+  jump to the message. Compare the visible turns with the library. Verify streaming refusal.
+- On a device with an installed model, try offline batch extraction and model extraction
+  separately. Cancel a batch. Check suggestions, duplicate counts, a rejected item, a
+  conflict and a memory draft with unsaved edits. Compare generated citations to original
+  passages. Inspect requests to verify no model prompt leaves the browser.
+- Use separate test profiles and a private folder. Reject folder access first. Pair A and B,
+  edit both libraries, try a wrong passphrase, change the same chat on both sides and check
+  Recovery. Restart, reconnect, restore a daily file and verify no paired file is plaintext.
+  Stop both sessions and remove the synthetic test files.
+- Repeat manual capture, import, backup and shortcut checks in Firefox. Verify the folder
+  controls are hidden without a picker and ordinary downloads remain usable.
+
+## User walkthroughs
+
+V1 has no hosted YapShelf cloud or account. Saving a chat keeps it in your browser.
+For another device, choose a folder that your own file service already syncs.
+The separate MCP folder contains readable files and should stay private and local.
+
+**Fastest useful pass** — Complete Everyday 1–5, Cloud 1–4 and Power 1–3. Then try
+each provider you use. Record the browser, site, expected result and actual result
+for each problem. Share only synthetic examples or redacted screenshots.
+
+### Set up two clean places to test
+
+- Use a spare Chrome profile. Load the unpacked extension from
+  `apps/extension/.output/chrome-mv3`, pin it and reload any already open chat tabs.
+  If using the ZIP, extract it and select the directory containing manifest.json.
+  Check that the permission prompt lists only the supported chat sites below.
+- Use a second profile or web workspace for restores. They have separate libraries.
+  Keep your real library and real sync folders out of these tests.
+- For power-user tests import [garden-demo.json](fixtures/garden-demo.json) via
+  **Settings → Backup and import → Import a file** in an empty workspace.
+  Expect 90 synthetic conversations, 180 messages, nine projects, nine tags and one
+  reusable prompt. The provider labels are examples. These chats have no live URLs.
+  Importing the sample again should leave 90 chats. Run live capture tests separately.
+
+### Everyday users
+
+| # | What to do | What should happen |
+| --- | --- | --- |
+| 1 | Open the extension on a normal website, then open Library. | The popup explains how to get started. The empty library offers import. No signup is required. |
+| 2 | Go to **Prompts → New prompt**. Name it Weekend plan, enter `Plan a {{days}}-day visit to {{city}}. Include one free activity in {{city}}.`, tag it travel and save. | Two fields appear. Enter 2 and Lisbon. The preview uses Lisbon twice. Copy and paste into a blank editor. The template still contains the placeholders. |
+| 3 | Star the prompt, search by name and filter by travel. Duplicate it, edit the copy, save and reload. Check version history after editing a saved prompt. | Stars, tags and changes persist. The original stays intact. Empty names and blank prompts cannot be saved. |
+| 4 | In an empty supported ChatGPT or Claude composer type `/`, choose Weekend plan, fill the fields and insert. Try Escape, then type a slash inside a sentence. | Insert places the finished text in the editor without submitting. Escape dismisses the picker. A slash in existing text leaves the draft alone. If the editor blocks insertion, copy and paste manually. |
+| 5 | Use a non-private test chat with two questions, a numbered list and a code block. Once complete, press **Save** in the popup. Close the provider tab, disconnect from the network and reopen the extension Library. | The chat opens offline with the right title, provider, speaker order and formatting. No account or sync setup is needed. Reconnect before continuing live tests. |
+| 6 | Save the same conversation twice. Add a reply and save again with Alt+Shift+S (⌘⇧Y on Mac). | An unchanged conversation is not duplicated. A new turn extends the saved copy. A divergent edit goes to Recovery instead of silently replacing the original. Importing an official export that has the chat too leaves one copy and nothing to review. |
+| 7 | Try saving while the provider is writing. Then test a long thread with older messages unloaded. | A recognized streaming state blocks saving. Compare the first, middle and last turns. Flag any missing content reported as complete. |
+| 8 | Turn on automatic saves in popup **Chat preferences**. Leave a completed ChatGPT or Claude reply visible for 20 seconds. Switch it off and open a different chat. | The first chat saves locally after settling. The second stays unsaved until requested. Private tabs should never auto-save. Repeat on an experimental site. |
+| 9 | Select one sentence and save it as a clip. Highlight another as a decision. Follow its library source and then the live message link. | A clip contains just the selection. The highlight points at its message. The live jump works when the same turn is still loaded. |
+| 10 | Star a chat, add a note, tag it travel, bookmark a message and save a filtered view as a folder. Tag a second chat, then archive it. | Notes and bookmarks survive reload. The folder updates without copying chats. Archived chats are accessible using the archive filter. |
+| 11 | Search by title, phrase and provider. Save a search, reopen it and try text that has no matches. | The selected result opens the right chat or message. Saved filters return. No results has a clear empty state. |
+| 12 | Export a chat as Markdown and PDF. Import a supported history file or a labeled text transcript. Try a broken JSON file. | Exported files open with the correct content. Import reports what was added. A failed import leaves previously saved chats intact. |
+| 13 | Turn off the slash picker and inline highlighter in the popup, reload the site and turn them back on. Try keyboard navigation and a narrow window. | Disabled helpers stay hidden. Focus stays visible. Settings, Library and save actions remain reachable. |
+
+#### Provider checklist
+
+Use a real, non-sensitive saved chat on each site. Repeat Everyday 5–7 and 9. Also try a
+new blank chat, switch conversations without refreshing and save another reply. Check that
+the second chat has its own ID and no unrelated sidebar text, hidden reasoning or controls.
+
+| Site | Saved page to try | Expected capture |
+| --- | --- | --- |
+| ChatGPT | chatgpt.com/c/… or chat.openai.com | Manual and optional automatic text saves |
+| Claude | claude.ai/chat/… | Manual and optional automatic text saves |
+| Gemini | gemini.google.com/app/… or /u/0/app/… | Experimental manual capture |
+| Grok | grok.com/c/… | Experimental manual capture |
+| DeepSeek | chat.deepseek.com/a/chat/s/… | Experimental manual capture |
+| Perplexity | www.perplexity.ai/search/… | Experimental manual capture |
+| Microsoft Copilot | copilot.microsoft.com/chats/… | Experimental manual capture |
+
+Every experimental save should warn that only loaded turns were captured. Check formatting,
+repeated replies and whether the source jump returns to the right occurrence. These adapters
+do not fetch image files. If a provider changes its layout, use a labeled Markdown or text
+transcript as a fallback. A browser fixture is not proof that the current live site works.
+
+### Backups and your own cloud folder
+
+Use a private, empty folder mirrored by your desktop file service, such as iCloud Drive,
+OneDrive, Dropbox or Google Drive. Make it available offline. Use **Settings → Encrypted
+copies**, separate from **Backup folder**. Use only synthetic data.
+
+| # | What to do | What should happen |
+| --- | --- | --- |
+| 1 | Enter a passphrase of at least 12 characters. Download the entire library and use **Open an encrypted file** in a clean second profile. Try a wrong passphrase first. | Wrong credentials leave the target untouched. The right passphrase restores chats, prompts, metadata and projects. Image bytes are excluded. The browser database remains readable locally. |
+| 2 | On the first workspace choose **Share with another computer**, then **The first one** and **Choose a folder and start**. Wait for the desktop client to finish copying. | A dated encrypted backup and yapshelf-A.ysafe appear. No plaintext MCP files should appear. |
+| 3 | In the second workspace choose **B**, the same passphrase and the corresponding synced folder. Leave both workspaces open in one tab per slot. | A second encrypted file appears. After file transfer and a polling cycle of about a minute, both sides have the same sample chats and prompts. |
+| 4 | Create a prompt on A and tag a chat on B. Wait for both changes and restart both browsers. Reconnect using the original slots. | Changes appear in both directions without duplicates. Local data survives restart. Folder sessions must be restarted. |
+| 5 | Try the occupied A slot from a fresh profile. Deny folder access or select a file with the wrong passphrase. | The workspace reports the problem. The first writer’s file stays intact. |
+| 6 | Change the same transcript differently in both test profiles while disconnected and reconnect. Remove a tag or delete a test chat on only one side. | Divergent transcripts can be reviewed in Recovery. Newer project and item edits win. Deletions and removals can reappear. Avoid relying on deletion sync. |
+| 7 | Try **Daily backups only** in a fresh folder. Leave the tab open across a UTC date change. Stop updates, edit a chat and wait. | A copy is made at startup and again on the next UTC day. There are no new scheduled writes after stopping. Existing files remain. |
+| 8 | Download a project brief and merge it into a clean workspace. | It creates a detached project with its name, description and current memory. Chats, knowledge items and prior revisions are excluded. Check memory before sharing. |
+
+### Power users
+
+| # | What to do | What should happen |
+| --- | --- | --- |
+| 1 | Import the garden demo. Open **Insights → Words**. | Garden appears in 90 chats and orchard in 10. Garden is larger. Repeating a word in one conversation counts once. Select orchard to open Search. Compare the totals and provider breakdown. |
+| 1b | *(automated, `words.spec.ts`)* In **Insights** choose **Expand**. Choose greenhouse, follow a word from **Often in the same chats**, go back, then open a chat. Switch to **The AI**, one app, **Last 30 days** and **List**. Hide a word and reload. Export PNG and CSV. | 59 words in 90 chats, none on top of another, also at 375 px. Greenhouse is in 10 chats. Back returns to the word. The hidden word stays hidden until **Show 1 hidden word**. The files show the same words. |
+| 2 | Open **Graph** from the sidebar or press G then G. | The map shows all 108 sample dots: 90 chats, 9 projects and 9 tags. It settles by itself in a second or two, with a name at each topic. The smaller Home preview is limited to the latest 80 chats. |
+| 3 | Drag a dot, drag the map, scroll, and press **Fit**. Choose **Pick chats**, take two chats and link them, then take three and group them. Open **Shapes**, choose a heart, write a word and **Export** the picture. Go back to the graph, open a topic and export it as PNG, SVG and draw.io. Press **Play**, choose **Export** while it plays and save the video. Start it once more and close the window halfway. Switch to **Timeline** and **Heatmap** and export their CSV. Enable reduced motion and reopen Graph. | Linked dots follow the one you drag. The link and the group are still there after a reload and are listed as yours. The dots form the shape and the word, and the picture is a PNG without names. The exported topic has only its own chats, and draw.io opens the file with every line attached. The video lasts 11 seconds, shows the month and the number of chats, and ends with the whole graph. Closing the window saves nothing. The timeline has a row per topic with every chat at its date. The heatmap numbers add up to 90. With reduced motion everything appears in its place at once. |
+| 3b | *(automated, `draw.spec.ts`)* Open **Shapes → Draw your own**. Draw a wide line and choose **Rearrange my chats**. Go back, add a high line and rearrange again. With only 5 chats, type a name, make it smaller with its corner, rearrange and export an SVG. | The board fills the window. The dots form what is on it, and the drawing is still there to change. A name fills the window also with 5 chats, and the file has it. |
+| 4 | Find Orchard in Graph. Select a project, a tag and a conversation. Follow connections and use Open. Switch off Tags, Projects and Similar subjects in Map filters. | Selection focuses its neighborhood. Links go to the right source. Each filter changes the visible node or edge set. Archived chats remain opt-in. |
+| 5 | In **Projects → Orchard → Conversations**, choose **Find knowledge**. Review the included chats and run offline. Repeat the scan. | Suggestions appear in Knowledge. Verify the drip irrigation decision against its source. Repeated scans skip duplicates. Approve one suggestion and reject another. |
+| 6 | Record two approved decisions, “Use Postgres for the event store” and “Use SQLite for the event store”. Inspect the warning and mark one as replaced. | Possible conflicts link both decisions. After replacement only the current choice is active. History retains the prior choice. |
+| 7 | In project Memory, draft, edit, save, change and restore a revision. Build a context package with only one chat. | Drafting uses approved items and permits review. Unsaved edits block redrafting. Restore creates a revision. Inspect the package before copying and check the transcript scope. |
+| 8 | In Search try meaning search with related words, then **Ask library → Show passages** for orchard irrigation. Open the first source and try a follow-up. | Matching passages link back to messages or approved items. No installed model is needed. Closing the dialog clears the thread. |
+| 9 | If an on-device model is installed, enable it in Settings. Try a summary, a batch extraction, cancellation and an answer with citations. | The model runs only when chosen. Compare every claim with the original. Suggestions stay pending. If unavailable, rules and passage search still work. |
+| 10 | In Studio try Timeline, Compare, Branches, Collections and Duplicates. Compare two versions and try a separate branch. | The timeline and comparison reflect your selections. A branch leaves the original transcript intact. Review possible duplicates before deleting anything. |
+
+#### MCP with a test client
+
+1. Make a separate **local, unsynced** folder. In Settings → Backup folder
+   (MCP), choose it. Verify yapshelf-library.json appears. It is readable by other
+   programs with access to this folder. An AI client may send results to its provider.
+2. Configure the client's local stdio server command as `node` with arguments
+   `/absolute/path/to/yapshelf/apps/mcp/dist/index.js`, `--library`, the absolute
+   folder path and `--read-only`. Restart the client. See [client setup](../../apps/mcp/README.md).
+3. Ask “Find ORCHID-042 in my saved conversations and quote its source.” Expect
+   **Orchard · supplies** and a drip irrigation decision. Ask for the Orchard project
+   context and check that unrelated chats are excluded. Write tools should be absent.
+4. Restart without the read-only flag in the test profile. Ask “Suggest a task in
+   Orchard to inspect the irrigation timer.” Click **Sync now**. Verify the task
+   appears once in Knowledge pending your review. Sync again, approve it, and verify
+   the client cannot silently overwrite your approved text.
+5. Disconnect the folder. Verify the mirror stops updating. The old files remain
+   readable. Close the client and remove the test copies when finished.
+
+### Finish
+
+Stop both encrypted folder sessions, disconnect MCP and remove synthetic data from the test
+profiles only. Check that the original library was untouched. For release sign-off, run the
+[detailed manual plan](#sign-off) and record which live sites and browsers you used.

@@ -1,75 +1,39 @@
-# Extension permissions
+# What YapShelf can access
 
-What the YapShelf extension asks the browser for, and why. The manifest is generated from
-`apps/extension/wxt.config.ts`; the engineering source of truth is
-[apps/extension/PERMISSIONS.md](../apps/extension/PERMISSIONS.md). Keep this page, that file,
-[PRIVACY.md](../PRIVACY.md) and [store-listing.md](store-listing.md) in step with the manifest.
-
-## API permissions
-
-| Permission | Why |
-| --- | --- |
-| `contextMenus` | The right-click entries on ChatGPT and Claude pages: "Save selection to YapShelf as a clip", "Save to YapShelf as" → Decision / Idea / Question / Note for selected text, and "Save this message to YapShelf as" for a whole message. The menus appear only on the supported sites. |
-| `storage` | Two local settings in `chrome.storage.local`: when the last backup was made (`ys.lastBackupAt`, for the popup's reminder) and whether the inline Highlight button is shown on chat pages (`ys.inlineHighlighter`). Nothing is synced or sent. |
-
-Not requested: `tabs`, `activeTab`, `scripting`, `downloads`, `history`, `cookies`,
-`webRequest`, `nativeMessaging`, or access to all sites.
-
-- Opening the library or a chat page uses `chrome.tabs.create`, which needs no permission. The
-  worker reads a tab's address only to decide whether it is a supported chat page; the browser
-  shows it only for sites where the content script already runs.
-- Downloads (exports, backups, Markdown) use an `<a download>` link on a Blob in an extension
-  page.
+The Chrome extension needs three browser permissions. `contextMenus` adds right-click
+actions to save clips and highlights. `storage` remembers the backup timestamp and your
+preferences for highlighting, slash prompts, automatic saving and project filing.
+The
+library itself lives in IndexedDB; `unlimitedStorage` keeps the browser from clearing it when the disk
+runs low.
 
 ## Host access
 
-No `host_permissions`. When you save a chat, the content script (already running on the chat site) downloads the pictures that chat shows, from the same site with your session; no extra permission is needed for that. The only optional host permissions are the three image sites below, asked for when you choose **Export with images (zip)** on a chat. The content script is declared for
-exactly these matches (`SUPPORTED_MATCHES` in `packages/core/src/hosts.ts`):
+The extension runs a content script on eight HTTPS hosts. It does not request access to
+all websites. Chrome can show site access for these matches even without a required
+`host_permissions` entry.
 
-| Match | Why |
+| Sites | What the extension can do |
 | --- | --- |
-| `https://chatgpt.com/*` | Save, clip and highlight ChatGPT chats; jump to a saved message |
-| `https://chat.openai.com/*` | Older ChatGPT address, same as above |
-| `https://claude.ai/*` | Save, clip and highlight Claude chats; jump to a saved message |
+| `chatgpt.com`, `chat.openai.com`, `claude.ai` | Save and highlight the open chat, follow source links and optionally save visible replies automatically. Claude can request the open conversation from Claude using your session. |
+| `gemini.google.com`, `grok.com`, `chat.deepseek.com`, `www.perplexity.ai`, `copilot.microsoft.com`, `copilot.com` | Experimental capture of loaded messages, optionally also automatic, clips, highlights and source links. |
 
-The content script reads the open conversation from the page. On claude.ai it also asks
-claude.ai for that conversation's data (a same-origin request from the page, with the existing
-session), because the page does not render every message at once. It makes no other network
-request.
+In supported editors, typing `/` in an empty composer opens saved prompts. Inserting a
+prompt exposes that draft to the site. You still choose when to send. Turn off the launcher,
+inline highlighting or automatic saving in **Chat preferences**. Automatic saving starts off.
 
-The background worker accepts messages only from the extension's own pages and from the content
-script in the top frame of a tab on one of these hosts, and validates every message against a
-schema.
+A save, manual or automatic, can fetch the pictures shown in the conversation.
+**Export with images (zip)** can request optional access to `https://images.openai.com/*`,
+`https://chatgpt.com/*` and `https://claude.ai/*`. You can decline and export Markdown.
 
-### Optional, asked only when exporting a chat with its images
+## Files and sharing
 
-| Origin | Why |
-| --- | --- |
-| `https://images.openai.com/*`, `https://chatgpt.com/*`, `https://claude.ai/*` | The library page downloads the pictures that a saved chat links to, so the export zip holds the files and not only links. Chrome asks the first time; Decline and the plain Markdown export still works. Only https image responses from these three hosts are read, nothing else is requested, and files go straight into the zip on your device. |
+You grant access to a folder through the browser picker. Use separate folders for
+encrypted copies and the readable MCP mirror. Disconnecting stops updates and leaves
+existing files in place. Connected AI clients can share retrieved data with their providers.
 
-## Commands
+See the [privacy policy](../PRIVACY.md) for details. Maintainers should compare the
+[manifest reference](../apps/extension/PERMISSIONS.md) with the [store listing](release/store-listing.md)
+whenever permissions change.
 
-| Command | Default key | Why |
-| --- | --- | --- |
-| `save-conversation` | Alt+Shift+S | Save the open conversation without opening the popup |
-| `highlight-selection` | none | Open the highlight panel for the selected passage; set a key at `chrome://extensions/shortcuts` |
-
-## Browser features that need no manifest entry
-
-- **File System Access** (`showDirectoryPicker`) for folder sync, from Settings → Folder sync for
-  MCP. Access is granted per folder by the browser, asked for again after a restart, and removed
-  with Disconnect. The folder handle is kept in the extension's IndexedDB database
-  `yapshelf-extension`.
-- **Clipboard** (`navigator.clipboard.writeText`), only when you click a Copy button.
-
-## Content security policy
-
-Extension pages: `script-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'`. No
-remote code is loaded, and conversation text is never rendered as HTML.
-
-## Checking the built manifest
-
-After `pnpm build`, read `apps/extension/.output/chrome-mv3/manifest.json` and confirm
-`permissions` is exactly `["contextMenus", "storage"]`, there is no `host_permissions` key, and
-`content_scripts[0].matches` lists the three hosts above. The Playwright test "the built manifest
-asks only for what the extension needs" (`apps/extension/e2e/extension.spec.ts`) checks this too.
+When a ChatGPT save misses pictures an answer took from the web, **Allow access and save again** in the popup and **Load pictures** on the saved chat request optional access to `https://images.openai.com/*`. While granted, saves (also automatic ones) and **Load pictures** can download those pictures from that host without cookies or a referrer. Reading a saved chat makes no image requests until you choose **Load pictures**.

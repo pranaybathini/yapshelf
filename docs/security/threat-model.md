@@ -44,9 +44,10 @@ below was checked against the code at the path cited. Reviewed December 13, 2026
   frame (`frameId === 0`) of a tab on a supported host. Everything else is dropped.
   `apps/extension/src/core/protocol.ts` (`classifySender`, `parseRequest`),
   `apps/extension/src/entrypoints/background.ts`.
-- **Narrow content-script API.** A content script can send only one request type,
-  `ys:highlight-from-page`, for its own tab (`contentToWorkerSchema` in `protocol.ts`). It cannot
-  read the library, delete or export.
+- **Content-script requests.** Supported top-level tabs can save highlights, request the prompt
+  menu, report prompt use and request an automatic save. The worker checks the auto-save
+  preference and excludes incognito tabs. Prompt insertion exposes the filled text to the site.
+  See `apps/extension/src/core/protocol.ts` and `apps/extension/src/entrypoints/background.ts`.
 - **Real user input only.** The inline highlighter ignores synthetic events (`isTrusted` checks)
   and renders in a closed shadow root, so page scripts cannot click it or read it.
   `apps/extension/src/highlights/inline.ts`.
@@ -93,7 +94,8 @@ clients.
 - **Containment.** Bodies are placed in code fences longer than any backtick run inside them, so
   they cannot close the fence (`fence`, `packages/core/src/knowledge/text.ts`); single-line fields
   are escaped (`inlineText`).
-- **Limited write power.** Even a fully steered client can only *suggest* (next section).
+- **Limited write power.** Even a fully steered client can only *suggest* knowledge, and arrange the library in ways you can
+  undo (next section).
   `--read-only` removes every write tool and the `capture_session` prompt
   (`apps/mcp/src/server.ts`, `apps/mcp/src/tools/write.ts`).
 
@@ -108,7 +110,13 @@ clients.
   `packages/core/tests/unit/inbox.test.ts`). The MCP server independently refuses edits to
   non-MCP and rejected items, and anything but a status change on approved items
   (`update_knowledge`, `apps/mcp/src/tools/write.ts`).
-- **No deletes.** The inbox format has no delete operation.
+- **Changes that do not wait.** Links, tags, groups, stars, projects, prompts and diagrams are applied without a review
+  (`packages/core/src/ai-changes.ts`). Each is listed under Connections with the name the client gave itself and an Undo
+  that touches only what the step changed. A link in a note goes on a last line that starts with `Related:`; the rest of the
+  note is never edited, and a link in your own words is not taken out. The worst a steered client can do here is untidy: wrong
+  tags or links, up to 100 chats in one step, all listed and undoable. The words of a diagram and a prompt are shown as text;
+  a box may only link to something in the library.
+- **No deletes.** The inbox format has no operation that deletes or archives.
 - **Bounded inbox.** The server caps the inbox at 500 pending entries and 8 MB, refuses to touch
   an inbox over 16 MB (`apps/mcp/src/inbox.ts`); the browser accepts at most 10,000 entries per
   file (`inbox.ts`). Handled entries are listed in `appliedInbox` so they are never applied twice.
@@ -139,12 +147,12 @@ clients.
 
 - **No network listener.** The MCP server speaks stdio only (`StdioServerTransport` in
   `apps/mcp/src/index.ts`); the HTTP transport is a design document only
-  (`apps/mcp/docs/remote-transport.md`). No native messaging host, no local HTTP server.
-- **No telemetry.** No analytics or remote code in any package. The only network request the
-  extension makes is the same-origin request to claude.ai for the open conversation
-  (`apps/extension/src/adapters/claude.ts`). No AI provider is wired for extraction.
-- **Minimal permissions.** `contextMenus` and `storage` only; content scripts on three hosts
-  (`wxt.config.ts`, `packages/core/src/hosts.ts`), checked by the manifest Playwright test.
+  (see [future HTTP transport](#future-http-transport)). No native messaging host, no local HTTP server.
+- **Network access.** No analytics or remote code. Capture can request the open conversation
+  from Claude and fetch images from supported hosts. The optional installed model runs locally.
+  See [permissions](../permissions.md) for the image export allowlist.
+- **Permissions.** `contextMenus`, `storage` and `unlimitedStorage`, content scripts on eight hosts and optional
+  image access on three hosts. Verify against the built manifest before release.
 
 ## Residual risks
 
@@ -159,4 +167,100 @@ clients.
 | Large libraries are held in memory | The search index for 1,000 conversations is about 60 MB of heap (see docs/testing.md) | Performance is measured; paging is future work |
 | Capture depends on provider markup | Sites change without notice | Partial-capture warnings; data exports as a fallback; manual test plan before releases |
 | Dependencies | Supply-chain risk in npm packages | Lockfile with `--frozen-lockfile` in CI, Dependabot, all licenses inventoried in docs/licenses/third-party.md |
-| Not yet tested in a real browser in this release cycle | No browser in the build environment | Playwright suites and docs/qa/browser-test-plan.md must be run before release |
+
+## Future HTTP transport
+
+Status: **not built**. Today the server speaks stdio only, which means the only programs that
+can use it are the ones the user configured to launch it. This note is the design to follow if
+an HTTP transport is added later (for clients that cannot launch a local process, or for one
+long-running server shared by several apps on the same machine).
+
+The goal is that turning HTTP on adds no exposure beyond "a program on this computer that holds
+a token the user issued can read (and, if allowed, suggest into) the library".
+
+### Transport
+
+- MCP **Streamable HTTP** (`StreamableHTTPServerTransport` from `@modelcontextprotocol/sdk`),
+  one endpoint, `POST /mcp` plus `GET /mcp` for the server-to-client stream. No legacy SSE
+  transport.
+- Off by default. Enabled with an explicit flag, e.g. `yapshelf-mcp --library <folder> --http`,
+  never by a config file found on disk alone.
+- **Bind to `127.0.0.1` only** (and `::1` if asked). Refuse `0.0.0.0`, `::` and any
+  non-loopback address with an error; there is no option to override this. Remote access, if
+  ever wanted, goes through the user's own SSH tunnel, not through us.
+- Default port chosen by the OS (`port 0`) and printed to stderr, or a fixed port the user
+  passes. Refuse to start if the port is taken; never fall back to another one silently.
+- Stateful sessions with server-generated, unguessable session ids (`crypto.randomUUID()`), an
+  idle timeout (15 minutes) and a cap on concurrent sessions (e.g. 8).
+
+### Authentication: per-client tokens
+
+- Every request must carry `Authorization: Bearer <token>`. No token, no access: there is no
+  anonymous mode, not even for `initialize` or `tools/list`.
+- Tokens are created by the user, per client: `yapshelf-mcp token create --name "Cursor" --scope read`.
+  The command prints the token once. 32 random bytes, base64url, prefixed `ysk_` so secret
+  scanners can recognise it.
+- Stored as SHA-256 hashes (with the name, scopes, created-at and last-used-at) in a
+  `yapshelf-mcp-tokens.json` file with mode `0600`, next to the library but **outside** the
+  synced folder's library/inbox files. Token comparison uses `crypto.timingSafeEqual` on the
+  hashes.
+- **Scopes:** `read` (search, get, resources, prompts) and `write` (the save tools, which still
+  only append suggestions to the inbox). A token without `write` sees no write tools in
+  `tools/list` and gets `403` if it calls one anyway. A global `--read-only` overrides every
+  token.
+- **Revocation:** `yapshelf-mcp token list` and `token revoke <name>`. The server re-reads the
+  token file when it changes (same mtime/size check as the library), so a revoked token stops
+  working on its next request without a restart, and its open sessions are closed.
+- Optional expiry per token (`--expires 30d`).
+- Tokens never appear in logs, errors or the audit log; the audit log records the token's
+  *name*.
+
+### Browser attacks: Origin checks and DNS rebinding
+
+A web page in the user's browser can send requests to `127.0.0.1`. Defences, all required:
+
+- **Host header allow-list:** accept only `Host: 127.0.0.1:<port>`, `localhost:<port>` and
+  `[::1]:<port>`. Anything else (a rebinding domain resolving to 127.0.0.1) gets `421`. The SDK
+  transport's `enableDnsRebindingProtection` with `allowedHosts` does this; turn it on.
+- **Origin check:** requests that carry an `Origin` header are refused (`403`) unless the origin
+  is on an explicit allow-list the user configured (empty by default). MCP clients that are
+  native apps send no `Origin`.
+- **No CORS:** never send `Access-Control-Allow-Origin: *` or reflect the request origin.
+  Preflight (`OPTIONS`) requests get `403` unless the origin is allow-listed, and then only the
+  needed methods and headers are allowed, without credentials.
+- Bearer tokens (not cookies) mean a page cannot ride on ambient credentials; together with the
+  Host and Origin checks this closes CSRF.
+- Reject requests whose `Content-Type` is not `application/json` for `POST`.
+
+### Limits
+
+- **Rate limits** per token: e.g. 60 requests per minute for reads, 20 saves per hour for
+  writes (token bucket in memory). Over the limit: `429` with `Retry-After`.
+- Request body cap (1 MB), header size cap, request timeout (30 s), and the same output caps the
+  stdio tools already have (`maxChars`, `limit`).
+- Failed authentication is rate limited per remote address with exponential backoff, and five
+  failures in a minute are logged once (not per request).
+
+### Audit log
+
+The existing `yapshelf-mcp-audit.log` gains, for HTTP:
+
+- one line per write attempt, as today (time, tool, outcome, ids), plus the token name and
+  session id;
+- one line per session start and end, per token created or revoked, and per refused request
+  (auth failure, Origin/Host refusal, rate limit), with the reason;
+- never request bodies, tool arguments, library content or token values.
+
+### What stays the same
+
+- The server still never writes `yapshelf-library.json`, and writes reach the library only as
+  suggestions through the inbox.
+- Library content returned over HTTP is labelled as untrusted data exactly as over stdio.
+- No telemetry, no outbound connections.
+
+### Tests to write with it
+
+Binding refuses non-loopback addresses; requests without a token, with a revoked token and with a
+read token calling a write tool are refused; `Host: evil.example` and a foreign `Origin` are
+refused; no CORS headers on any response; rate limits trigger; token values never appear in logs
+or the audit log; revoking a token closes its session.

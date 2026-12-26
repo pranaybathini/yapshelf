@@ -18,7 +18,7 @@ Folder-sync state (the folder handle and the ids of inbox entries already applie
 separate small database per host: `yapshelf-extension` or `yapshelf-web-settings`
 (`packages/workspace/src/sync/store.ts`).
 
-### Tables (version 6)
+### Tables (version 9)
 
 | Table | Primary key | Indexes | Holds |
 | --- | --- | --- | --- |
@@ -28,23 +28,29 @@ separate small database per host: `yapshelf-extension` or `yapshelf-web-settings
 | `items` | `id` | `projectId`, `conversationId`, `type`, `review`, `updatedAt`, `contentHash`, `supersededBy` | Knowledge items, highlights included |
 | `memoryRevisions` | `id` | `projectId`, `createdAt` | Every saved version of a project's memory, with its author |
 | `activity` | `id` | `at`, `projectId` | Short log of changes, with the actor |
-| `conversationMeta` | `conversationId` | `updatedAt`, `favoritedAt`, `archivedAt`, `*tags` | What the user keeps about a conversation: star, archive, tags, a private note, bookmarks |
+| `conversationMeta` | `conversationId` | `updatedAt`, `favoritedAt`, `archivedAt`, `*tags` | What the user keeps about a conversation: star, archive, tags, a private note, bookmarks, links to other conversations (each kept once, on the chat it was made from) and one group on the graph |
 | `prompts` | `id` | `updatedAt`, `favoritedAt`, `lastUsedAt`, `*tags` | Reusable prompts: name, body with `{{placeholders}}`, tags, star, use count and, when saved from a chat, the message it came from |
 | `images` | `[conversationId+url]` | `conversationId` | Pictures kept with a chat: the https link its messages use, MIME type, size and bytes. Raster types only, at most 10 MB each, 30 MB and 200 per save. Removed with the chat and by `clear()`. Not in backups or the folder file (the messages keep the links) |
 | `smartFolders` | `id` | `updatedAt` | Saved library views: a name and a filter (text, source, project, tag, favourites, highlights, archived). Holds no conversations |
+| `promptHistory` | `id` | `promptId`, `at` | Prompt revisions |
+| `branches` | `id` | `conversationId`, `at` | Conversation branches |
+| `workflows` | `id` | `*steps` | Prompt workflows |
+| `sketches` | `id` | `updatedAt` | Diagrams: an Excalidraw scene, a title and a small picture |
+| `receipts` | `id` | `at` | Capture reports |
+| `recovery` | `id` | `at` | Recovery reminders and proposed replacements |
 
 ### Conversations
 
-`id` is `${provider}:${sourceId}` (`chatgpt` or `claude`). `kind` is `conversation` or `clip`.
+`id` is `${provider}:${sourceId}` (see `PROVIDERS` in `schema.ts`). `kind` is `conversation` or `clip`.
 Messages have a provider id, a role (`user`, `assistant`, `system`, `tool`, `excerpt`), Markdown
 content, and optional `createdAt` and `model`. `capturedVia` records the source (`export`,
 `page-data`, `page-dom`, `selection`, `backup`). Only `https://` links are kept. Limits: 300-char
 title, 2,000,000 chars per message, 20,000 messages per conversation; empty messages fail
 validation.
 
-When the same conversation arrives again (re-save or re-import), `shouldReplace` (`merge.ts`)
-keeps the copy with the newer provider `updatedAt`; without timestamps, the copy with more
-messages wins, and a tie goes to the incoming copy.
+When choosing between compatible copies, `shouldReplace` in `merge.ts` prefers the newer
+provider timestamp, then the longer transcript, then the incoming copy. Divergent captures
+and imports can require [review](#local-recovery-in-version-8).
 
 ## Migration v1 → v2
 
@@ -93,7 +99,9 @@ pictures a chat links to from the chat site itself (same session, only `chatgpt.
 `claude.ai` and `images.openai.com`, no referrer) and sends them with the capture; the worker
 re-checks every one (`acceptImages` in `images.ts`: link must be in the chat, type must be
 raster, size within limits) before `Repository.saveImages`. A picture that cannot be kept never
-costs the chat: the save succeeds with a warning. The reader shows kept pictures through
+costs the chat: the save succeeds with a warning. Automatic saves ask the page only for pictures
+that are not stored yet, and keep the address a saved message already uses. **Load pictures** on a
+saved chat adds missing web pictures the same way, after the browser's own permission question. The reader shows kept pictures through
 `WorkspaceBackend.getImage` as `blob:` URLs and still never loads a remote link. Test:
 `images.test.ts` in core and the extension. **Upgrading to v6 cannot be undone**: an older build
 cannot open a v6 database, so back up first.
@@ -191,11 +199,27 @@ search, context packages and knowledge functions, the shape of a v2 backup, and 
 server reads. `LibraryView` adds lookups (`conversationsById`, `itemsById`,
 `conversationIdsFor`, `projectIdsFor`, `itemsFor`).
 
+## Notes and diagrams (version 9)
+
+A note is a knowledge item of type `note` without an anchor (`isNote` in `notes.ts`), so it is searched, backed
+up and offered to AI apps like every other item. A link in it to something in the library is ordinary Markdown
+with an address of its own: `[Bean beds](yapshelf://conversations/claude%3Aabc)`, or `notes` or `diagrams`.
+`linksIn` reads them and `notesAbout` finds the notes about a chat.
+
+Version 9 adds the table `sketches`. Nothing else changes, so there is nothing to migrate. A diagram is
+`{ id, title, scene, thumb?, createdAt, updatedAt }`. `scene` is an Excalidraw file as text, at most 20 MB, and
+`thumb` a small WebP picture for the list. A scene from a file or a backup goes through `openScene`, which drops
+pages of other sites, links that are not web or library addresses, and pictures that are not in the file itself.
+
+Notes and diagrams save themselves shortly after the last key or stroke. A tab that closes does not wait for the
+database, so what is not saved yet is first copied to local storage (`yapshelf.unsaved.*`,
+`packages/workspace/src/data/unsaved.ts`), and taken over when the library is opened again.
+
 ## Backups
 
 | Format | `format` | `version` | Contents | Import |
 | --- | --- | --- | --- | --- |
-| YapShelf v2 | `yapshelf-backup` | 2 | `exportedAt`, `conversations`, `projects`, `projectConversations`, `items`, `memoryRevisions` (no activity) | Conversations are validated and saved; the rest is validated row by row (`validateExtras`), invalid rows are skipped and counted, then merged with `mergeExtras` |
+| YapShelf v2 | `yapshelf-backup` | 2 | `exportedAt`, `conversations`, `projects`, `projectConversations`, `items`, `memoryRevisions`, `sketches` (no activity) | Conversations are validated and saved; the rest is validated row by row (`validateExtras`), invalid rows are skipped and counted, then merged with `mergeExtras` |
 | Threadkeep v1 | `threadkeep-backup` | 1 | `exportedAt`, `conversations` | Conversations only |
 
 A backup is written as `yapshelf-backup.json`, alone or inside the export `.zip` (which also has
@@ -226,7 +250,16 @@ Written only by the MCP server; read and applied by the browser (`applyInbox`).
     { "id": "…", "at": 1765630000000, "op": "update_item", "itemId": "…",
       "patch": { "title": "…", "content": "…", "status": "done", "tags": ["…"] } },
     { "id": "…", "at": 1765630000000, "op": "create_project",
-      "project": { "name": "…", "description": "…" } }
+      "project": { "name": "…", "description": "…" } },
+    { "id": "…", "at": 1765630000000, "op": "link",
+      "from": { "kind": "conversations", "id": "claude:…" }, "to": { "kind": "notes", "id": "…" } },
+    { "id": "…", "at": 1765630000000, "op": "organize", "conversationIds": ["claude:…"],
+      "addTags": ["…"], "favorite": true, "group": "…", "projectId": "…" },
+    { "id": "…", "at": 1765630000000, "op": "create_prompt",
+      "prompt": { "title": "…", "body": "…" } },
+    { "id": "…", "at": 1765630000000, "op": "create_diagram",
+      "diagram": { "title": "…", "boxes": [{ "id": "a", "text": "…" }, { "id": "b", "text": "…" }],
+                   "arrows": [{ "from": "a", "to": "b" }] } }
   ]
 }
 ```
@@ -241,6 +274,8 @@ Rules (`inbox.ts`):
 - `update_item` may only change items whose `origin` is `mcp`. A change to title, content or
   tags sends the item back to `suggested`; a status change alone does not.
 - `create_project` creates the project with the `mcp` actor.
+- `link`, `organize`, `create_prompt` and `create_diagram` happen right away. What they did is kept with a way to undo it
+  (`ai-changes.ts`), in the state of folder sync and not in the library file.
 - Every handled entry id, applied or rejected, is listed in the next `appliedInbox`, so the server
   drops it instead of retrying forever. Entries already listed are skipped.
 

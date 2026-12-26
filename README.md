@@ -1,220 +1,92 @@
 # YapShelf
 
-**Your memory. Every AI. One place.**
+A second brain from the chats you already have. YapShelf is a free Chrome extension that saves your chats from ChatGPT, Claude, Gemini, Grok, Perplexity,
+DeepSeek and Copilot in one library on your own device. See how they connect, add your own notes and diagrams and let any AI app pick up where you left off.
+YapShelf works without an account and your library stays on your device unless you choose to share or export it.
 
-YapShelf saves your ChatGPT and Claude conversations on your own device, lets you organise them
-into projects, highlights, decisions and notes, and gives that knowledge back to AI apps on your
-computer through a local MCP server. It is local-first: no account, no YapShelf server, no
-analytics.
+[Try the web workspace](https://yapshelf.pranaybathini.com/app/) · [Install from source](#install-from-source) · [Privacy](PRIVACY.md) · [Blog](https://yapshelf.pranaybathini.com/blog/) · [Roadmap](docs/roadmap.md)
 
-YapShelf was called Threadkeep during development. The browser database keeps its old name,
-`threadkeep`, so a library saved by an early development build is still there after an update.
+![The graph of a sample library: chats as dots in the colours of their topics, with lines between those that belong together](apps/web/public/shots/graph-light.webp)
 
-## Why it exists
+## Try it
 
-Useful work happens inside AI chats: decisions, solutions, research, half-finished ideas. It is
-scattered across providers, hard to search, and each new chat starts from nothing. YapShelf keeps
-those conversations in one place you control, lets you mark what matters, and lets the next chat
-start from what you already decided.
+Open the web workspace and load the demo: 28 sample chats with projects, notes, diagrams and decisions. Look at the
+graph, search for a phrase or save a passage as a decision. The web workspace has its own browser storage. To capture an open chat, use the
+extension.
 
-## Key features
+| Task | Where to start |
+| --- | --- |
+| Reuse a prompt | In **Prompts**, save a template such as `Plan a {{days}}-day visit to {{city}}`. Type `/` in an empty supported composer to fill and insert it. You decide when to send. |
+| Save a conversation | Click **Save this chat** in the popup or press **Alt+Shift+S (⌘⇧Y on Mac)**. Reopen it offline in **Library**. |
+| Organize a project | Highlight a passage, review suggested decisions and build a Markdown brief with sources. |
+| Write and draw | **Notes** and **Diagrams** stand on their own. Type `[[` in a note to link to a chat, another note or a diagram, when that helps. |
+| Explore the library | In **Graph**, choose a chat to see what it connects to and why and add links and groups of your own. **Insights** shows your words. **Export** saves a chart as a picture, a video, a diagram or data. |
+| Give it to your AI | Under **Connections**, set up the local [MCP server](apps/mcp/README.md) for Claude, Codex, Cursor and others. They can search the library and follow its connections and link, tag, group and draw when you ask. Every such step can be undone. |
+| Keep a backup | In **Settings → Backup and import**, export JSON. Store it privately. For encrypted files, use **Encrypted copies**. |
 
-- **Save chats** from chatgpt.com, chat.openai.com and claude.ai with the toolbar popup or
-  Alt+Shift+S. A reply that is still being written is refused, and if the page did not show every
-  message the save says so.
-- **Import history** from the official ChatGPT and Claude data exports (`.zip` or
-  `conversations.json`), parsed in a Web Worker.
-- **Highlights**: right-click a selection or a whole message and save it as a decision, idea,
-  question or note. Each highlight is anchored to its message and can jump back to it, in the
-  library or on the live site.
-- **Projects**: group conversations from any provider; one conversation can be in several
-  projects. Archive a project, or delete it and keep its knowledge.
-- **Knowledge items** in eight types (decision, idea, question, note, learning, solution, task,
-  reference), each with its source and a review state. Items written by an AI client start as
-  suggestions.
-- **Decision history**: a decision is replaced, never overwritten; both stay linked.
-- **Project memory** in Markdown, with every revision kept and restorable.
-- **Search** across conversations, individual messages and knowledge items.
-- **Context packages**: a Markdown brief of a project (memory, current decisions, open questions,
-  excerpts) to copy into a new chat or download.
-- **Backups**: one JSON file with conversations, projects, knowledge and memory. Threadkeep
-  backups still import. The popup reminds you once you have 20 or more chats and no backup in the
-  last 14 days.
-- **Folder sync and MCP**: mirror the library to a folder you pick; the `yapshelf-mcp` server
-  reads it and lets Claude Desktop, Claude Code, Cursor and other MCP clients search it and
-  suggest new items.
-- **Web workspace** at `/app` on the website: the same workspace with demo data or an imported
-  file, in its own browser database.
+![A note with links to two chats and a diagram and a to-do list](apps/web/public/shots/note-light.webp)
 
-## How it works
+## Supported sources
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    EXT["Extension<br/>(popup, content script, library)"]
-    WEB["Web workspace (/app)"]
-    IDB[("IndexedDB")]
-  end
-  subgraph Folder["A folder you choose"]
-    LIB["yapshelf-library.json"]
-    INBOX["yapshelf-inbox.json"]
-  end
-  MCP["yapshelf-mcp (stdio)"]
-  AI["AI clients"]
+| Provider | Capture from an open chat | Import |
+| --- | --- | --- |
+| ChatGPT and Claude | Saved by you or automatically if you turn that on; with pictures | Official exports or labeled transcripts |
+| Gemini, Grok, Perplexity, DeepSeek and Microsoft Copilot | Saved by you or automatically if you turn that on: the messages the page has loaded (newer) | Labeled transcripts |
 
-  EXT --> IDB
-  WEB --> IDB
-  IDB -- "folder sync writes" --> LIB
-  LIB -- "reads" --> MCP
-  MCP <-- "stdio" --> AI
-  MCP -- "appends suggestions" --> INBOX
-  INBOX -- "next sync: suggested items" --> IDB
-```
+The extension supports clips, highlights and links back to messages. Site layouts can change.
+Check long conversations for missing turns. If capture fails, import a supported file and
+report the problem with a synthetic example. Claude Code session files also import as JSONL.
 
-- The extension stores everything in IndexedDB in your browser (database `threadkeep`). The web
-  workspace uses its own database (`yapshelf-web`); browsers keep the two apart.
-- Folder sync uses the browser's File System Access API to write `yapshelf-library.json` to a
-  folder you pick. It needs no extension permission and makes no network request. It works in
-  Chromium browsers, from the extension and from the web workspace.
-- The MCP server is a local process that your AI client starts. It reads the library file and
-  speaks MCP over stdin/stdout. It opens no port.
-- When an AI client saves something, the server appends it to `yapshelf-inbox.json`. On the next
-  sync YapShelf validates each entry and adds it as a **suggested** item for you to approve or
-  reject.
+## Install from source
 
-## Privacy model
-
-- Your library lives in your browser. There is no YapShelf server and no telemetry; nothing is
-  sent to the developer.
-- The extension's content script runs only on chatgpt.com, chat.openai.com and claude.ai, and
-  reads a conversation only when you save or highlight. On claude.ai it asks claude.ai itself for
-  the open conversation, with your existing session, as the page does.
-- The extension asks for two permissions, `contextMenus` and `storage`, and no host permissions.
-  See [docs/permissions.md](docs/permissions.md).
-- Data leaves the browser only when you export a file, turn on folder sync (to a folder on your
-  own disk), or connect an AI client to the MCP server (the client then sends what it reads to
-  its model provider, under that provider's terms).
-- Conversation content is treated as untrusted: it is never rendered as HTML, remote images are
-  never loaded, and the MCP server labels it as quoted data.
-
-The full policy is in [PRIVACY.md](PRIVACY.md).
-
-## Supported AI platforms
-
-| Platform | Save from the page | Import an export | Highlights and jump to message |
-| --- | --- | --- | --- |
-| ChatGPT (`chatgpt.com`, `chat.openai.com`) | Yes | Yes | Yes |
-| Claude (`claude.ai`) | Yes | Yes | Yes |
-| Gemini | Planned | Planned | Planned |
-
-Capture reads the provider's page structure, which can change without notice. If saving breaks,
-import the provider's data export instead and open an issue.
-
-## Installation
-
-YapShelf is not on the Chrome Web Store yet. Build it and load it unpacked:
+The extension is not in the Chrome Web Store yet. With Node 22 and pnpm 10 installed, run these commands
+from the root of your checkout.
 
 ```sh
-git clone <repository url> yapshelf
-cd yapshelf
-pnpm install
-pnpm build
+pnpm install --frozen-lockfile
+pnpm --filter @yapshelf/extension build
 ```
 
-Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
-`apps/extension/.output/chrome-mv3`. Chrome 120 or newer is required. To update, pull, build
-again and click the reload arrow on YapShelf's card.
+In Chrome 120 or later, open `chrome://extensions`, enable **Developer mode**, click
+**Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin YapShelf and reload any
+open chat tabs. To update, back up your library, rebuild in the same directory and click
+**Reload** on the existing extension. Removing it erases the library in the browser so choose a
+folder under **Settings → Backup folder** first; **Bring back my library** takes it from there.
 
-## Development setup
+## Storage and integrations
 
-Requires Node 22 (see `.nvmrc`) and pnpm 10 (the exact version is pinned in `packageManager`;
-`corepack enable` picks it up).
+- **Two computers.** There is no hosted YapShelf cloud. **Encrypted copies → Share with another computer** uses a private
+  folder that your own cloud drive syncs ([how it works](docs/architecture/overview.md#encrypted-copies)).
+  Keep YapShelf open on both. Deletions can reappear after a merge. Image bytes are excluded.
+- **Local intelligence.** Search and extraction work offline. An installed browser model is
+  optional. [Review suggestions and sources](docs/architecture/overview.md#search-and-summaries)
+  before using an answer.
+- **MCP.** The [local stdio server](apps/mcp/README.md) reads your backup folder.
+  That folder and the browser database are readable in plaintext. Connected AI clients can send
+  retrieved data to their providers even in read-only mode.
 
-| Command | What it does |
-| --- | --- |
-| `pnpm install` | Install dependencies for every package |
-| `pnpm typecheck` | `tsc --noEmit` in every package |
-| `pnpm lint` | ESLint over the repository |
-| `pnpm test` | Vitest unit and integration tests in every package |
-| `pnpm build` | Build every package: extension, website, MCP server |
-| `pnpm e2e` | Playwright suites for the extension and the website (needs a local Chromium) |
-| `pnpm check` | typecheck, lint, test and build |
+See [permissions](docs/permissions.md) and the [privacy policy](PRIVACY.md) for site access,
+image requests and what happens when you insert a prompt or export data.
 
-Useful per-package commands: `pnpm --filter @yapshelf/extension dev` (Chrome with hot reload),
-`pnpm --filter @yapshelf/extension zip` (store zip), `pnpm --filter @yapshelf/web dev` (website
-and `/app`), `pnpm --filter @yapshelf/core bench` (performance benchmark).
-
-```
-packages/core        domain model, storage (Dexie), import/export, search, context, knowledge
-packages/ui          design tokens, React primitives, safe Markdown renderer
-packages/workspace   workspace UI shared by the extension and the web app; folder sync
-apps/extension       WXT MV3 extension: capture, popup, highlights, library page
-apps/web             website, user docs and the /app web workspace
-apps/mcp             yapshelf-mcp, the local stdio MCP server
-```
-
-`.env.example` lists the environment variables YapShelf reads (none are secret). No script loads a
-`.env` file; export them in your shell when you need them.
-
-## MCP setup
-
-1. `pnpm --filter @yapshelf/mcp build` (creates `apps/mcp/dist/index.js`; Node 20 or newer).
-2. In YapShelf, open **Settings → Folder sync for MCP**, choose a folder and let it sync.
-3. Add the server to your AI client, for example Claude Code:
-
-   ```sh
-   claude mcp add yapshelf -- node /abs/path/apps/mcp/dist/index.js --library /abs/path/to/folder
-   ```
-
-Add `--read-only` for a server that cannot suggest anything. Setup for Claude Desktop, Cursor and
-other clients, the tools, resources and prompts, and the safety notes are in
-[apps/mcp/README.md](apps/mcp/README.md). The server is not published to npm yet.
-
-## Architecture
-
-Start with [docs/architecture/overview.md](docs/architecture/overview.md), then the data model in
-[docs/architecture/data-model.md](docs/architecture/data-model.md) and the shared contracts in
-[docs/architecture/contracts.md](docs/architecture/contracts.md).
-
-## Testing
-
-Unit and integration tests (Vitest), from the last run of `pnpm test` (all passing):
-
-| Package | Tests |
-| --- | --- |
-| `@yapshelf/core` | 245 |
-| `@yapshelf/ui` | 367 |
-| `@yapshelf/workspace` | 106 |
-| `@yapshelf/extension` | 95 |
-| `@yapshelf/web` | 73 |
-| `@yapshelf/mcp` | 48 |
-| **Total** | **934** |
-
-Playwright suites live in `apps/extension/e2e` (the built extension in Chromium, against recorded
-ChatGPT and Claude pages) and `apps/web/e2e` (the built website). Run them locally:
+## Development
 
 ```sh
-pnpm --filter @yapshelf/extension exec playwright install chromium
-pnpm build
+pnpm --filter @yapshelf/web dev
+pnpm check
 pnpm e2e
 ```
 
-See [docs/testing.md](docs/testing.md) for what each layer covers and
-[docs/qa/browser-test-plan.md](docs/qa/browser-test-plan.md) for the manual test plan.
+The first command starts the website. Run the checks in another terminal. Browser tests need
+Chromium. See [Contributing](CONTRIBUTING.md), [Testing](docs/testing.md) and the
+[launch checklist](docs/qa/v1-launch-checklist.md).
 
-## Roadmap
+Start with the [architecture](docs/architecture/overview.md), [data model](docs/architecture/data-model.md)
+and [package contracts](docs/architecture/contracts.md). The [UI guide](packages/ui/README.md)
+covers components and accessibility. See the [changelog](CHANGELOG.md) for release history.
 
-Optional cloud sync, a Gemini adapter, an HTTP transport for MCP, AI-provider extraction settings,
-a Chrome Web Store listing and Firefox support are planned. Status by phase:
-[docs/roadmap.md](docs/roadmap.md).
-
-## Contributing
-
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as described in
-[SECURITY.md](SECURITY.md). Never paste private conversation content into a public issue.
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities [privately](SECURITY.md).
+Keep personal conversation content out of issues and pull requests.
 
 ## License
 
-YapShelf is licensed under the GNU General Public License v3.0 or later
-(GPL-3.0-or-later). See [LICENSE](LICENSE) for the full license text.
+[GPL-3.0-or-later](LICENSE) · [Third-party notices](docs/licenses/third-party.md)

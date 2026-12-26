@@ -12,17 +12,7 @@
 | Browser (Playwright) | `pnpm build && pnpm e2e` | A machine with Chromium | The built extension in Chromium and the built website; see below |
 | Manual | [qa/browser-test-plan.md](qa/browser-test-plan.md) | Your machine, live sites | Everything Playwright cannot reach: live ChatGPT and Claude pages, context menus, folder permission prompts, real MCP clients |
 
-Unit and integration counts from the last `pnpm test` run (all passing):
-
-| Package | Test files | Tests |
-| --- | --- | --- |
-| `@yapshelf/core` | 18 | 133 |
-| `@yapshelf/ui` | 5 | 196 |
-| `@yapshelf/workspace` | 6 | 46 |
-| `@yapshelf/extension` | 7 | 63 |
-| `@yapshelf/web` | 6 | 73 |
-| `@yapshelf/mcp` | 5 | 48 |
-| **Total** | **47** | **559** |
+Use the [combined launch checklist](qa/v1-launch-checklist.md) to record results for a candidate.
 
 Run one package with `pnpm --filter <name> test`, one file with
 `pnpm --filter <name> exec vitest run tests/unit/inbox.test.ts`.
@@ -56,11 +46,11 @@ Timings vary between machines and runs; compare against a run on the same machin
 
 | Suite | Specs | What it does |
 | --- | --- | --- |
-| `apps/extension/e2e` | `extension.spec.ts`, `yapshelf.spec.ts` | Loads the built extension (`.output/chrome-mv3`) into a fresh Chromium profile. Checks the manifest's permissions; saving ChatGPT and Claude chats from the popup; refusal while a reply is streaming; unsupported tabs; import, search, filters, Markdown download, delete, export and restore; selection to Markdown; the YapShelf name; creating a project from the popup; saving a passage as a decision and jumping to it in the library; the backup reminder and how a backup hides it; backup and folder-sync settings; old library addresses. |
+| `apps/extension/e2e` | `*.spec.ts` | Loads the built extension (`.output/chrome-mv3`) into a fresh Chromium profile. Checks the manifest's permissions; saving ChatGPT and Claude chats from the popup; refusal while a reply is streaming; unsupported tabs; import, search, filters, Markdown download, delete, export and restore; selection to Markdown; the YapShelf name; creating a project from the popup; saving a passage as a decision and jumping to it in the library; the backup reminder and how a backup hides it; backup and folder-sync settings; old library addresses. |
 | `apps/web/e2e` | `navigation.spec.ts`, `theme.spec.ts`, `app-demo.spec.ts` | Serves the built site with `vite preview` on 127.0.0.1:4173. Checks that every request stays on the site, navigation and docs pager, skip link, no sideways scroll at 360px, the 404 page, copy buttons, theme toggle and memory, and the `/app` workspace: demo data load and removal, keyboard search, importing a Claude export, backup and folder-sync settings. |
 
 The extension suite never contacts the real sites: `apps/extension/e2e/fixtures.ts` routes every
-request, answers chatgpt.com and claude.ai with recorded pages from the test fixtures, and
+request, uses fixtures for supported providers, and
 aborts everything else.
 
 Run locally:
@@ -74,10 +64,6 @@ pnpm --filter @yapshelf/extension e2e   # one suite
 
 `CHROME_PATH=/path/to/chrome` uses a specific Chrome for Testing build; `HEADED=1` shows the
 browser.
-
-These suites were **not run in the cloud build environment** used for this version, because no
-browser is installed there and downloading one is not allowed. Run them on your machine before a
-release.
 
 ## On GitHub
 
