@@ -16,7 +16,7 @@ export function safetyNameFor(dbName: string): string {
   return dbName === 'threadkeep' ? SAFETY_DB_NAME : `${dbName}-safety-copy`;
 }
 /** The database version (as Dexie counts) that this build upgrades to. */
-export const CURRENT_DB_VERSION = 8;
+export const CURRENT_DB_VERSION = 9;
 
 export interface SafetyCopy {
   createdAt: number;
@@ -54,6 +54,7 @@ const TABLES: Record<string, keyof LibrarySnapshot> = {
   conversationMeta: 'meta',
   smartFolders: 'folders',
   prompts: 'prompts',
+  sketches: 'sketches',
 };
 
 /**

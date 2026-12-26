@@ -107,10 +107,11 @@ describe('LibraryIndex', () => {
     expect(snip).not.toMatch(/[*`#]/);
   });
 
-  it('ANDs words, and lets a message match its conversation title for context', () => {
+  it('looks for every word first, and lets a message match its conversation title for context', () => {
     expect(index.search('alfama steep').hits.map((h) => h.id)).toEqual([`${lisbon.id}#lis-m1`]);
     expect(index.search('lisbon steep').hits.map((h) => h.id)).toEqual([`${lisbon.id}#lis-m1`]);
-    expect(index.search('alfama monstera').total).toBe(0);
+    expect(index.search('alfama steep').partial).toBeUndefined();
+    expect(index.search('alfama monstera').partial).toBe(true);
   });
 
   it('supports quoted phrases', () => {
@@ -190,5 +191,48 @@ describe('LibraryIndex', () => {
     );
     const got = idx.search(word, { kinds: ['message'], limit: 10_000 }).hits.map((h) => h.id);
     expect(new Set(got)).toEqual(new Set(expected));
+  });
+});
+
+describe('a search in which no text has every word', () => {
+  const snapshot: LibrarySnapshot = {
+    conversations: [
+      conv('top', 'Countertops: quartz or marble', 'chatgpt', ['Quartz or marble for a busy kitchen?', 'Quartz. Marble stains.']),
+      conv('err', 'Error handling', 'chatgpt', ['Should I use thiserror?', 'thiserror in libraries.', 'And in binaries?', 'anyhow there.']),
+      lisbon,
+    ],
+    projects: [],
+    projectConversations: [],
+    items: [item('dec', { type: 'decision', title: 'Quartz for the countertop', content: 'It does not stain.' })],
+    memoryRevisions: [],
+    activity: [],
+  };
+  const index = new LibraryIndex(snapshot);
+  const titles = (q: string) => index.search(q).hits.map((h) => h.title);
+
+  it('answers a question by its telling words, closest match first, and says so', () => {
+    const result = index.search('which countertop did we choose, quartz?');
+    expect(result.partial).toBe(true);
+    expect(result.hits[0]!.title).toMatch(/quartz/i);
+    expect(result.total).toBe(result.hits.length);
+    expect(titles('thiserror vs anyhow').every((t) => t === 'Error handling')).toBe(true);
+    expect(titles('thiserror vs anyhow')).not.toHaveLength(0);
+  });
+
+  it('leaves out texts with fewer than half of the telling words', () => {
+    expect(titles('quartz busy kitchen tram')).toEqual(['Countertops: quartz or marble']);
+    expect(index.search('tram ferry harbour lighthouse museum')).toMatchObject({ hits: [], total: 0 });
+  });
+
+  it('does not loosen a search that has full matches, a single word, or a quoted phrase', () => {
+    expect(index.search('quartz stains').partial).toBeUndefined();
+    expect(index.search('zanzibar')).toEqual({ hits: [], total: 0 });
+    expect(index.search('how did we do')).toEqual({ hits: [], total: 0 });
+    expect(index.search('"marble or quartz" kitchen').hits).toEqual([]);
+  });
+
+  it('keeps the filters', () => {
+    expect(index.search('which countertop, quartz or tram', { provider: 'claude', kinds: ['message'] }).hits.map((h) => h.title)).not.toContain('Countertops: quartz or marble');
+    expect(index.search('which quartz countertop did we choose', { kinds: ['item'] }).hits.map((h) => h.itemId)).toEqual(['dec']);
   });
 });

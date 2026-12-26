@@ -16,7 +16,7 @@ import { PROVIDERS } from './schema';
  *   marked `sourceStatus: 'unavailable'`.
  */
 
-export const MODEL_VERSION = 5 as const;
+export const MODEL_VERSION = 6 as const;
 
 export const KNOWLEDGE_TYPES = [
   'decision',
@@ -60,7 +60,10 @@ export const LIMITS_V2 = {
   nameLength: 120,
   descriptionLength: 2_000,
   itemTitleLength: 200,
+  /** What an extractor or an AI app may put in one item. */
   itemContentLength: 20_000,
+  /** What a person may write in one. */
+  noteContentLength: 200_000,
   quoteLength: 20_000,
   commentLength: 5_000,
   memoryLength: 100_000,
@@ -70,6 +73,8 @@ export const LIMITS_V2 = {
   noteLength: 20_000,
   bookmarksPerConversation: 200,
   bookmarkLabelLength: 120,
+  linksPerConversation: 200,
+  groupNameLength: 60,
 } as const;
 
 const ts = z.number().int().nonnegative();
@@ -92,7 +97,7 @@ export const projectSchema = z.object({
 export type Project = z.infer<typeof projectSchema>;
 
 /**
- * What the user keeps ABOUT a conversation: star, archive, tags, a private note and bookmarks.
+ * What the user keeps ABOUT a conversation: star, archive, tags, a private note, bookmarks, links and a group.
  * It lives in its own table, keyed by conversation id, so saving or re-importing a conversation
  * never overwrites it. A row with nothing in it is deleted.
  */
@@ -111,13 +116,17 @@ export const conversationMetaSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(LIMITS_V2.tagLength)).max(LIMITS_V2.tagsPerConversation).optional(),
   note: z.string().max(LIMITS_V2.noteLength).optional(),
   bookmarks: z.array(bookmarkSchema).max(LIMITS_V2.bookmarksPerConversation).optional(),
+  /** Conversations linked to this one by hand. A link is kept on one of the two and counts for both. */
+  links: z.array(conversationRef).max(LIMITS_V2.linksPerConversation).optional(),
+  /** The group on the graph this conversation was put in by hand. */
+  group: z.string().trim().min(1, 'Name the group').max(LIMITS_V2.groupNameLength).optional(),
   updatedAt: ts,
 });
 export type ConversationMeta = z.infer<typeof conversationMetaSchema>;
 
 /** True when a meta row holds nothing worth keeping. */
 export function isMetaEmpty(m: Omit<ConversationMeta, 'updatedAt' | 'conversationId'>): boolean {
-  return m.favoritedAt === undefined && m.archivedAt === undefined && !m.tags?.length && !m.note?.trim() && !m.bookmarks?.length;
+  return m.favoritedAt === undefined && m.archivedAt === undefined && !m.tags?.length && !m.note?.trim() && !m.bookmarks?.length && !m.links?.length && !m.group;
 }
 
 /** Case-insensitive, trimmed, de-duplicated tags, keeping the first spelling. */
@@ -229,7 +238,7 @@ export const knowledgeItemSchema = z.object({
   type: z.enum(KNOWLEDGE_TYPES),
   title: z.string().trim().min(1).max(LIMITS_V2.itemTitleLength),
   /** Markdown. For highlights this is the quote; for notes the user's text. */
-  content: z.string().max(LIMITS_V2.itemContentLength),
+  content: z.string().max(LIMITS_V2.noteContentLength, 'This is too long for one note. Split it in two.'),
   comment: z.string().max(LIMITS_V2.commentLength).optional(),
   projectId: uuidLike.optional(),
   /** Flattened for indexing; mirrors the conversation this item came from. */

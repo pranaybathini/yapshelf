@@ -39,12 +39,20 @@ export interface CapturedImage {
   data: string;
 }
 
-const IMAGE_MARKDOWN = /!\[[^\]]*\]\((https:\/\/[^\s)]+)\)/g;
+/** A picture an answer took from the web. ChatGPT serves these to anyone, so they need no session. */
+export function isWebPicture(url: string): boolean {
+  return /^https:\/\/images\.openai\.com\/static(?:-rsc-\d+)?\//.test(url);
+}
+
+/** A picture in Markdown, with its address. */
+export const PICTURE = /!\[[^\]]*\]\((https:\/\/[^\s)]+)\)/g;
+/** Only the address of a picture in Markdown. */
+export const PICTURE_ADDRESS = /(?<=!\[[^\]]*\]\()https:\/\/[^\s)]+(?=\))/g;
 
 /** The https image links in a chat's messages, in order, without repeats. */
 export function imageLinks(messages: { content: string }[]): string[] {
   const seen = new Set<string>();
-  for (const m of messages) for (const match of m.content.matchAll(IMAGE_MARKDOWN)) seen.add(match[1]!);
+  for (const m of messages) for (const match of m.content.matchAll(PICTURE)) seen.add(match[1]!);
   return [...seen];
 }
 
@@ -108,6 +116,9 @@ export function acceptImages(
 }
 
 /** Stable keys keep a reopened blob or data image from looking like an edited reply. */
+/** The lasting address of pictures by the one they have while their tab is open. Lets a tab be read again cheaply. */
+const lasting = new Map<string, string>();
+
 export async function stabilizePictures(messages: { content: string }[], pictures: StoredImage[]) {
   const keys = new Map<string, string>();
   for (const picture of pictures) {
@@ -116,11 +127,46 @@ export async function stabilizePictures(messages: { content: string }[], picture
     const key = new URL(picture.url);
     key.pathname = '/' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
     keys.set(picture.url, key.href);
+    lasting.set(picture.url, key.href);
+    if (lasting.size > 500) lasting.delete(lasting.keys().next().value!);
     picture.url = key.href;
   }
   if (keys.size)
     for (const m of messages)
-      m.content = m.content.replace(IMAGE_MARKDOWN, (full: string, url: string) =>
+      m.content = m.content.replace(PICTURE, (full: string, url: string) =>
         keys.has(url) ? full.replace(url, keys.get(url)!) : full,
       );
+}
+
+/** Gives pictures that were read before their lasting address. Returns it by the address they have on the page. */
+export function lastingAddresses(messages: { content: string }[]): Map<string, string> {
+  const known = new Map<string, string>();
+  for (const m of messages)
+    m.content = m.content.replace(TEMPORARY_ADDRESS, (url) => {
+      const kept = lasting.get(url);
+      if (kept) known.set(url, kept);
+      return kept ?? url;
+    });
+  return known;
+}
+
+const TEMPORARY_ADDRESS = /https:\/\/local\.yapshelf\.invalid\/[\w-]+/g;
+
+/**
+ * A picture that only exists in the open tab arrives with a new temporary address on every visit.
+ * Keeps the saved text of a message that differs in nothing else. Returns the saved address of each
+ * picture by the address it has on the page now.
+ */
+export function keepSavedPictures(messages: { id: string; content: string }[], saved: { id: string; content: string }[]): Map<string, string> {
+  const addresses = new Map<string, string>();
+  const same = (text: string) => text.replace(TEMPORARY_ADDRESS, 'picture');
+  const before = new Map(saved.map((m) => [m.id, m.content]));
+  for (const m of messages) {
+    const old = before.get(m.id);
+    if (old === undefined || old === m.content || same(old) !== same(m.content)) continue;
+    const kept = old.match(TEMPORARY_ADDRESS) ?? [];
+    m.content.match(TEMPORARY_ADDRESS)?.forEach((address, i) => addresses.set(address, kept[i]!));
+    m.content = old;
+  }
+  return addresses;
 }

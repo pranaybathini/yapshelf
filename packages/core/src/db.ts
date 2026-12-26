@@ -35,6 +35,7 @@ import {
 } from './model';
 import type { StoredImage } from './images';
 import { validateConversation, type Conversation, type Provider } from './schema';
+import { emptyScene, sketchSchema, UNTITLED_SKETCH, type Sketch } from './sketches';
 import type { LibraryExtras, LibrarySnapshot } from './snapshot';
 
 /**
@@ -60,6 +61,7 @@ export class YapShelfDB extends Dexie {
   receipts!:Table<Receipt,string>;
   recovery!:Table<Recovery,string>;
   images!: Table<StoredImage, [string, string]>;
+  sketches!: EntityTable<Sketch, 'id'>;
 
   private safetyChecked?: Promise<unknown>;
 
@@ -144,6 +146,8 @@ export class YapShelfDB extends Dexie {
       workflows: 'id, *steps',
     });
     this.version(8).stores({receipts:'id, at',recovery:'id, at'});
+    // Version 9: the diagrams you draw. Additive: no existing table changes.
+    this.version(9).stores({ sketches: 'id, updatedAt' });
   }
 }
 
@@ -212,6 +216,8 @@ export interface NewItem {
   review?: ReviewState;
   status?: ItemStatus;
   tags?: string[];
+  /** Keeps this item apart from an identical one, such as two notes that start with the same words. */
+  separate?: boolean;
 }
 
 export interface ItemFilter {
@@ -231,6 +237,9 @@ export interface CreateItemResult {
   duplicate: boolean;
 }
 
+/** Changes to one item this close together are one line in the activity. */
+const SAME_EDIT_MS = 10 * 60_000;
+
 const MANUAL: ExtractorInfo = { kind: 'manual', name: 'user', version: '1' };
 
 export class Repository {
@@ -241,6 +250,10 @@ export class Repository {
 
   get database(): YapShelfDB {
     return this.db;
+  }
+
+  now(): number {
+    return this.clock();
   }
 
   // ---------------------------------------------------------------- conversations
@@ -317,6 +330,11 @@ export class Repository {
   }
 
   /** The stored picture for a link in a chat, or null when it was not kept. */
+  /** Which pictures are kept, as chat and link, without reading any of them. */
+  async pictureKeys(): Promise<[conversationId: string, url: string][]> {
+    return this.db.images.toCollection().primaryKeys();
+  }
+
   async getImage(conversationId: string, url: string): Promise<StoredImage | null> {
     return (await this.db.images.get([conversationId, url])) ?? null;
   }
@@ -343,13 +361,14 @@ export class Repository {
     await this.log('conversation.deleted', 'user', ids.length === 1 ? 'Deleted a conversation' : `Deleted ${ids.length} conversations`);
   }
 
-  /** Deletes everything: conversations, projects, knowledge, memory and activity. */
+  /** Deletes everything: conversations, projects, knowledge, memory, diagrams and activity. */
   async clear(): Promise<void> {
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders, this.db.prompts, this.db.images, this.db.receipts, this.db.recovery, this.db.branches, this.db.workflows, this.db.promptHistory],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.activity, this.db.conversationMeta, this.db.smartFolders, this.db.prompts, this.db.images, this.db.receipts, this.db.recovery, this.db.branches, this.db.workflows, this.db.promptHistory, this.db.sketches],
       async () => {
         await Promise.all([
+          this.db.sketches.clear(),
           this.db.promptHistory.clear(), this.db.branches.clear(), this.db.workflows.clear(),
           this.db.images.clear(), this.db.receipts.clear(), this.db.recovery.clear(),
           this.db.prompts.clear(),
@@ -532,12 +551,13 @@ export class Repository {
     } else if (input.conversationId && !(await this.db.conversations.get(input.conversationId))) {
       throw new ModelValidationError('That conversation is no longer in the library.');
     }
-    if (!content.trim()) throw new ModelValidationError('Write something first.');
+    // A note may be only a name for now.
+    if (!content.trim() && !(input.separate && input.title?.trim())) throw new ModelValidationError('Write something first.');
     if (input.projectId) await this.requireProject(input.projectId);
     const origin: Origin = input.origin ?? (anchor ? 'highlight' : actor);
     const human = origin === 'user' || origin === 'highlight';
     const contentHash = itemContentHash(input.type, content, input.conversationId);
-    const existing = await this.db.items.where('contentHash').equals(contentHash).first();
+    const existing = input.separate ? undefined : await this.db.items.where('contentHash').equals(contentHash).first();
     if (existing && existing.review !== 'rejected') {
       // Saving the same thing again from inside a project files the existing item there.
       if (input.projectId && !existing.projectId) {
@@ -674,7 +694,11 @@ export class Repository {
 
   private async log(kind: ActivityKind, actor: Origin, summary: string, extra: { projectId?: string; entityId?: string } = {}): Promise<void> {
     try {
-      await this.db.activity.add({ id: newId(), at: this.clock(), kind, actor, summary: summary.slice(0, 300), ...extra });
+      const now = this.clock();
+      // A note is saved every few words. Those saves are one thing you did, not fifty.
+      const last = kind === 'item.updated' ? await this.db.activity.orderBy('at').last() : undefined;
+      const same = last && last.kind === kind && last.entityId === extra.entityId && last.actor === actor && now - last.at < SAME_EDIT_MS;
+      await this.db.activity.put({ id: same ? last.id : newId(), at: now, kind, actor, summary: summary.slice(0, 300), ...extra });
     } catch (error) {
       // Activity is a convenience log; a failed write must never undo the user's action.
       console.warn('YapShelf could not record activity', error);
@@ -744,7 +768,7 @@ export class Repository {
         if (!known.has(id)) continue;
         const current = (await this.db.conversationMeta.get(id)) ?? { conversationId: id, updatedAt: now };
         const merged: ConversationMeta = { ...current, ...change(current), conversationId: id, updatedAt: now };
-        for (const key of ['favoritedAt', 'archivedAt', 'tags', 'note', 'bookmarks'] as const) {
+        for (const key of ['favoritedAt', 'archivedAt', 'tags', 'note', 'bookmarks', 'links', 'group'] as const) {
           if (merged[key] === undefined) delete merged[key];
         }
         if (merged.tags) merged.tags = normalizeTags(merged.tags);
@@ -781,6 +805,36 @@ export class Repository {
     const f = from.toLowerCase();
     const ids = (await this.db.conversationMeta.filter((m) => (m.tags ?? []).some((t) => t.toLowerCase() === f)).primaryKeys()) as string[];
     return this.updateMeta(ids, (m) => ({ tags: (m.tags ?? []).map((t) => (t.toLowerCase() === f ? to : t)) }));
+  }
+
+  /** Links two conversations. Nothing happens when they are linked already. */
+  async linkChats(a: string, b: string): Promise<number> {
+    if (a === b || (await this.getMeta(a))?.links?.includes(b) || (await this.getMeta(b))?.links?.includes(a)) return 0;
+    return this.updateMeta([a], (m) => ({ links: [...(m.links ?? []), b] }));
+  }
+
+  /** Removes a link made by hand, whichever of the two holds it. */
+  async unlinkChats(a: string, b: string): Promise<number> {
+    let removed = 0;
+    for (const [from, to] of [[a, b], [b, a]] as const) {
+      if (!(await this.getMeta(from))?.links?.includes(to)) continue;
+      removed += await this.updateMeta([from], (m) => ({ links: (m.links ?? []).filter((id) => id !== to) }));
+    }
+    return removed;
+  }
+
+  /** Puts conversations in a group on the graph, out of the one they were in. Without a name they are in none. */
+  async groupChats(ids: string[], name: string | undefined): Promise<number> {
+    const group = name?.trim().replace(/\s+/g, ' ');
+    if (group === '') throw new Error('Name the group.');
+    return this.updateMeta(ids, () => ({ group }));
+  }
+
+  /** Renames a group. Merges it into the new name if that group exists. */
+  async renameGroup(from: string, to: string): Promise<number> {
+    const f = from.toLowerCase();
+    const ids = (await this.db.conversationMeta.filter((m) => m.group?.toLowerCase() === f).primaryKeys()) as string[];
+    return this.groupChats(ids, to);
   }
 
   setNote(id: string, note: string): Promise<number> {
@@ -885,10 +939,43 @@ export class Repository {
     await this.db.smartFolders.delete(id);
   }
 
+  // ---------------------------------------------------------------- diagrams
+
+  /** Most recently changed first. */
+  async listSketches(): Promise<Sketch[]> {
+    return this.db.sketches.orderBy('updatedAt').reverse().toArray();
+  }
+
+  async createSketch(input: { title?: string; scene?: string } = {}): Promise<Sketch> {
+    const now = this.clock();
+    const sketch = parseOrThrow(
+      sketchSchema,
+      { id: newId(), title: input.title?.trim() || UNTITLED_SKETCH, scene: input.scene ?? emptyScene(), createdAt: now, updatedAt: now },
+      'Diagram',
+    );
+    await this.db.sketches.add(sketch);
+    return sketch;
+  }
+
+  async updateSketch(id: string, patch: { title?: string; scene?: string; thumb?: string }): Promise<Sketch> {
+    return this.db.transaction('rw', this.db.sketches, async () => {
+      const prev = await this.db.sketches.get(id);
+      if (!prev) throw new ModelValidationError('That diagram no longer exists.');
+      const title = patch.title === undefined ? prev.title : patch.title.trim() || UNTITLED_SKETCH;
+      const next = parseOrThrow(sketchSchema, { ...prev, ...patch, title, updatedAt: this.clock() }, 'Diagram');
+      await this.db.sketches.put(next);
+      return next;
+    });
+  }
+
+  async deleteSketch(id: string): Promise<void> {
+    await this.db.sketches.delete(id);
+  }
+
   // ---------------------------------------------------------------- snapshot
 
   async snapshot(): Promise<LibrarySnapshot> {
-    const [conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts] = await Promise.all([
+    const [conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts, sketches] = await Promise.all([
       this.db.conversations.toArray(),
       this.db.projects.toArray(),
       this.db.projectConversations.toArray(),
@@ -898,8 +985,9 @@ export class Repository {
       this.db.conversationMeta.toArray(),
       this.db.smartFolders.toArray(),
       this.db.prompts.toArray(),
+      this.db.sketches.toArray(),
     ]);
-    return { conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts };
+    return { conversations, projects, projectConversations, items, memoryRevisions, activity, meta, folders, prompts, sketches };
   }
 
   /**
@@ -911,7 +999,7 @@ export class Repository {
     const result = { projects: 0, items: 0 };
     await this.db.transaction(
       'rw',
-      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.conversationMeta, this.db.smartFolders, this.db.prompts],
+      [this.db.conversations, this.db.projects, this.db.projectConversations, this.db.items, this.db.memoryRevisions, this.db.conversationMeta, this.db.smartFolders, this.db.prompts, this.db.sketches],
       async () => {
         const prevProjects = await this.db.projects.bulkGet(extras.projects.map((p) => p.id));
         const projects = extras.projects.filter((p, i) => !prevProjects[i] || prevProjects[i]!.updatedAt < p.updatedAt);
@@ -935,6 +1023,9 @@ export class Repository {
         const promptsIn = extras.prompts ?? [];
         const prevPrompts = await this.db.prompts.bulkGet(promptsIn.map((p) => p.id));
         await this.db.prompts.bulkPut(promptsIn.filter((p, i) => !prevPrompts[i] || prevPrompts[i]!.updatedAt < p.updatedAt));
+        const sketchesIn = extras.sketches ?? [];
+        const prevSketches = await this.db.sketches.bulkGet(sketchesIn.map((s) => s.id));
+        await this.db.sketches.bulkPut(sketchesIn.filter((s, i) => !prevSketches[i] || prevSketches[i]!.updatedAt < s.updatedAt));
         const foldersIn = extras.folders ?? [];
         const prevFolders = await this.db.smartFolders.bulkGet(foldersIn.map((f) => f.id));
         await this.db.smartFolders.bulkPut(foldersIn.filter((f, i) => !prevFolders[i] || prevFolders[i]!.updatedAt < f.updatedAt));

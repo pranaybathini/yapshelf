@@ -35,7 +35,7 @@ export function draftProjectMemory(view: LibraryView, projectId: string, now: Da
   section(
     'Current decisions',
     decisions.map(({ item, history }) => {
-      const replaced = history.slice(0, -1).filter((h) => h.review !== 'rejected');
+      const replaced = history.slice(0, -1).filter((h) => h.review === 'approved');
       const prev = replaced.length > 0 ? ` (replaces: ${replaced.map((h) => inlineText(oneLine(h.title, 80))).join('; ')})` : '';
       return `${entry(item)}${prev}`;
     }),

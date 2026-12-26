@@ -120,7 +120,7 @@ export function buildVault(input: VaultInput): ExportFile {
       '',
       `Exported ${iso(now.getTime())}: ${entries.length} conversation${entries.length === 1 ? '' : 's'}${projectNotes.size ? `, ${projectNotes.size} project${projectNotes.size === 1 ? '' : 's'}` : ''}${decisions.length ? `, ${decisions.length} highlight${decisions.length === 1 ? '' : 's'}` : ''}.`,
       '',
-      'Open this folder as a vault in Obsidian or Logseq, or import the Markdown files into Notion.',
+      'Open this folder as a vault in Obsidian or Logseq or import the Markdown files into Notion.',
       'Tags, projects and dates are in each note\'s properties. `[[Links]]` under "Related" point to conversations that talk about similar things.',
       '',
     ].join('\n'),

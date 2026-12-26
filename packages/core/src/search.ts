@@ -1,5 +1,5 @@
 import { fingerprint } from './memo';
-import MiniSearch from 'minisearch';
+import MiniSearch, { type SearchResult } from 'minisearch';
 import type { Conversation, Provider } from './schema';
 import type { KnowledgeItem, KnowledgeType, ProjectConversation } from './model';
 import type { LibrarySnapshot } from './snapshot';
@@ -128,6 +128,8 @@ export interface LibrarySearchOptions {
   provider?: Provider;
   /** Restrict to a project's conversations and items (see `LibraryView.itemsFor`). */
   projectId?: string;
+  /** Only what belongs to these conversations. */
+  conversations?: ReadonlySet<string>;
   /** Only items of this type. Setting it leaves out conversation and message hits. */
   itemType?: KnowledgeType;
   /** Decisions that were replaced are hidden unless asked for. */
@@ -142,6 +144,8 @@ export interface LibrarySearchOptions {
 export interface LibrarySearchResult {
   hits: LibraryHit[];
   total: number;
+  /** No text has every word, so these have at least half of the telling ones, closest first. */
+  partial?: true;
 }
 
 interface LibraryDoc {
@@ -174,6 +178,13 @@ const STOP_WORDS = new Set([
   'that', 'the', 'this', 'to', 'was', 'were', 'with',
 ]);
 
+/** Words of a question that say nothing about its answer. Dropped only when no text has every word. */
+const QUESTION_WORDS = new Set([
+  'about', 'any', 'can', 'could', 'did', 'discuss', 'discussed', 'do', 'does', 'had', 'has', 'have', 'how', 'i', 'me',
+  'mention', 'mentioned', 'my', 'our', 'said', 'say', 'should', 'some', 'talk', 'talked', 'tell', 'there', 'told', 'us',
+  'versus', 'vs', 'we', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'would', 'you', 'your',
+]);
+
 function processTerm(term: string): string | null {
   const t = term.toLowerCase();
   return STOP_WORDS.has(t) ? null : t;
@@ -197,6 +208,12 @@ export function parseQuery(query: string): { words: string[]; phrases: string[] 
   return { words, phrases };
 }
 
+/** The words of a query that can point at an answer, split the way the index splits text. */
+function tellingTerms(words: string[]): string[] {
+  const tokens = MiniSearch.getDefault('tokenize')(words.join(' ')) as string[];
+  return [...new Set(tokens.map((t) => processTerm(t)).filter((t): t is string => !!t && !QUESTION_WORDS.has(t)))];
+}
+
 const squash = (s: string): string => s.replace(/\s+/g, ' ').toLowerCase();
 
 const docKey = {
@@ -208,7 +225,8 @@ const docKey = {
 /**
  * Full-text index over a whole library: conversation titles, every message, and knowledge
  * items (title, content, comment, tags). Prefix matching, light fuzzy matching on longer
- * words, AND between words, and "quoted phrases". Message hits carry the message id so the
+ * words, AND between words, and "quoted phrases". When nothing has every word, the closest
+ * texts are returned and the result is marked `partial`. Message hits carry the message id so the
  * reader can jump straight to it.
  */
 export class LibraryIndex {
@@ -403,12 +421,26 @@ export class LibraryIndex {
     const kinds = new Set<HitKind>(opts.itemType ? ['item'] : (opts.kinds ?? HIT_KINDS));
     const limit = Math.max(0, opts.limit ?? DEFAULT_LIMIT);
     const offset = Math.max(0, opts.offset ?? 0);
+    const filter = (r: SearchResult) => this.accepts(r as unknown as StoredDoc, kinds, opts);
+
+    const hits = this.toHits(this.mini.search(words.join(' '), { filter }), phrases);
+    if (hits.length === 0) {
+      const telling = tellingTerms(words);
+      if (telling.length > 1 || (telling.length === 1 && words.length > 1)) {
+        const matched = (r: SearchResult) => new Set(r.queryTerms).size;
+        const close = this.mini
+          .search(telling.join(' '), { filter, combineWith: 'OR' })
+          .filter((r) => matched(r) >= telling.length / 2)
+          .sort((a, b) => matched(b) - matched(a) || b.score - a.score);
+        hits.push(...this.toHits(close, phrases));
+        if (hits.length) return { hits: hits.slice(offset, offset + limit), total: hits.length, partial: true };
+      }
+    }
+    return { hits: hits.slice(offset, offset + limit), total: hits.length };
+  }
+
+  private toHits(results: SearchResult[], phrases: string[]): LibraryHit[] {
     const squashedPhrases = phrases.map(squash);
-
-    const results = this.mini.search(words.join(' '), {
-      filter: (r) => this.accepts(r as unknown as StoredDoc, kinds, opts),
-    });
-
     const hits: LibraryHit[] = [];
     for (const r of results) {
       const stored = r as unknown as StoredDoc;
@@ -423,7 +455,7 @@ export class LibraryIndex {
       }
       hits.push(this.toHit(stored, key, doc, r.score, [...phrases, ...r.terms]));
     }
-    return { hits: hits.slice(offset, offset + limit), total: hits.length };
+    return hits;
   }
 
   private accepts(r: StoredDoc, kinds: Set<HitKind>, opts: LibrarySearchOptions): boolean {
@@ -433,6 +465,7 @@ export class LibraryIndex {
       if (!opts.includeSuperseded && r.superseded) return false;
       if (!opts.includeRejected && r.rejected) return false;
     }
+    if (opts.conversations && !(r.conversationId && opts.conversations.has(r.conversationId))) return false;
     if (opts.provider) {
       const provider = r.kind === 'item' ? this.providerOf(r.conversationId) : r.provider;
       if (provider !== opts.provider) return false;

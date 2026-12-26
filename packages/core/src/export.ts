@@ -3,6 +3,7 @@ import { strToU8, zipSync, type Zippable } from 'fflate';
 import { BACKUP_FILE_NAME, makeBackup } from './import/files';
 import { conversationToMarkdown, markdownFileName, uniqueNames } from './markdown';
 import type { Conversation } from './schema';
+import { PICTURE_FOLDER } from './restore';
 import { emptySnapshot, type LibrarySnapshot } from './snapshot';
 
 const FOLDERS: Record<string, string> = {
@@ -13,13 +14,13 @@ const FOLDERS: Record<string, string> = {
 /**
  * Builds one .zip with a Markdown file per conversation, grouped by provider, plus a
  * yapshelf-backup.json that can be imported again to restore everything, including
- * projects, highlights, knowledge and project memory.
+ * projects, highlights, knowledge and project memory, and the pictures, by file name.
  */
-export function exportAllZip(library: LibrarySnapshot | Conversation[], now = new Date()): Uint8Array {
-  return exportStudioZip(library,now);
+export function exportAllZip(library: LibrarySnapshot | Conversation[], now = new Date(), pictures?: ReadonlyMap<string, Uint8Array>): Uint8Array {
+  return exportStudioZip(library, now, undefined, pictures);
 }
 
-export function exportStudioZip(library:LibrarySnapshot | Conversation[], now:Date, studio?:StudioData):Uint8Array {
+export function exportStudioZip(library:LibrarySnapshot | Conversation[], now:Date, studio?:StudioData, pictures?: ReadonlyMap<string, Uint8Array>):Uint8Array {
   const snap: LibrarySnapshot = Array.isArray(library) ? { ...emptySnapshot(), conversations: library } : library;
   const conversations = snap.conversations;
   const sorted = [...conversations].sort(
@@ -38,6 +39,8 @@ export function exportStudioZip(library:LibrarySnapshot | Conversation[], now:Da
     });
   }
   files[`yapshelf/${BACKUP_FILE_NAME}`] = strToU8(JSON.stringify({...makeBackup({ ...snap, conversations: sorted }, now),studio}));
+  // Pictures are compressed already.
+  for (const [name, bytes] of pictures ?? []) files[`yapshelf/${PICTURE_FOLDER}/${name}`] = [bytes, { level: 0 }];
   return zipSync(files, { level: 6, mtime: now });
 }
 

@@ -1,0 +1,36 @@
+import { it, expect } from 'vitest';
+import { Repository, YapShelfDB } from '../../src/db';
+import { mergeBackup } from '../../src/restore';
+import { portableBackup, sealBackup, openBackup } from '../../src/sealed';
+import { conv } from './knowledge-fixture';
+const create = () => new Repository(new YapShelfDB(crypto.randomUUID()));
+const phrase = 'synthetic test phrase';
+it('rejects wrong credentials, changed bytes and short passwords before restoring', async () => {
+  const repo = create();
+  const chat = conv('a', 'Private title', 'chatgpt', ['secret message', 'response']);
+  await repo.save([chat]);
+  const backup = await portableBackup(repo);
+  await expect(sealBackup(backup, 'short')).rejects.toThrow(/12 characters/);
+  const bytes = await sealBackup(backup, phrase);
+  expect(new TextDecoder().decode(bytes)).not.toContain('Private title');
+  await expect(openBackup(bytes, phrase + 'x')).rejects.toThrow(/damaged/);
+  const parsed = await openBackup(bytes, phrase);
+  const target = create();
+  expect((await mergeBackup(target, parsed)).added).toBe(1);
+  expect((await mergeBackup(target, parsed)).added).toBe(0);
+  expect(await target.get(chat.id)).toEqual(chat);
+  bytes[bytes.length - 1] = bytes.at(-1)! ^ 1;
+  await expect(openBackup(bytes, phrase)).rejects.toThrow(/damaged/);
+});
+it('shares a detached brief without chat data, annotations or history', async () => {
+  const repo = create();
+  const project = await repo.createProject({ name: 'Research' });
+  await repo.save([conv('a', 'Private title', 'chatgpt', ['secret message'])]);
+  const backup = await portableBackup(repo, project.id);
+  expect(backup.projects[0]?.id).not.toBe(project.id);
+  expect(backup.projects[0]?.name).toBe('Research');
+  expect(backup.conversations).toEqual([]);
+  expect(backup.memoryRevisions).toEqual([]);
+  expect(backup.studio).toBeUndefined();
+  await expect(portableBackup(repo, 'missing')).rejects.toThrow(/no longer/);
+});

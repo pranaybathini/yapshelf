@@ -18,6 +18,8 @@ import {
   type Prompt,
   type SmartFolder,
 } from './model';
+import { Connections } from './connections';
+import { sketchSchema, type Sketch } from './sketches';
 
 /**
  * Everything in a YapShelf library, as plain data. This is the shape of a v2 backup, the
@@ -37,12 +39,14 @@ export interface LibrarySnapshot {
   folders?: SmartFolder[];
   /** The prompt library (data model 5). */
   prompts?: Prompt[];
+  /** The diagrams you drew (data model 6). */
+  sketches?: Sketch[];
 }
 
 export type LibraryExtras = Omit<LibrarySnapshot, 'conversations'>;
 
 export function emptySnapshot(): LibrarySnapshot {
-  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [], meta: [], folders: [], prompts: [] };
+  return { conversations: [], projects: [], projectConversations: [], items: [], memoryRevisions: [], activity: [], meta: [], folders: [], prompts: [], sketches: [] };
 }
 
 /** Validates the non-conversation parts of a snapshot, dropping (and counting) bad rows. */
@@ -70,6 +74,7 @@ export function validateExtras(input: Partial<Record<keyof LibraryExtras, unknow
     meta: keep(conversationMetaSchema, input.meta),
     folders: keep(smartFolderSchema, input.folders),
     prompts: keep(promptSchema, input.prompts),
+    sketches: keep(sketchSchema, input.sketches),
   };
   return { extras, skipped };
 }
@@ -81,6 +86,7 @@ export class LibraryView {
   readonly itemsById: Map<string, KnowledgeItem>;
   private readonly convsByProject = new Map<string, string[]>();
   private readonly projectsByConv = new Map<string, string[]>();
+  private tied?: Connections;
 
   constructor(readonly snapshot: LibrarySnapshot) {
     this.conversationsById = new Map(snapshot.conversations.map((c) => [c.id, c]));
@@ -91,6 +97,11 @@ export class LibraryView {
       this.convsByProject.set(pc.projectId, [...(this.convsByProject.get(pc.projectId) ?? []), pc.conversationId]);
       this.projectsByConv.set(pc.conversationId, [...(this.projectsByConv.get(pc.conversationId) ?? []), pc.projectId]);
     }
+  }
+
+  /** How the things in the library hang together. Worked out when first asked for. */
+  get connections(): Connections {
+    return (this.tied ??= new Connections(this.snapshot));
   }
 
   conversationIdsFor(projectId: string): string[] {

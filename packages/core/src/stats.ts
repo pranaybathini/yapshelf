@@ -1,5 +1,7 @@
 import { ConversationCache } from './memo';
 import type { Conversation, Provider } from './schema';
+import { CJK, splitCode, WORD } from './text';
+import { keepWordsOf, wordsIn } from './words';
 
 /**
  * Counts and library statistics, computed from saved conversations only. Pure functions: nothing
@@ -23,34 +25,6 @@ export const EMPTY_STATS: Readonly<TextStats> = { characters: 0, words: 0, token
 
 /** Average reading speed in words per minute for prose. */
 export const WORDS_PER_MINUTE = 220;
-
-const CJK = /[぀-ヿ㐀-䶿一-鿿가-힯]/gu;
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu;
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
-
-/** Splits Markdown into prose and fenced code. An unclosed fence runs to the end, as in CommonMark. */
-function splitCode(text: string): { prose: string; code: string; blocks: number; lines: number } {
-  const prose: string[] = [];
-  const code: string[] = [];
-  let blocks = 0;
-  let lines = 0;
-  let fence: string | undefined;
-  for (const line of text.split('\n')) {
-    if (fence === undefined) {
-      const open = FENCE_OPEN.exec(line);
-      if (open) {
-        fence = open[1]!;
-        blocks++;
-      } else prose.push(line);
-    } else if (new RegExp(`^ {0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}\\s*$`).test(line)) {
-      fence = undefined;
-    } else {
-      code.push(line);
-      lines++;
-    }
-  }
-  return { prose: prose.join('\n'), code: code.join('\n'), blocks, lines };
-}
 
 function codePoints(text: string): number {
   let n = 0;
@@ -143,23 +117,11 @@ function computeConversationStats(c: CountedConversation): ConversationStats {
   return { ...total, messages: c.messages.length, prompts, replies, yours, theirs, minutes: readingMinutes(total.words) };
 }
 
-/** Stats and distinct words per conversation, kept until that conversation changes. */
-const facts = new ConversationCache<{ stats: ConversationStats; words: string[] }>();
+/** Stats per conversation, kept until that conversation changes. */
+const facts = new ConversationCache<ConversationStats>();
 
 export function conversationStats(c: CountedConversation): ConversationStats {
   return computeConversationStats(c);
-}
-
-function distinctWords(c: Conversation): string[] {
-  const seen = new Set<string>();
-  for (const msg of c.messages) {
-    const prose = splitCode(msg.content).prose.replace(CJK, ' ');
-    for (const w of prose.toLowerCase().match(WORD) ?? []) {
-      if (w.length < 4 || STOP.has(w) || /^\d/.test(w)) continue;
-      seen.add(w);
-    }
-  }
-  return [...seen];
 }
 
 /** Context windows people ask about. They are sizes, not model names, which change too often to list. */
@@ -198,16 +160,6 @@ export interface LibraryStats extends TextStats {
   minutes: number;
 }
 
-const STOP = new Set(
-  (
-    'the a an and or of to in on for with is are was were be been being it its this that these those as at by from but not no yes ' +
-    'can could would should will just have has had do does did done i you he she we they me my your our their them us what which who ' +
-    'how why when where there here then than so if into about also more most some any all one two use used using like get got make ' +
-    'made need want please thanks thank hello sure okay let lets here`s dont don t s re ll ve d m very much many other such only ' +
-    'each both over under again out up down off own same too still well way new now see look check'
-  ).split(/\s+/),
-);
-
 function monthKey(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -237,7 +189,7 @@ export function libraryStats(conversations: readonly Conversation[], opts: Libra
   }
 
   for (const c of conversations) {
-    const { stats: s, words } = facts.get(c, () => ({ stats: computeConversationStats(c), words: distinctWords(c) }));
+    const s = facts.get(c, () => computeConversationStats(c));
     total = addStats(total, s);
     messages += s.messages;
 
@@ -255,10 +207,12 @@ export function libraryStats(conversations: readonly Conversation[], opts: Libra
     }
     rows.push({ id: c.id, title: c.title, words: s.words, tokens: s.tokens, messages: s.messages });
 
-    for (const w of words) df.set(w, (df.get(w) ?? 0) + 1);
+    for (const w of wordsIn(c).words) df.set(w, (df.get(w) ?? 0) + 1);
   }
 
-  facts.retain(new Set(conversations.map((c) => c.id)));
+  const ids = new Set(conversations.map((c) => c.id));
+  facts.retain(ids);
+  keepWordsOf(ids);
 
   const topTerms = [...df.entries()]
     .filter(([, n]) => n >= 2)

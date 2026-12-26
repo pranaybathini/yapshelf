@@ -1,5 +1,6 @@
 import { ConversationCache } from './memo';
 import type { LibrarySnapshot } from './snapshot';
+import { withoutMarkup } from './text';
 
 /**
  * The knowledge graph: conversations, the projects they sit in and the tags they carry, joined
@@ -10,7 +11,8 @@ import type { LibrarySnapshot } from './snapshot';
  */
 
 export type GraphNodeKind = 'conversation' | 'project' | 'tag';
-export type GraphEdgeKind = 'project' | 'tag' | 'similar';
+/** `link` is a link someone made by hand. */
+export type GraphEdgeKind = 'project' | 'tag' | 'similar' | 'link';
 
 export interface GraphNode {
   /** `c:<conversation id>`, `p:<project id>` or `t:<lower-cased tag>`. */
@@ -41,12 +43,21 @@ export interface GraphCluster {
   terms: string[];
   conversations: number;
   size: number;
+  /** Set when someone made this group by hand. */
+  own?: true;
 }
 
 export interface KnowledgeGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   clusters: GraphCluster[];
+}
+
+/** A short name for a cluster: the one you gave it, or two words that tell what it is about. */
+export function clusterTitle({ label, own }: Pick<GraphCluster, 'label' | 'own'>): string {
+  if (own) return label;
+  const name = label.replace(/^#/, '').split(', ').slice(0, 2).join(', ');
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 export interface GraphOptions {
@@ -58,6 +69,8 @@ export interface GraphOptions {
   includeProjects?: boolean;
   includeTags?: boolean;
   includeSimilar?: boolean;
+  /** Links between chats made by hand. Default true. */
+  includeLinks?: boolean;
   /** Only the first this many characters of a conversation are read. Default 30,000. */
   maxChars?: number;
 }
@@ -96,7 +109,7 @@ export function termsOf(text: string, maxChars = 30_000): string[] {
     else if (!fenced) kept.push(line);
   }
   const out: string[] = [];
-  for (const w of kept.join('\n').toLowerCase().match(WORD) ?? []) {
+  for (const w of withoutMarkup(kept.join('\n')).toLowerCase().match(WORD) ?? []) {
     const t = w.replace(/['’]s$/, '');
     if (t.length >= 4 && !STOP.has(t)) out.push(t);
   }
@@ -210,13 +223,14 @@ function propagate(ids: string[], edges: GraphEdge[], rounds = 12): Map<string, 
 
 /**
  * The conversations whose text is closest to one conversation, best first. Uses the same word
- * statistics as the graph, over the whole library, so a word everyone uses counts for little.
+ * statistics as the graph, over the whole library, so a word everyone uses counts for little. Each comes
+ * with the words that bring the two together.
  */
 export function similarConversations(
   conversations: readonly { id: string; title: string; messages: readonly { content: string }[] }[],
   id: string,
   opts: { limit?: number; minSimilarity?: number; maxChars?: number } = {},
-): { id: string; score: number }[] {
+): { id: string; score: number; terms: string[] }[] {
   const { limit = 5, minSimilarity = 0.12, maxChars = 30_000 } = opts;
   const { vectors } = vectorize(conversations.map((c) => ({ id: c.id, terms: termsFor(c, maxChars).terms })));
   const mine = vectors.find((v) => v.id === id);
@@ -229,11 +243,24 @@ export function similarConversations(
     const score = dot / (mine.norm * v.norm);
     if (score >= minSimilarity) out.push({ id: v.id, score });
   }
-  return out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit);
+  const weights = new Map(vectors.map((v) => [v.id, v.tf]));
+  return out
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .slice(0, limit)
+    .map((near) => ({ ...near, terms: heaviestShared(mine.tf, weights.get(near.id)!) }));
+}
+
+/** The words two chats have in common that say the most. */
+function heaviestShared(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>, most = 3): string[] {
+  return [...a]
+    .flatMap(([term, w]) => (b.has(term) ? [{ term, w: w * b.get(term)! }] : []))
+    .sort((x, y) => y.w - x.w || x.term.localeCompare(y.term))
+    .slice(0, most)
+    .map(({ term }) => term);
 }
 
 export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): KnowledgeGraph {
-  const { neighbours = 3, minSimilarity = 0.18, includeArchived = false, includeProjects = true, includeTags = true, includeSimilar = true, maxChars = 30_000 } = opts;
+  const { neighbours = 3, minSimilarity = 0.18, includeArchived = false, includeProjects = true, includeTags = true, includeSimilar = true, includeLinks = true, maxChars = 30_000 } = opts;
   const meta = new Map((snapshot.meta ?? []).map((m) => [m.conversationId, m]));
   const conversations = snapshot.conversations.filter((c) => includeArchived || meta.get(c.id)?.archivedAt === undefined);
   const inGraph = new Set(conversations.map((c) => c.id));
@@ -285,8 +312,21 @@ export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): 
   }
 
   const { vectors } = vectorize(conversations.map((c) => ({ id: c.id, terms: termsByConversation.get(c.id)! })));
+  const linked = new Set<string>();
+  if (includeLinks) {
+    for (const c of conversations) {
+      for (const other of meta.get(c.id)?.links ?? []) {
+        const pair = [c.id, other].sort().join('\n');
+        if (!inGraph.has(other) || linked.has(pair)) continue;
+        linked.add(pair);
+        edges.push({ a: `c:${c.id}`, b: `c:${other}`, kind: 'link', weight: 1 });
+      }
+    }
+  }
   if (includeSimilar) {
-    for (const e of similarityEdges(vectors, neighbours, minSimilarity)) edges.push({ a: `c:${e.a}`, b: `c:${e.b}`, kind: 'similar', weight: e.weight });
+    for (const e of similarityEdges(vectors, neighbours, minSimilarity)) {
+      if (!linked.has([e.a, e.b].sort().join('\n'))) edges.push({ a: `c:${e.a}`, b: `c:${e.b}`, kind: 'similar', weight: e.weight });
+    }
   }
 
   for (const e of edges) {
@@ -294,15 +334,27 @@ export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): 
     nodes.get(e.b)!.degree++;
   }
 
-  // Groups.
-  const ids = [...nodes.keys()].sort();
+  // Groups made by hand come first, and their chats are in no other.
+  const own = new Map<string, { name: string; members: string[] }>();
+  const taken = new Set<string>();
+  for (const c of conversations) {
+    const name = meta.get(c.id)?.group;
+    if (!name) continue;
+    const group = own.get(name.toLowerCase()) ?? { name, members: [] };
+    group.members.push(`c:${c.id}`);
+    own.set(name.toLowerCase(), group);
+    taken.add(`c:${c.id}`);
+  }
+  const ownGroups = [...own.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  const ids = [...nodes.keys()].filter((id) => !taken.has(id)).sort();
   const labelOf = propagate(ids, edges);
   const bySize = new Map<number, string[]>();
   for (const id of ids) bySize.set(labelOf.get(id)!, [...(bySize.get(labelOf.get(id)!) ?? []), id]);
   const groups = [...bySize.values()].filter((g) => g.length >= 2).sort((a, b) => b.length - a.length || a[0]!.localeCompare(b[0]!));
 
   const weightOf = new Map(vectors.map((v) => [`c:${v.id}`, v.tf]));
-  const clusters: GraphCluster[] = groups.map((members, index) => {
+  const clusters: GraphCluster[] = [...ownGroups.map((g) => g.members), ...groups].map((members, index) => {
     const score = new Map<string, number>();
     for (const m of members) {
       nodes.get(m)!.cluster = index;
@@ -314,109 +366,25 @@ export function buildGraph(snapshot: LibrarySnapshot, opts: GraphOptions = {}): 
       .filter((n) => n.kind !== 'conversation')
       .sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label))
       .map((n) => n.label);
-    const label = [...named.slice(0, 2), ...terms].slice(0, 3).join(', ') || 'Group';
-    return { index, label, terms, conversations: members.filter((m) => m.startsWith('c:')).length, size: members.length };
+    // A project, a tag and a word are often the same word. Said once is enough.
+    const conversationsIn = members.filter((m) => m.startsWith('c:')).length;
+    const mine = ownGroups[index];
+    if (mine) return { index, label: mine.name, terms, conversations: conversationsIn, size: members.length, own: true };
+    // A project already has the name someone chose for it.
+    const projects = members.map((m) => nodes.get(m)!).filter((n) => n.kind === 'project').sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label));
+    if (projects.length) return { index, label: projects.slice(0, 2).map((p) => p.label).join(', '), terms, conversations: conversationsIn, size: members.length };
+    const said = new Set<string>();
+    const names = [...named.slice(0, 2), ...terms].filter((name) => {
+      const words = name.replace(/^#/, '').toLowerCase().split(/\s+/);
+      const isNew = words.some((word) => !said.has(word));
+      for (const word of words) said.add(word);
+      return isNew;
+    });
+    const label = names.slice(0, 3).join(', ') || 'Group';
+    return { index, label, terms, conversations: conversationsIn, size: members.length };
   });
 
   return { nodes: [...nodes.values()], edges, clusters };
-}
-
-// ---------------------------------------------------------------------------------------
-// Layout
-
-export interface Positioned {
-  id: string;
-  x: number;
-  y: number;
-}
-
-/**
- * A force-directed layout: linked nodes pull together, every pair pushes apart, and a weak pull to
- * the middle keeps separate groups on screen. Positions start on a fixed spiral and the loop runs a
- * fixed number of steps, so the same graph always looks the same. Repulsion uses a grid so a few
- * thousand nodes still lay out quickly.
- */
-export function layoutGraph(graph: KnowledgeGraph, opts: { steps?: number; width?: number } = {}): Positioned[] {
-  const n = graph.nodes.length;
-  const steps = opts.steps ?? (n > 1500 ? 80 : n > 400 ? 160 : 260);
-  const spread = opts.width ?? Math.max(300, Math.sqrt(n) * 60);
-  const index = new Map(graph.nodes.map((node, i) => [node.id, i]));
-  const x = new Float64Array(n);
-  const y = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const r = spread * 0.5 * Math.sqrt((i + 0.5) / n);
-    const a = i * 2.399963229728653; // golden angle
-    x[i] = Math.cos(a) * r;
-    y[i] = Math.sin(a) * r;
-  }
-  const links = graph.edges
-    .map((e) => ({ a: index.get(e.a)!, b: index.get(e.b)!, w: e.weight }))
-    .filter((l) => l.a !== undefined && l.b !== undefined);
-  const rest = 38;
-  const cell = 90;
-  const fx = new Float64Array(n);
-  const fy = new Float64Array(n);
-
-  for (let step = 0; step < steps; step++) {
-    const cool = 1 - step / steps;
-    fx.fill(0);
-    fy.fill(0);
-
-    const grid = new Map<number, number[]>();
-    const key = (cx: number, cy: number) => cx * 73856093 + cy * 19349663;
-    for (let i = 0; i < n; i++) {
-      const k = key(Math.floor(x[i]! / cell), Math.floor(y[i]! / cell));
-      const bucket = grid.get(k);
-      if (bucket) bucket.push(i);
-      else grid.set(k, [i]);
-    }
-    for (let i = 0; i < n; i++) {
-      const cx = Math.floor(x[i]! / cell);
-      const cy = Math.floor(y[i]! / cell);
-      for (let gx = cx - 1; gx <= cx + 1; gx++) {
-        for (let gy = cy - 1; gy <= cy + 1; gy++) {
-          for (const j of grid.get(key(gx, gy)) ?? []) {
-            if (j <= i) continue;
-            let dx = x[i]! - x[j]!;
-            let dy = y[i]! - y[j]!;
-            let d2 = dx * dx + dy * dy;
-            if (d2 === 0) {
-              dx = (i % 2 ? 1 : -1) * 0.01;
-              dy = (j % 2 ? 1 : -1) * 0.01;
-              d2 = dx * dx + dy * dy;
-            }
-            if (d2 > cell * cell * 4) continue;
-            const f = 900 / d2;
-            const d = Math.sqrt(d2);
-            fx[i]! += (dx / d) * f;
-            fy[i]! += (dy / d) * f;
-            fx[j]! -= (dx / d) * f;
-            fy[j]! -= (dy / d) * f;
-          }
-        }
-      }
-    }
-    for (const l of links) {
-      const dx = x[l.b]! - x[l.a]!;
-      const dy = y[l.b]! - y[l.a]!;
-      const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
-      const f = (d - rest) * 0.06 * (0.4 + l.w);
-      fx[l.a]! += (dx / d) * f;
-      fy[l.a]! += (dy / d) * f;
-      fx[l.b]! -= (dx / d) * f;
-      fy[l.b]! -= (dy / d) * f;
-    }
-    const limit = 18 * cool + 0.5;
-    for (let i = 0; i < n; i++) {
-      fx[i]! -= x[i]! * 0.012;
-      fy[i]! -= y[i]! * 0.012;
-      const m = Math.hypot(fx[i]!, fy[i]!);
-      const s = m > limit ? limit / m : 1;
-      x[i]! += fx[i]! * s;
-      y[i]! += fy[i]! * s;
-    }
-  }
-  return graph.nodes.map((node, i) => ({ id: node.id, x: Math.round(x[i]! * 10) / 10, y: Math.round(y[i]! * 10) / 10 }));
 }
 
 /** Words present in both chats. Prioritize the topic's terms and then the titles. */

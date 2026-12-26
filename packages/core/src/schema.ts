@@ -1,10 +1,15 @@
 import { z } from 'zod';
 
-export const PROVIDERS = ['chatgpt', 'claude', 'claude-code', 'other'] as const;
+export const PROVIDERS = ['chatgpt', 'claude', 'claude-code', 'gemini', 'grok', 'deepseek', 'perplexity', 'copilot', 'other'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export const PROVIDER_LABELS: Record<Provider, string> = {
   chatgpt: 'ChatGPT',
+  gemini: 'Gemini',
+  grok: 'Grok',
+  deepseek: 'DeepSeek',
+  perplexity: 'Perplexity',
+  copilot: 'Copilot',
   claude: 'Claude',
   'claude-code': 'Claude Code',
   other: 'Other chats',
@@ -93,7 +98,7 @@ function describeIssues(issues: z.core.$ZodIssue[]): string {
   const path = first.path;
   if (path[0] === 'messages' && path.length === 1) return 'No messages were found in this conversation.';
   if (path[0] === 'messages' && typeof path[1] === 'number' && path[2] === 'content') {
-    return `Message ${path[1] + 1} came out empty, so the conversation was not saved.`;
+    return `Message ${path[1] + 1} came out empty so the conversation was not saved.`;
   }
   return `The conversation is not valid (${path.join('.') || 'conversation'}: ${first.message}).`;
 }

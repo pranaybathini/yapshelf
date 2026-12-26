@@ -32,7 +32,7 @@ it('upgrades a version 6 library without changing its saved prompts or conversat
   const db = new YapShelfDB(name);
   expect(await db.conversations.get(chat.id)).toEqual(chat);
   expect((await db.prompts.get('saved-1234'))?.body).toBe('Keep me');
-  expect(db.verno).toBe(8);
+  expect(db.verno).toBe(9);
   expect(await readStudio(db)).toEqual({ branches: [], workflows: [], history: [] });
 });
 

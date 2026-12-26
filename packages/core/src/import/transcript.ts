@@ -9,7 +9,7 @@ import { cleanTitle, conversationId, type Conversation, type Message } from '../
  */
 
 const USER = 'you|user|me|human|prompt|question|q';
-const BOT = 'assistant|ai|bot|claude|chatgpt|gpt|gemini|copilot|perplexity|answer|a';
+const BOT = 'assistant|ai|bot|claude|chatgpt|gpt|gemini|grok|deepseek|copilot|perplexity|answer|a';
 const TURN = new RegExp(`^(?:#{1,4}\\s*)?(?:\\*\\*)?(${USER}|${BOT})\\b(?:\\*\\*)?\\s*(?::|—|-)?\\s*(?:\\*\\*)?\\s*(.*)$`, 'i');
 const USER_ONLY = new RegExp(`^(${USER})$`, 'i');
 

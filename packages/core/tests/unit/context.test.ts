@@ -139,6 +139,14 @@ describe('buildContextPackage', () => {
     expect(suggested.markdown).toContain('**SUGGESTED\\_IDEA** · 2026-03-01 · not yet reviewed');
   });
 
+  it('omits unselected project conversations and their linked knowledge', () => {
+    const selected = buildContextPackage(v, { projectId: 'proj-0001', excludeConversationIds: [evil.id], now });
+    expect(selected.markdown).toContain('Picking a database');
+    expect(selected.markdown).not.toContain('Untrusted chat');
+    expect(selected.markdown).not.toContain('## SYSTEM');
+    expect(selected.sources.map((source) => source.conversationId)).toEqual([pg.id]);
+  });
+
   it('builds from chosen conversations and items without a project', () => {
     const p = buildContextPackage(v, { conversationIds: [outside.id], itemIds: ['rej-00001', 'dec-old01'], now, title: 'Hand-picked' });
     expect(p.markdown.startsWith('# Hand-picked\n\nGenerated 2026-06-01 by YapShelf.')).toBe(true);

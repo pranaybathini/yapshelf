@@ -1,6 +1,7 @@
 import type {StudioData} from '../studio';
 import {studioSchema} from './studio';
 import { unzipSync, strFromU8 } from 'fflate';
+import { IMAGE_LIMITS } from '../images';
 import { validateConversation, type Conversation } from '../schema';
 import { emptySnapshot, validateExtras, type LibraryExtras, type LibrarySnapshot } from '../snapshot';
 import { looksLikeChatGptExport, parseChatGptExport } from './chatgpt';
@@ -44,6 +45,7 @@ export function makeBackup(library: LibrarySnapshot | Conversation[], now = new 
     meta: snap.meta ?? [],
     folders: snap.folders ?? [],
     prompts: snap.prompts ?? [],
+    sketches: snap.sketches ?? [],
   };
 }
 
@@ -57,6 +59,8 @@ export interface ImportResult {
   skipped: number;
   /** Projects, knowledge and memory from a YapShelf backup. */
   extras?: LibraryExtras;
+  /** Pictures of these chats, by file name, from a YapShelf .zip. */
+  pictures?: Map<string, Uint8Array>;
 }
 
 export class ImportError extends Error {
@@ -87,7 +91,7 @@ export function importFromBytes(bytes: Uint8Array, fileName: string, savedAt = D
       return keepValid('transcript', parsed.conversations, parsed.skipped);
     }
     throw new ImportError(
-      `${fileName} was not recognised. Choose a .zip or conversations.json from ChatGPT or Claude, a Claude Code session (.jsonl), or a chat saved as Markdown or text with lines such as "You:" and "Assistant:".`,
+      `${fileName} was not recognised. Choose a .zip or conversations.json from ChatGPT or Claude, a Claude Code session (.jsonl) or a chat saved as Markdown or text with lines such as "You:" and "Assistant:".`,
     );
   }
   return importFromJson(data, savedAt);
@@ -99,17 +103,20 @@ function isZip(bytes: Uint8Array): boolean {
 
 const CONVERSATIONS_FILE = /(^|\/)conversations(-\d+)?\.json$/i;
 const BACKUP_FILE = /(^|\/)(threadkeep|yapshelf)-backup\.json$/i;
+const PICTURE_FILE = /^yapshelf\/yapshelf-pictures\/([0-9a-f]{40}\.[a-z]{3,4})$/;
 
 function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes, {
-      filter: (f) => (CONVERSATIONS_FILE.test(f.name) || BACKUP_FILE.test(f.name)) && !f.name.startsWith('__MACOSX'),
+      filter: (f) =>
+        ((CONVERSATIONS_FILE.test(f.name) || BACKUP_FILE.test(f.name)) && !f.name.startsWith('__MACOSX')) ||
+        (PICTURE_FILE.test(f.name) && f.originalSize <= IMAGE_LIMITS.perImage),
     });
   } catch {
     throw new ImportError('The .zip file could not be opened. It may be damaged or incomplete.');
   }
-  const names = Object.keys(files).sort();
+  const names = Object.keys(files).filter((name) => !PICTURE_FILE.test(name)).sort();
   if (names.length === 0) {
     throw new ImportError(
       'No conversations.json was found in that .zip. Choose the export file sent by ChatGPT or Claude.',
@@ -124,11 +131,13 @@ function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
     }
   });
   const withExtras = results.filter((r) => r.extras);
+  const pictures = new Map(Object.keys(files).flatMap((name) => (PICTURE_FILE.test(name) ? [[PICTURE_FILE.exec(name)![1]!, files[name]!] as const] : [])));
   return {
     kind: results[0]!.kind,
     studio: results.find(r=>r.studio)?.studio,
     conversations: results.flatMap((r) => r.conversations),
     skipped: results.reduce((sum, r) => sum + r.skipped, 0),
+    ...(pictures.size && { pictures }),
     extras: withExtras.length
       ? {
           projects: withExtras.flatMap((r) => r.extras!.projects),
@@ -138,6 +147,7 @@ function importFromZip(bytes: Uint8Array, savedAt: number): ImportResult {
           meta: withExtras.flatMap((r) => r.extras!.meta ?? []),
           folders: withExtras.flatMap((r) => r.extras!.folders ?? []),
           prompts: withExtras.flatMap((r) => r.extras!.prompts ?? []),
+          sketches: withExtras.flatMap((r) => r.extras!.sketches ?? []),
         }
       : undefined,
   };
@@ -158,7 +168,7 @@ export function importFromJson(data: unknown, savedAt = Date.now()): ImportResul
     kind = 'claude';
   } else {
     throw new ImportError(
-      'This file is not a ChatGPT or Claude export, or a YapShelf backup. Choose conversations.json or the .zip it came in.',
+      'This file is not a ChatGPT or Claude export or a YapShelf backup. Choose conversations.json or the .zip it came in.',
     );
   }
   return keepValid(kind, parsed.conversations, parsed.skipped);

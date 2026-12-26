@@ -88,3 +88,21 @@ export async function fileProjects(repo: Repository, groups: Filing[]) {
     },
   );
 }
+
+/** Shared terms from titles and opening questions, never code blocks or private annotations. */
+export function suggestTags(chats:Conversation[],existing:string[]=[]){
+  const used=new Set(existing.map(t=>t.toLowerCase()));
+  const scores=new Map<string,number>();
+  const frequency=new Map<string,number>();
+  for (const chat of chats) {
+    const title=new Set(termsOf(chat.title));
+    const question=chat.messages.find(m=>m.role==='user')?.content ?? '';
+    for (const term of new Set([...title,...termsOf(question,1200)])){
+      if(used.has(term) || term.length>LIMITS_V2.tagLength || /\d{4}/.test(term))continue;
+      scores.set(term,(scores.get(term)??0)+(title.has(term)?3:1));
+      frequency.set(term,(frequency.get(term)??0)+1);
+    }
+  }
+  return [...scores.keys()].filter(t=>frequency.get(t)===chats.length)
+    .sort((a,b)=>scores.get(b)!-scores.get(a)!).slice(0,5);
+}

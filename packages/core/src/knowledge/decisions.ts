@@ -207,7 +207,7 @@ function conflictReason(a: Profile, b: Profile): string | undefined {
   const smaller = Math.min(a.content.size, b.content.size);
   if (shared < MIN_SHARED || smaller === 0 || shared / smaller < MIN_OVERLAP) return undefined;
 
-  if (a.negated !== b.negated) return 'They say nearly the same thing, but one of them is negated.';
+  if (a.negated !== b.negated) return 'They say nearly the same thing but one of them is negated.';
 
   for (const [x, y] of OPPOSITES) {
     if ((a.all.has(x) && b.all.has(y) && !a.all.has(y) && !b.all.has(x)) || (a.all.has(y) && b.all.has(x) && !a.all.has(x) && !b.all.has(y))) {

@@ -1,4 +1,4 @@
-import { buildGraph, sharedTerms, layoutGraph, similarConversations, termsOf } from '../../src/graph';
+import { buildGraph, sharedTerms, similarConversations, termsOf } from '../../src/graph';
 import type { Conversation } from '../../src/schema';
 import { emptySnapshot, type LibrarySnapshot } from '../../src/snapshot';
 
@@ -18,6 +18,12 @@ function snapshot(extra: Partial<LibrarySnapshot> = {}): LibrarySnapshot {
 describe('termsOf', () => {
   it('drops code, short and common words', () => {
     expect(termsOf('The kafka broker\n```js\nconst partitionSecret = 1;\n```\nand lag')).toEqual(['kafka', 'broker']);
+  });
+
+  it('leaves out LaTeX commands, links and tags, which are not what a chat is about', () => {
+    expect(termsOf('\\begin{itemize}\n\\item \\textbf{Kubernetes} \\vspace*{-2mm} \\end{itemize}')).toEqual(['kubernetes']);
+    expect(termsOf('[orchard plan](https://files.example.com/gptvetting/token-name.png?sig=abcd) and https://other.example.org/path')).toEqual(['orchard', 'plan']);
+    expect(termsOf('<div class="wrapper">garden</div> where width < height and height > depth')).toEqual(['garden', 'width', 'height', 'height', 'depth']);
   });
 });
 
@@ -71,6 +77,63 @@ describe('buildGraph', () => {
     expect(g.nodes.find((n) => n.id === 't:money')!.label).toBe('#money');
   });
 
+  it('draws the links made by hand, once, and only between chats on the map', () => {
+    const meta = [
+      { conversationId: kafka1.id, links: [loner.id, kafka2.id, 'chatgpt:gone'], updatedAt: 1 },
+      { conversationId: loner.id, links: [kafka1.id], updatedAt: 1 },
+    ];
+    const pair = (g: ReturnType<typeof buildGraph>, x: string, y: string) =>
+      g.edges.filter((e) => [e.a, e.b].sort().join() === [`c:${x}`, `c:${y}`].sort().join()).map((e) => e.kind);
+    const g = buildGraph(snapshot({ meta }));
+    expect(pair(g, kafka1.id, loner.id)).toEqual(['link']);
+    expect(pair(g, kafka1.id, kafka2.id)).toEqual(['link']);
+    expect(pair(buildGraph(snapshot({ meta }), { includeLinks: false }), kafka1.id, kafka2.id)).toEqual(['similar']);
+  });
+
+  it('lets a group made by hand decide over the topics found in the words', () => {
+    const meta = [
+      { conversationId: loner.id, group: 'mine', updatedAt: 1 },
+      { conversationId: kafka1.id, group: 'Mine', updatedAt: 2 },
+      { conversationId: lisbon1.id, group: 'Alone', updatedAt: 1 },
+    ];
+    const g = buildGraph(snapshot({ meta }));
+    const cluster = (id: string) => g.clusters[g.nodes.find((n) => n.id === `c:${id}`)!.cluster];
+    expect(cluster(loner.id)).toMatchObject({ label: 'Mine', own: true, conversations: 2 });
+    expect(cluster(kafka1.id)).toBe(cluster(loner.id));
+    expect(cluster(lisbon1.id)).toMatchObject({ label: 'Alone', own: true, conversations: 1 });
+    // What is left of a topic is too small to be one.
+    expect(cluster(kafka2.id)).toBeUndefined();
+    expect(g.clusters.map((c) => c.index)).toEqual(g.clusters.map((_, i) => i));
+  });
+
+  it('calls a topic by the name of the project in it, and by its words when there is none', () => {
+    const both = [lisbon1, lisbon2].map((c) => c.id);
+    const meta = both.map((conversationId) => ({ conversationId, tags: ['holiday'], updatedAt: 1 }));
+    const withProject = buildGraph(
+      snapshot({ projects: [{ id: 'p', name: 'Spring trip', createdAt: 1, updatedAt: 1 }], projectConversations: both.map((conversationId) => ({ projectId: 'p', conversationId, addedAt: 1 })), meta }),
+    );
+    expect(withProject.clusters[withProject.nodes.find((n) => n.id === 'p:p')!.cluster]!.label).toBe('Spring trip');
+    const without = buildGraph(snapshot({ meta }));
+    expect(without.clusters[without.nodes.find((n) => n.id === `c:${lisbon1.id}`)!.cluster]!.label).toMatch(/^#holiday, \w+/);
+  });
+
+  it('never repeats a word in the name of a topic', () => {
+    const g = buildGraph(
+      snapshot({
+        projects: [{ id: 'p', name: 'Lisbon', createdAt: 1, updatedAt: 1 }],
+        projectConversations: [lisbon1, lisbon2].map((c) => ({ projectId: 'p', conversationId: c.id, addedAt: 1 })),
+        meta: [lisbon1, lisbon2].map((c) => ({ conversationId: c.id, tags: ['lisbon'], updatedAt: 1 })),
+      }),
+    );
+    const { label } = g.clusters[g.nodes.find((n) => n.id === 'p:p')!.cluster]!;
+    const words = label.toLowerCase().replaceAll('#', '').split(', ');
+    expect(words).toContain('lisbon');
+    expect(new Set(words).size).toBe(words.length);
+    const trip = buildGraph(snapshot({ meta: [lisbon1, lisbon2].map((c) => ({ conversationId: c.id, tags: ['Lisbon Alfama'], updatedAt: 1 })) }));
+    const named = trip.clusters.find((c) => c.label.startsWith('#Lisbon Alfama'))!.label.toLowerCase();
+    expect(named.match(/lisbon|alfama/g)).toHaveLength(2);
+  });
+
   it('leaves archived conversations out unless asked', () => {
     const meta = [{ conversationId: lisbon2.id, archivedAt: 5, updatedAt: 5 }];
     expect(buildGraph(snapshot({ meta })).nodes.some((n) => n.id === `c:${lisbon2.id}`)).toBe(false);
@@ -83,24 +146,12 @@ describe('buildGraph', () => {
   });
 });
 
-describe('layoutGraph', () => {
-  it('is repeatable, finite, and keeps linked nodes closer than unlinked ones', () => {
-    const g = buildGraph(snapshot());
-    const a = layoutGraph(g);
-    expect(layoutGraph(g)).toEqual(a);
-    expect(a.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
-    const at = (id: string) => a.find((p) => p.id === `c:chatgpt:${id}`)!;
-    const dist = (p: string, q: string) => Math.hypot(at(p).x - at(q).x, at(p).y - at(q).y);
-    expect(dist('k1', 'k2')).toBeLessThan(dist('k1', 'l1'));
-    expect(dist('l1', 'l2')).toBeLessThan(dist('l1', 'k2'));
-  });
-
+describe('a large library', () => {
   it('handles a large library in reasonable time', () => {
     const many = Array.from({ length: 1500 }, (_, i) => conv(`n${i}`, `Topic ${i % 40}`, [`word${i % 40} alpha${i % 7} beta${i % 13} gamma${i % 40} discussion about subject${i % 40}`, `reply mentioning word${i % 40} and subject${i % 40} again`]));
     const t = Date.now();
     const g = buildGraph({ ...emptySnapshot(), conversations: many });
-    const p = layoutGraph(g);
-    expect(p).toHaveLength(g.nodes.length);
+    expect(g.nodes).toHaveLength(many.length);
     expect(Date.now() - t).toBeLessThan(15_000);
   });
 });

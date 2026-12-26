@@ -25,7 +25,7 @@ export interface ClaudeMessage {
   parent_message_uuid?: string;
   index?: number;
   attachments?: { file_name?: string; extracted_content?: string }[];
-  files?: { file_name?: string }[];
+  files?: { file_name?: string; file_kind?: string; preview_url?: string }[];
 }
 
 export interface ClaudeConversation {

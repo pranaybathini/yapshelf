@@ -117,3 +117,8 @@ describe('YapShelf Markdown export', () => {
     ]);
   });
 });
+
+it.each(['Grok','DeepSeek','Gemini','Perplexity','Copilot'])('imports a labeled %s transcript offline',label=>{
+  const result=importFromBytes(bytes('You: Question\n'+label+': A reply'),'chat.md');
+  expect(result.conversations[0]?.messages[1]).toMatchObject({role:'assistant',content:'A reply'});
+});

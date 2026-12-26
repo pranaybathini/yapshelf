@@ -38,7 +38,7 @@ describe('migration from version 2', () => {
     const db = new YapShelfDB(name);
     const repo = new Repository(db);
     expect(await repo.count()).toBe(2);
-    expect(db.verno).toBe(8);
+    expect(db.verno).toBe(9);
     expect((await repo.listProjects()).map((p) => p.name)).toEqual(['Old project']);
     expect(await repo.allMeta()).toEqual([]);
     await repo.setFavorite([a.id], true);
@@ -154,5 +154,43 @@ describe('nested projects', () => {
     expect((await repo.listProjects()).find((p) => p.id === leaf.id)!.parentId).toBe(top.id);
     await repo.moveProject(leaf.id, undefined);
     expect((await repo.listProjects()).find((p) => p.id === leaf.id)!.parentId).toBeUndefined();
+  });
+});
+
+describe('links and groups made by hand', () => {
+  it('keeps one link between two chats, whichever way it was made, until it is removed', async () => {
+    const repo = await freshRepo();
+    await repo.linkChats(a.id, b.id);
+    await repo.linkChats(b.id, a.id);
+    await repo.linkChats(a.id, a.id);
+    expect((await repo.allMeta()).flatMap((m) => m.links ?? [])).toEqual([b.id]);
+    await repo.save([a]);
+    expect((await repo.getMeta(a.id))?.links).toEqual([b.id]);
+    await repo.unlinkChats(b.id, a.id);
+    expect(await repo.allMeta()).toEqual([]);
+  });
+
+  it('puts chats in one group at a time, renames it and lets them out again', async () => {
+    const repo = await freshRepo();
+    await repo.groupChats([a.id, b.id], '  Kitchen   plans ');
+    expect((await repo.allMeta()).map((m) => m.group)).toEqual(['Kitchen plans', 'Kitchen plans']);
+    await repo.groupChats([b.id], 'Trips');
+    await repo.renameGroup('kitchen PLANS', 'Kitchen');
+    expect((await repo.getMeta(a.id))?.group).toBe('Kitchen');
+    expect((await repo.getMeta(b.id))?.group).toBe('Trips');
+    await repo.groupChats([a.id, b.id], undefined);
+    expect(await repo.allMeta()).toEqual([]);
+    await expect(repo.groupChats([a.id], '   ')).rejects.toThrow(/name/i);
+  });
+
+  it('travels in a backup and leaves the star and tags alone', async () => {
+    const repo = await freshRepo();
+    await repo.addTags([a.id], ['reading']);
+    await repo.linkChats(a.id, b.id);
+    await repo.groupChats([a.id], 'Kitchen');
+    const { extras } = importFromBytes(new TextEncoder().encode(JSON.stringify(makeBackup(await repo.snapshot()))), 'backup.json');
+    const other = await freshRepo(1_000_000);
+    await other.mergeExtras(extras!);
+    expect(await other.getMeta(a.id)).toMatchObject({ tags: ['reading'], links: [b.id], group: 'Kitchen' });
   });
 });

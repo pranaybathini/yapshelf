@@ -1,7 +1,9 @@
+import { manualConversation } from './hosts';
 import type { Repository } from './db';
 import { imageLinks, isImageType, IMAGE_LIMITS, type StoredImage } from './images';
 import { validateConversation, type Conversation } from './schema';
-import { sameContent, shouldReplace } from './merge';
+import { addNewMessages, sameContent, shouldReplace } from './merge';
+import { withSavedText } from './same-words';
 import { reanchorItem } from './anchors';
 
 export interface Receipt {
@@ -88,7 +90,7 @@ async function record(repo: Repository, c: Conversation, warnings: string[], at:
 export async function receive(
   repo: Repository,
   input: Conversation[],
-  opts: { warnings?: string[]; pictures?: StoredImage[]; at?: number; importing?: boolean } = {},
+  opts: { warnings?: string[]; pictures?: StoredImage[]; at?: number; importing?: boolean; replaceIncoming?: boolean; appendNew?: boolean } = {},
 ) {
   const db = repo.database;
   const at = opts.at ?? Date.now();
@@ -101,15 +103,22 @@ export async function receive(
       const prior = new Map(existing.filter((c) => !!c).map((c) => [c.id, c]));
       const safe: Conversation[] = [];
       const receipts: Receipt[] = [];
-      for (const c of batch) {
-        const before = prior.get(c.id);
+      for (const received of batch) {
+        const before = prior.get(received.id);
+        const c = before ? withSavedText(before, received) : received;
         const pictures = (opts.pictures ?? []).filter((p) => p.conversationId === c.id);
-        if (
-          before &&
-          (!difference(before, c).append || (c.messages.length > before.messages.length && !shouldReplace(before, c)))
-        ) {
+        if (before && input.length === 1 && opts.replaceIncoming && !opts.importing) {
+          await db.recovery.delete(c.id);
+          if (!sameContent(before, c)) {
+            result.receipt = await replaceCopy(repo, c, pictures, warnings, at);
+            prior.set(c.id, c);
+            result.updated++;
+            continue;
+          }
+        }
+        const review = async (candidate: Conversation) => {
           const queued = await db.recovery.get(c.id);
-          if (!queued || !queued.candidate || !sameContent(queued.candidate, c) || pictures.length > queued.pictures.length) {
+          if (!queued || !queued.candidate || !sameContent(queued.candidate, candidate) || pictures.length > queued.pictures.length) {
             await db.recovery.put({
               id: c.id,
               token: crypto.randomUUID(),
@@ -117,15 +126,25 @@ export async function receive(
               at,
               title: c.title,
               url: c.url,
-              candidate: c,
+              candidate,
               warnings,
               pictures,
             });
           }
           result.review++;
+        };
+        const joined = before && opts.appendNew ? addNewMessages(before, c) : null;
+        if (joined?.changed) await review(joined.changed);
+        if (
+          before &&
+          !joined &&
+          (!difference(before, c).append || (c.messages.length > before.messages.length && !shouldReplace(before, c)))
+        ) {
+          await review(c);
           continue;
         }
-        const current = before && !shouldReplace(before, c) ? before : c;
+        const incoming = joined?.copy ?? c;
+        const current = before && !shouldReplace(before, incoming) ? before : incoming;
         safe.push(current);
         prior.set(c.id, current);
         if (pictures.length) await repo.saveImages(c.id, pictures);
@@ -160,7 +179,9 @@ export async function receive(
 export function sourceKey(raw: string) {
   const url = new URL(raw);
   if (url.protocol !== 'https:' || url.username || url.password || url.port)
-    throw Error('Use a secure ChatGPT or Claude conversation link.');
+    throw Error('Use a secure conversation link from a supported site.');
+  const manual = manualConversation(url);
+  if (manual) return manual.provider + ':' + manual.sourceId;
   const match = /^\/(c|chat|share)\/([\w-]+)\/?$/.exec(url.pathname);
   if (match) {
     if (url.hostname === 'claude.ai' && match[1] === 'chat') return 'claude:' + match[2]!.toLowerCase();
@@ -168,7 +189,7 @@ export function sourceKey(raw: string) {
   }
   const project = /^\/g\/[^/]+\/c\/([\w-]+)\/?$/.exec(url.pathname);
   if (project && url.hostname === 'chatgpt.com') return 'chatgpt:' + project[1];
-  throw Error('Paste a ChatGPT or Claude conversation URL.');
+  throw Error('Paste a saved conversation URL from a supported site.');
 }
 
 export async function recover(
@@ -248,16 +269,21 @@ export async function resolveRecovery(repo: Repository, row: Recovery, decision:
       if (!before || !seen || !sameContent(seen, before)) throw Error('The library changed. Review the latest copy first.');
       if (entry.candidate) {
         const c = validateConversation(entry.candidate);
-        const changes = await db.items.where('conversationId').equals(id).toArray();
-        await db.conversations.put(c);
-        for (const item of changes) {
-          const updated = reanchorItem(item, c, Date.now());
-          if (updated) await db.items.put(updated);
-        }
-        await repo.saveImages(id, entry.pictures);
-        await record(repo, c, entry.warnings, Date.now());
+        await replaceCopy(repo, c, entry.pictures, entry.warnings, Date.now());
       } else if (entry.projectId) await repo.assign(entry.projectId, [id]);
     }
     await db.recovery.delete(entry.id);
   });
+}
+
+async function replaceCopy(repo: Repository, c: Conversation, pictures: StoredImage[], warnings: string[], at: number) {
+  const db = repo.database;
+  const items = await db.items.where('conversationId').equals(c.id).toArray();
+  await db.conversations.put(c);
+  for (const item of items) {
+    const updated = reanchorItem(item, c, at);
+    if (updated) await db.items.put(updated);
+  }
+  await repo.saveImages(c.id, pictures);
+  return record(repo, c, warnings, at);
 }
