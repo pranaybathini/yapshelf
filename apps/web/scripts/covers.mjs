@@ -67,6 +67,32 @@ const COVERS = {
     ],
   },
   'move-a-project-to-another-ai': { on: 'dark', items: [{ ...part('/features/', '.decisions'), left: 260, top: 120, width: 680, zoom: 1.12, sides: ['chatgpt', 'claude'] }] },
+  'read-your-chatgpt-export': {
+    on: 'dark',
+    items: [
+      { image: 'public/shots/chat-dark.webp', left: 250, top: 70, width: 880, frame: true },
+      { html: '<p class="exchange__ask">chatgpt-export.zip</p>', left: 70, top: 250, width: 330, css: '.exchange__ask{max-width:none;font-size:27px!important;padding:18px 24px!important;box-shadow:0 20px 50px rgb(0 0 0/45%)}' },
+    ],
+  },
+  'back-up-ai-chats': { on: 'dark', items: [{ ...part('/', '.stays__map', choose('Two computers')), left: 100, top: 62, width: 1000 }] },
+  'export-ai-chats-to-markdown': { on: 'paper', items: [{ image: 'public/shots/export-paper.webp', left: 130, top: 56, width: 940, frame: true }] },
+  'ask-your-own-ai-chats': { on: 'light', items: [{ image: 'public/shots/ask-light.webp', left: 170, top: 56, width: 860, frame: true }] },
+  'what-do-you-talk-to-ai-about': { on: 'paper', items: [{ image: 'public/shots/words-paper.webp', left: 110, top: 60, width: 980, frame: true }] },
+  'ai-chats-as-art': {
+    on: 'dark',
+    // Only the heart, on a ground of its own colour.
+    items: [
+      { html: '<i class="cover-plain"></i>', left: 0, top: 0, width: 1200, css: '.cover-plain{display:block;height:630px;background:#181921}' },
+      { image: 'public/shots/heart-dark.webp', left: 84, top: -208, width: 1600 },
+    ],
+  },
+  'decisions-from-ai-chats': {
+    on: 'light',
+    items: [{ ...screen('#/knowledge', 'main', async (page) => { await page.getByRole('link', { name: /Store routes in SQLite/ }).first().click(); await page.waitForTimeout(700); }), left: 110, top: 56, width: 980, frame: true }],
+  },
+  'organise-ai-chats': { on: 'paper', items: [{ ...screen('#/projects', 'main'), left: 110, top: 56, width: 980, frame: true }] },
+  'compare-ai-answers': { on: 'dark', items: [{ image: 'public/shots/compare-dark.webp', left: 140, top: 60, width: 920, frame: true }] },
+  'prompt-library-for-every-ai': { on: 'light', items: [{ image: 'public/shots/prompt-light.webp', left: 120, top: 60, width: 960, frame: true }] },
   // guides
   'docs-getting-started': { on: 'light', items: [{ ...part('/', '.hero-graph__picture--wide'), left: 90, top: 36, width: 1020, size: [980, 528] }] },
   'docs-extension': { on: 'dark', items: [{ [POPUP]: 'alone', left: 330, top: 46, width: 540, zoom: 1.18 }] },

@@ -1,4 +1,4 @@
-YapShelf keeps things you may have told nobody but an AI. It is fair to ask where they go. The short answer is that they stay on your computer. There is no YapShelf server and no account. This post follows one chat from the page where you had it to the AI app that looks it up later.
+YapShelf keeps things you may have told nobody but an AI. It is fair to ask where they go. They stay on your computer. There is no YapShelf server and no account. This post follows one chat from the page where you had it to the AI app that looks it up later.
 
 ![](drawing:chat-route)
 
@@ -12,7 +12,7 @@ Your library holds your chats and their pictures, your notes and diagrams, your 
 
 When you press Save, YapShelf reads the chat you have open and nothing else. On Claude it asks for the conversation the same way the page itself does, with the session you are already signed in with. On the other sites it reads the messages from the page.
 
-It never downloads your history in bulk and it never reads cookies or tokens. If a reply is still being written or a message comes out empty then nothing is saved, because half a chat is worse than none. Automatic saving does the same thing for the chat you are looking at, once a reply has finished.
+It never downloads your history in bulk and it never reads cookies or tokens. If a reply is still being written or a message comes out empty then nothing is saved and YapShelf says why. Automatic saving does the same thing for the chat you are looking at, once a reply has finished.
 
 An export file from ChatGPT or Claude is read inside your browser as well. Chats you already have are matched and the newer copy wins. Importing twice does not leave you with doubles.
 
@@ -20,7 +20,7 @@ An export file from ChatGPT or Claude is read inside your browser as well. Chats
 
 A highlight keeps the message it was made in and the exact words. When you save the chat again later, YapShelf looks for the message by its id, then for the exact words and then for the words without spacing and Markdown marks. If it finds none of them then the highlight stays with its quote and says that it has lost its place. It does not guess and point you at the wrong sentence.
 
-## Connections are counted and not guessed by an AI
+## How connections are found
 
 Two chats are connected when they share a project, a tag or enough words that are rare in the rest of your library. YapShelf counts those words on your own device and no AI is involved. A link in a note or on a shape in a diagram counts too and it works from both sides.
 

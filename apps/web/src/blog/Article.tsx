@@ -2,7 +2,8 @@ import { isValidElement, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from '../components/CodeBlock';
-import { Route } from '../components/diagrams';
+import { DecisionHistory, Route } from '../components/diagrams';
+import { ChangeSorter } from '../components/flows/ChangeSorter';
 import { LibraryFlow } from '../components/flows/LibraryFlow';
 import { McpPlayer } from '../components/flows/McpPlayer';
 import { SearchOrFollow } from '../components/flows/SearchOrFollow';
@@ -21,6 +22,9 @@ const DRAWINGS: Record<string, ReactNode> = {
   'drawing:questions': <McpPlayer />,
   'drawing:search-or-follow': <SearchOrFollow />,
   'drawing:stays-here': <StaysHere first="ai" />,
+  'drawing:two-computers': <StaysHere first="two" />,
+  'drawing:decisions': <DecisionHistory />,
+  'drawing:sorter': <ChangeSorter />,
   'drawing:chat-route': (
     <Route
       label="How a chat travels"

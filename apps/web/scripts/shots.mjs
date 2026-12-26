@@ -27,6 +27,73 @@ const SHOTS = [
   { name: 'note', at: '#/notes', part: '.ys-notes', width: 1040, height: 1100, most: 580, act: (page) => page.getByRole('link', { name: /Trail app: where it stands/ }).click() },
   { name: 'diagram', at: '#/diagrams', part: '.excalidraw', width: 1040, height: 900, most: 580, act: (page) => page.getByRole('link', { name: /How a run gets/ }).first().click(), wait: 1500 },
   { name: 'words', at: '#/insights/words', part: '.ys-words', width: 1240, height: 1000, wait: 1500 },
+  {
+    name: 'wordtime',
+    at: '#/insights/words',
+    part: '.ys-words',
+    width: 1340,
+    height: 1000,
+    act: async (page) => {
+      await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Timeline' }).click();
+      await page.waitForTimeout(800);
+    },
+  },
+  { name: 'timeline', at: '#/studio/timeline', part: '.ys-studio', width: 1240, height: 1100, most: 590, wait: 1200 },
+  {
+    name: 'heart',
+    at: '#/graph',
+    part: '.ys-graph',
+    width: 1300,
+    height: 940,
+    wait: 3500,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Shapes' }).click();
+      await page.getByText('Heart', { exact: true }).click();
+      await page.mouse.move(5, 5);
+    },
+  },
+  {
+    name: 'prompt',
+    at: '#/prompts',
+    part: '.ys-prompts',
+    width: 1100,
+    height: 900,
+    most: 560,
+    act: async (page) => {
+      await page.getByRole('main').getByRole('link', { name: /Explain it with an example/ }).click();
+      await page.getByRole('textbox', { name: 'topic', exact: true }).fill('how bread rises');
+      await page.getByRole('textbox', { name: 'what I know already' }).fill('that yeast makes gas');
+      await page.getByRole('heading', { name: 'Fill in the details' }).click();
+    },
+  },
+  {
+    name: 'compare',
+    at: '#/studio/compare',
+    part: '.ys-studio',
+    width: 1100,
+    height: 1000,
+    most: 640,
+    act: async (page) => {
+      await page.getByLabel('Left conversation').selectOption({ label: 'Claude · Offline map tiles' });
+      await page.getByLabel('Right conversation').selectOption({ label: 'Perplexity · How trail apps store offline maps' });
+    },
+  },
+  { name: 'export', at: '#/export', part: '.ys-page', width: 1100, height: 1300, most: 760 },
+  {
+    name: 'ask',
+    at: '#/search',
+    part: '[role=dialog]',
+    width: 1100,
+    height: 900,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Ask library' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox').fill('Why did we choose SQLite for the routes?');
+      await dialog.getByRole('button', { name: 'Show passages' }).click();
+      await dialog.getByRole('heading', { name: /Why did we choose/ }).waitFor();
+    },
+    after: (page) => page.keyboard.press('Escape'),
+  },
 ];
 
 await mkdir(out, { recursive: true });
@@ -58,7 +125,7 @@ await Promise.all(
     await page.goto(`${site}/app/`);
     await page.getByRole('button', { name: 'Load demo data' }).click();
     await page.getByRole('navigation', { name: 'Workspace' }).waitFor();
-    for (const { name, at, part, width, height, most, wait = 600, act } of SHOTS) {
+    for (const { name, at, part, width, height, most, wait = 600, act, after } of SHOTS) {
       if (only.length && !only.includes(name)) continue;
       await page.setViewportSize({ width, height });
       await page.evaluate((hash) => (location.hash = hash), '#/settings');
@@ -70,6 +137,7 @@ await Promise.all(
       await page.addStyleTag({ content: `.ys-dock{display:none!important} ${part}{border:0!important;border-radius:0!important;box-shadow:none!important}` });
       const box = await page.locator(part).first().boundingBox();
       const png = await page.screenshot({ clip: { ...box, height: Math.min(box.height, most ?? Infinity) } });
+      await after?.(page);
       const file = await webp(blank, png);
       await writeFile(join(out, `${name}-${suffix}.webp`), file);
       console.warn(`${name}-${suffix}.webp`, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, `${Math.round(file.length / 1000)} kB`);

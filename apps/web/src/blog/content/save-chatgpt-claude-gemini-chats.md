@@ -31,13 +31,13 @@ ChatGPT and Claude both let you ask for a copy of your data. They send it to you
 
 When the file arrives, open Import in YapShelf and drop it there. You do not need to unzip it. The file is read inside your browser and is not uploaded anywhere. Chats that are already in your library are not added twice so you can import a newer export later without cleaning up first.
 
-If your chats come from another app then you can import them as Markdown or text files.
+The post on [your ChatGPT export](/blog/read-your-chatgpt-export/) shows what to do with it next. If your chats come from another app then you can import them as Markdown or text files.
 
 ## Where the copies are
 
 Your library is stored in your browser, on your computer. A browser deletes the data of an extension when you remove that extension so choose a backup folder early. In Settings, open **Backup folder** and pick a place such as `Documents/YapShelf`. YapShelf keeps a full copy there and after a reinstall **Bring back my library** reads it all in again.
 
-You can also take everything out at any time. **Export everything** gives you a `.zip` with one Markdown file for each chat, sorted into a folder for each app. Those files open in any editor and stay readable without YapShelf. There is more about this in the guide to [backup and sync](/docs/backup-and-sync/).
+You can also take everything out at any time. **Export everything** gives you a `.zip` with one Markdown file for each chat, sorted into a folder for each app. Those files open in any editor and stay readable without YapShelf. There is more about this in the post on [backing up your chats](/blog/back-up-ai-chats/).
 
 ## After saving
 

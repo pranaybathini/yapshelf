@@ -49,4 +49,4 @@ If you [connect an AI app](/blog/give-claude-and-codex-a-memory/) to your librar
 
 It can write as well, with limits that depend on what it writes. A note it suggests waits until you approve it. A diagram it draws appears right away and can be undone. What you wrote yourself cannot be changed by any of them.
 
-You can write a first note in the [web version](/app/#/notes) without installing anything.
+If you want to try the editor first then open [Notes in the demo](/app/#/notes).

@@ -38,10 +38,8 @@ The same chats can be shown as a **Timeline**, with a row for each topic or as a
 
 ## Make a picture of it
 
-There is a playful side too. Under **Shapes** you can arrange your chats into a sphere, a heart, a star or a word. With **Draw your own** you get a full page board where you can write your name or draw something and your chats rearrange themselves into it. The names of your chats are left out of these pictures unless you ask for them so you can share one safely.
+Under **Shapes** you can arrange your chats into a sphere, a heart, a star or a word. With **Draw your own** you get a full page board where you can write your name or draw something and your chats rearrange themselves into it. The names of your chats are left out of these pictures unless you ask for them so you can share one safely. More on that in the post about [chats as a picture](/blog/ai-chats-as-art/).
 
 ## Take it with you
 
 **Export** saves the graph as PNG or SVG or its history as an MP4 video. If you want to keep working on it somewhere else then you can export it as a diagram for draw.io, Excalidraw or Mermaid. For your own tools there are GraphML, CSV and JSON.
-
-The [sample library](/app/) is a good place to click around before you use it with your own chats.

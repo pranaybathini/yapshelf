@@ -27,11 +27,11 @@ Import the export file that ChatGPT or Claude sends you and YapShelf reads your 
 
 ## You can still write
 
-Saving chats is only half of it. YapShelf has a Markdown editor and a drawing board built in so your own words can live right beside the chats they are about. Type `[[` in a note to link a chat, a diagram or another note. A note without any link is fine too and the post on [notes and diagrams](/blog/markdown-notes-next-to-ai-chats/) shows how both of them work.
+YapShelf has a Markdown editor and a drawing board built in so your own words can live right beside the chats they are about. Type `[[` in a note to link a chat, a diagram or another note. A note without any link is fine too and the post on [notes and diagrams](/blog/markdown-notes-next-to-ai-chats/) shows how both of them work.
 
 ## Your AI apps can use all of it
 
-This is where a pile of saved chats turns into a second brain. Claude, Codex, Cursor and other apps can read your library through a small connector on your own computer. You can start a fresh chat and ask what you decided last month and it looks the answer up instead of asking you to explain everything again. Setting it up is described in [giving Claude and Codex a memory](/blog/give-claude-and-codex-a-memory/).
+Claude, Codex, Cursor and other apps can read your library through a small connector on your own computer. You can start a fresh chat and ask what you decided last month and it looks the answer up instead of asking you to explain everything again. Setting it up is described in [giving Claude and Codex a memory](/blog/give-claude-and-codex-a-memory/).
 
 ## Nothing is locked in
 

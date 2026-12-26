@@ -31,10 +31,8 @@ There is also a way to look around without a question. Under Insights, the Words
 
 ![](shot:words)
 
-It is a good way to notice a subject you have circled for months without giving it a name.
+There is a whole post about [what your words can tell you](/blog/what-do-you-talk-to-ai-about/).
 
 ## Let an AI search for you
 
-If you connect Claude, Codex or Cursor to your library then you can ask in plain language and leave the searching to them. You could ask whether you have solved an error before and get the answer with the name of the chat it came from. Setting that up is described in [giving Claude and Codex a memory](/blog/give-claude-and-codex-a-memory/).
-
-You can try the search with 28 sample chats in the [web version](/app/).
+If you connect Claude, Codex or Cursor to your library then you can ask in plain language and leave the searching to them. You could ask whether you have solved an error before and get the answer with the name of the chat it came from. Setting that up is described in [giving Claude and Codex a memory](/blog/give-claude-and-codex-a-memory/). If you would rather keep the question on your own computer then [ask the library itself](/blog/ask-your-own-ai-chats/).

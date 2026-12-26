@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { coverOf, postPath, POSTS } from '../../src/blog/posts';
+import { coverOf, postPath, POSTS, TOPICS } from '../../src/blog/posts';
+import { DEMO_CONVERSATIONS } from '../../src/app/demo-data';
+import { DEMO_PROMPTS } from '../../src/app/demo-extras';
 import { prerenderSite } from '../../src/entry-server';
 import { LINK_HOSTS } from '../../scripts/verify-dist.mjs';
 import { ALLOWED_LINK_HOSTS } from '../../src/site/config';
@@ -70,6 +72,34 @@ describe('the blog', () => {
     }
     // The newest first, as the list says it is.
     expect(POSTS.map((p) => p.published)).toEqual(POSTS.map((p) => p.published).sort().reverse());
+  });
+
+  it('puts every post under its topic, once', () => {
+    const page = files.get('blog/index.html')!;
+    const sections = page.split('<section aria-labelledby="topic-').slice(1);
+    expect(sections.map((s) => s.slice(0, s.indexOf('"')))).toEqual(TOPICS.map((t) => t.id));
+    for (const [at, topic] of TOPICS.entries()) {
+      const own = POSTS.filter((p) => p.topic === topic.id);
+      expect(own.length, topic.name).toBeGreaterThan(1);
+      const cards = [...sections[at]!.split('</section>')[0]!.matchAll(/<a href="(\/blog\/[^"]+\/)"/g)].map((m) => m[1]);
+      expect(cards, topic.name).toEqual(own.map((p) => postPath(p.slug)));
+    }
+  });
+
+  it('says no other numbers about the sample library than it has', () => {
+    const said = (slug: string, words: RegExp) => expect(readFileSync(join(texts, `${slug}.md`), 'utf8'), slug).toMatch(words);
+    expect(DEMO_CONVERSATIONS).toHaveLength(28);
+    expect(DEMO_PROMPTS).toHaveLength(3);
+    said('ai-chats-as-art', /has 28 chats/);
+    said('prompt-library-for-every-ai', /has three prompts/);
+  });
+
+  it('suggests a post on the same topic first', () => {
+    for (const { slug, topic } of POSTS) {
+      const next = pageOf(slug).split('id="more-posts"')[1]!.match(/href="\/blog\/([^"/]+)\/"/)![1];
+      expect(next).not.toBe(slug);
+      expect(POSTS.find((p) => p.slug === next)!.topic, slug).toBe(topic);
+    }
   });
 });
 

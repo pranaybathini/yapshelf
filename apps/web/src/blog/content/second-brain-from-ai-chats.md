@@ -34,6 +34,4 @@ After that you can start a fresh chat and ask what you decided about storage in 
 
 YapShelf has no account and no server so it cannot sync your library to your phone. It is made for Chrome on a computer because that is where these chats happen and it is also why there is so little to set up. I wrote more about that in [the easiest second brain is a Chrome extension](/blog/second-brain-chrome-extension/).
 
-If most of your thinking already happens in AI chats then you may not need to build a second brain at all. You have been writing it for a while and it only needs a shelf.
-
-You can [try the demo](/app/) in your browser before you install anything.
+If most of your thinking already happens in AI chats then a good part of your second brain is written. You can [look around in the demo](/app/) before you install anything.

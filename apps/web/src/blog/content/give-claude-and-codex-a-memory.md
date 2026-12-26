@@ -64,4 +64,4 @@ If you would rather have a connector that only reads, add `--read-only` to the e
 
 The connector itself sends nothing. The AI app you connect does read what it asks for and that becomes part of your chat with it and goes to the company behind the app. Connect the apps you would trust with those chats.
 
-To see what a library looks like first, open the [web version with sample chats](/app/).
+The [security page](/security/) says what an AI app can do with your library and what it can never do.

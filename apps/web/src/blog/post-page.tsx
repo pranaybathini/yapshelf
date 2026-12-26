@@ -41,8 +41,8 @@ function PostPage({ post, source }: { post: Post; source: string }) {
       </article>
       <section className="section section--tint" aria-labelledby="more-posts">
         <div className="container">
-          <h2 id="more-posts">More from the blog</h2>
-          <PostList limit={3} without={post.slug} level={3} />
+          <h2 id="more-posts">Read next</h2>
+          <PostList limit={3} without={post.slug} near={post.topic} level={3} />
           <p className="more">
             <a className="button button--small" href="/blog/">
               All posts
