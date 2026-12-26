@@ -9,7 +9,7 @@ observation. Record failures before retesting. Record automated results separate
 | Test run | Record before starting |
 | --- | --- |
 | Candidate | 0.1.0 working tree based on `3c56de3`. Replace with release commit when selected. |
-| Chrome ZIP SHA-256 | `7a473e26ab43f0706862e8ad551c8ca6d41d3747474da460c0d4a90882f3e889` |
+| Chrome ZIP SHA-256 | `35af9198a776dbbfb3f5de2db627e245a387f3784ed546b1b1b2f099c15a1a50` |
 | Tester, date, OS, Chrome version | Pending |
 | Device B, file service and MCP client versions | Pending |
 

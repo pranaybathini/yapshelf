@@ -7,9 +7,9 @@ submitting is the owner's decision. Keep it in step with the manifest
 
 ## Store listing
 
-**Name** (from the manifest): YapShelf: save and organize your AI chats
+**Name** (from the manifest): YapShelf: a second brain from your AI chats
 
-**Summary** (132 of 132 characters):
+**Summary** (also from the manifest, 132 of 132 characters):
 
 A second brain from your AI chats. Save ChatGPT, Claude, Gemini and more on your computer, see how they connect and find them again.
 

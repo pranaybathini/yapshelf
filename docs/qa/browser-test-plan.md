@@ -45,7 +45,7 @@ Expected: both suites pass (`apps/extension/e2e`, `apps/web/e2e`).
 
 0.4 *(manual)* Load the extension: `chrome://extensions` → Developer mode on → Load unpacked →
 `apps/extension/.output/chrome-mv3`. Pin YapShelf.
-Expected: the card shows "YapShelf: save and organize your AI chats", version 0.1.0, no errors.
+Expected: the card shows "YapShelf: a second brain from your AI chats", version 0.1.0, no errors.
 Compare site access against the [eight supported hosts](../permissions.md#host-access).
 
 0.5 *(manual)* Open `apps/extension/.output/chrome-mv3/manifest.json`.

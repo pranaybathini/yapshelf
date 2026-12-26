@@ -13,10 +13,10 @@ export default defineConfig({
     },
   },
   manifest: ({ browser }) => ({
-    name: 'YapShelf: save and organize your AI chats',
+    name: 'YapShelf: a second brain from your AI chats',
     short_name: 'YapShelf',
     description:
-      'Save AI chats locally, find them later and reuse prompts across ChatGPT, Claude, Gemini, Grok, DeepSeek, Perplexity and Copilot.',
+      'A second brain from your AI chats. Save ChatGPT, Claude, Gemini and more on your computer, see how they connect and find them again.',
     ...(browser === 'firefox' ? {} : { minimum_chrome_version: '120' }),
     // unlimitedStorage keeps the browser from clearing the library when the disk runs low.
     permissions: ['contextMenus', 'storage', 'unlimitedStorage'],
