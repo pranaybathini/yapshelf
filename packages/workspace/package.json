@@ -27,7 +27,7 @@
     "@yapshelf/core": "workspace:*",
     "@yapshelf/ui": "workspace:*",
     "dexie": "^4.4.7",
-    "lucide-react": "^1.91.0"
+    "lucide-react": "^1.96.0"
   },
   "peerDependencies": {
     "react": "^19.3.1",
