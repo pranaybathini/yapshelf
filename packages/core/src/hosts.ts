@@ -6,7 +6,7 @@ export const manualSites = {
   grok: { hosts: ['grok.com'], path: /^\/c\/([\w-]{1,180})\/?$/ },
   deepseek: { hosts: ['chat.deepseek.com'], path: /^\/a\/chat\/s\/([\w-]{1,180})\/?$/ },
   perplexity: { hosts: ['www.perplexity.ai'], path: /^\/(?:search|session)\/([\w.-]{1,180})\/?$/ },
-  copilot: { hosts: ['copilot.microsoft.com', 'copilot.com'], path: /^\/chats\/([\w-]{1,180})\/?$/ },
+  copilot: { hosts: ['copilot.microsoft.com', 'copilot.com'], path: /^\/(?:chats|chat\/conversation)\/([\w-]{1,180})\/?$/ },
 } as const satisfies Record<string, { hosts: readonly string[]; path: RegExp }>;
 export type ManualSite = keyof typeof manualSites;
 const sites = Object.keys(manualSites) as ManualSite[];

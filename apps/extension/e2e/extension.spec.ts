@@ -436,11 +436,16 @@ test('opt-in automatic capture saves the visible tab and links an offline answer
   await expect(library.getByRole('heading',{level:1,name:'Counting words in Python'})).toBeVisible();
 });
 
+// The layout of copilot.com for people who are signed in.
+const COPILOT_ASKED = '<div data-testid="chatQuestion"><h5>You said:</h5><div class="fai-UserMessage__message">Plant?</div></div>';
+const COPILOT_REPLIED = '<div data-testid="copilot-message-div"><h6>Copilot said:</h6><div class="fai-CopilotMessage__content"><div data-testid="markdown-reply">Grow peas</div></div><button data-testid="CopyButtonTestId">Copy</button></div>';
+
 for(const [site,url,markup] of [
   ['Grok','https://grok.com/c/garden-123','<div data-testid="user-message">Plant?</div><div data-testid="assistant-message">Grow peas</div>'],
   ['DeepSeek','https://chat.deepseek.com/a/chat/s/garden-123','<div class="ds-message"><div class="ds-collapsible-text">Plant?</div></div><div class="ds-message"><div class="ds-markdown">Grow peas</div></div>'],
   ['Perplexity','https://www.perplexity.ai/search/garden-123','<h1 class="group/query">Plant?</h1><div class="prose text-pretty">Grow peas</div>'],
   ['Copilot','https://copilot.microsoft.com/chats/garden-123','<div data-content="user">Plant?</div><div data-content="assistant">Grow peas</div>'],
+  ['Copilot (signed in)','https://copilot.com/chat/conversation/garden-123',COPILOT_ASKED + COPILOT_REPLIED],
 ] as const){
   test(site+' saves a loaded conversation and warns about coverage',async({context,worker,extensionId,openLibrary})=>{
     const image = '<img alt="Seed diagram" src="data:image/png;base64,' + PNG.toString('base64') + '">';
@@ -449,7 +454,7 @@ for(const [site,url,markup] of [
     const popup=await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
     await popup.getByTestId('save-button').click();
-    await expect(popup.getByText('Experimental '+site+' capture',{exact:false})).toBeVisible();
+    await expect(popup.getByText('Experimental '+site.split(' (')[0]+' capture',{exact:false})).toBeVisible();
     const library=await openLibrary();
     await openSection(library,'Library');
     await library.getByRole('option',{name:/Vegetable plot/}).click();
@@ -468,6 +473,7 @@ for (const [site, url, question, reply] of [
   ['DeepSeek', 'https://chat.deepseek.com/a/chat/s/garden-123', '<div class="ds-message"><div class="ds-collapsible-text">Plant?</div></div>', '<div class="ds-message"><div class="ds-markdown">Grow peas</div></div>'],
   ['Perplexity', 'https://www.perplexity.ai/search/garden-123', '<h1 class="group/query">Plant?</h1>', '<div class="prose text-pretty">Grow peas</div>'],
   ['Copilot', 'https://copilot.microsoft.com/chats/garden-123', '<div data-content="user">Plant?</div>', '<div data-content="assistant">Grow peas</div>'],
+  ['Copilot (signed in)', 'https://copilot.com/chat/conversation/garden-123', COPILOT_ASKED, COPILOT_REPLIED],
 ] as const) {
   test(`${site} chats are saved on their own once automatic saving is on`, async ({ context, worker, openLibrary }) => {
     const library = await openLibrary();

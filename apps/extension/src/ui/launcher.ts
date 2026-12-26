@@ -19,7 +19,8 @@ const selectors = [
   '[contenteditable="true"][role="textbox"]',
 ].join(',');
 const settle = () => new Promise((done) => setTimeout(done, 30));
-const read = (el: HTMLElement) => (el instanceof HTMLTextAreaElement ? el.value : el.innerText);
+// Copilot puts invisible characters behind a slash.
+const read = (el: HTMLElement) => (el instanceof HTMLTextAreaElement ? el.value : el.innerText).replace(/\u200b|\u200c|\u2060|\ufeff/g, '');
 
 export function installLauncher() {
   let enabled = true;

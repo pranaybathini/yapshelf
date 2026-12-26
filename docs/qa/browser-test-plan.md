@@ -576,7 +576,7 @@ the second chat has its own ID and no unrelated sidebar text, hidden reasoning o
 | Grok | grok.com/c/… | Experimental manual capture |
 | DeepSeek | chat.deepseek.com/a/chat/s/… | Experimental manual capture |
 | Perplexity | www.perplexity.ai/search/… | Experimental manual capture |
-| Microsoft Copilot | copilot.microsoft.com/chats/… | Experimental manual capture |
+| Microsoft Copilot | copilot.microsoft.com/chats/… and copilot.com/chat/conversation/… | Experimental manual capture |
 
 Every experimental save should warn that only loaded turns were captured. Check formatting,
 repeated replies and whether the source jump returns to the right occurrence. These adapters

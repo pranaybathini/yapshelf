@@ -11,6 +11,8 @@ into a memory you can work from.
 
 ### Added
 
+- Saving, automatic saving, highlights and the `/` menu work on the Copilot pages you get when you are signed in
+  (`copilot.com/chat/conversation/…`), with the pictures Copilot makes.
 - The website has a blog with twenty posts that show what each part of YapShelf is for.
 - **Notes** page: a full-size editor that saves as you write, with links to chats, notes and diagrams. Type `[[` to
   add one. The notes about a chat are listed beside it.

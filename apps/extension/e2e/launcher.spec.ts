@@ -37,9 +37,20 @@ test('slash opens a private prompt picker and inserts without submitting', async
         });
       </script>`,
     ],
+    // Puts invisible characters behind the slash for a menu of its own.
+    [
+      'https://copilot.com/home',
+      `<div contenteditable="true" role="textbox"><p><br></p></div><script>
+        const box = document.querySelector('div');
+        box.addEventListener('beforeinput', (e) => {
+          if (e.data !== '/') return;
+          e.preventDefault(); box.firstChild.textContent += '/\\u200b\\u200c'; getSelection().selectAllChildren(box.firstChild); getSelection().collapseToEnd();
+        });
+      </script>`,
+    ],
   ] as const) {
     const chat = await context.newPage();
-    await chat.route(url, (r) => r.fulfill({ contentType: 'text/html', body: html }));
+    await chat.route(url, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
     await chat.goto(url);
     const editor = chat.locator('textarea,[contenteditable="true"]');
     await editor.click();
@@ -72,7 +83,7 @@ test('slash opens a private prompt picker and inserts without submitting', async
     await expect(page.getByText(`Used ${++used}×`)).toBeVisible();
     await chat.close();
   }
-  expect(used).toBe(5);
+  expect(used).toBe(6);
 });
 
 test('the prompt picker keeps the keyboard on sites that want it back', async ({ openLibrary, context }) => {

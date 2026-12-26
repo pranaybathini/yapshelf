@@ -9,6 +9,13 @@ import { captureLoaded } from '../../src/adapters/capture-loaded';
 import { findMessageElement } from '../../src/adapters/locate';
 import { autoSaveWatcher } from '../../src/adapters/auto-save';
 
+/** A question and a reply as the signed-in pages of copilot.com have them. */
+const asked = (html: string) =>
+  `<div data-testid="chatQuestion"><div role="article" class="fai-UserMessage"><h5 class="fai-UserMessage__accessibleHeading">You said:</h5><button aria-label="More actions"></button><div class="fai-UserMessage__topContent"></div><div class="fai-UserMessage__message"><div data-testid="chatOutput">${html}</div></div></div></div>`;
+const TOOLS = '<div role="toolbar" class="fai-CopilotMessage__actions"><button aria-label="Copy Response" data-testid="CopyButtonTestId"></button><button>Like</button></div>';
+const replied = (html: string, after = '', tools = TOOLS) =>
+  `<div data-testid="copilot-message-div"><div role="article" class="fai-CopilotMessage"><h6 class="fai-CopilotMessage__accessibleHeading">Copilot said:</h6><div class="fai-CopilotMessage__content"><div data-testid="chat-response-message"></div><div data-testid="loading-message"><div data-testid="markdown-reply">${html}</div>${after}</div></div>${tools}</div></div>`;
+
 const examples = [
   [
     'grok',
@@ -34,6 +41,7 @@ const examples = [
     '<div data-content="user">Plan?</div>',
     '<div data-content="assistant">Grow peas<button>Copy</button></div>',
   ],
+  ['copilot', 'copilot.com/chat/conversation', asked('Plan?'), replied('<p>Grow peas</p>')],
 ] as const;
 it('knows both Copilot addresses, and treats a chat as the same one on either', () => {
   for (const host of ['copilot.microsoft.com', 'copilot.com']) {
@@ -43,6 +51,34 @@ it('knows both Copilot addresses, and treats a chat as the same one on either', 
     expect(SUPPORTED_MATCHES).toContain(`https://${host}/*`);
   }
   expect(providerForUrl(new URL('https://copilot.com.example.org/chats/garden-123'))).toBeUndefined();
+});
+it('knows the address of a chat on copilot.com when you are signed in', () => {
+  const id = 'ba1e0322-7c09-4250-8d51-a3e86a4ad927';
+  expect(manualConversation(new URL(`https://copilot.com/chat/conversation/${id}?auth=1`))).toEqual({ provider: 'copilot', sourceId: id });
+  for (const path of ['/home', '/chat', '/chat/conversation', '/chat/conversation/', '/chat/garden-123']) expect(manualConversation(new URL('https://copilot.com' + path)), path).toBeUndefined();
+});
+it('reads the signed-in Copilot layout with its headings, tables and the pictures it made, without names and buttons', async () => {
+  const made = '<div id="designer-host-1"><div role="presentation"><div><button role="button"><img aria-hidden="true" alt="Generated image" src="data:image/png;base64,iVBORw0KGgo="></button><div role="status"></div><button>Edit</button></div></div></div>';
+  const row = (n: number, html: string) => `<div data-virtualizer-index="${n}">${html}</div>`;
+  const document = new DOMParser().parseFromString(
+    `<title>Draw a lighthouse</title><main><div role="feed">${row(0, asked('Draw a lighthouse') + replied('<p><strong>Here it is.</strong></p>', made))}` +
+      `${row(1, asked('Two titles?') + replied('<h3>Titles</h3><table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Elias</td></tr></tbody></table>'))}</div></main>`,
+    'text/html',
+  );
+  const { conversation } = await captureLoaded({ url: new URL('https://copilot.com/chat/conversation/garden-123'), document, now: () => 123, fetch: vi.fn() });
+  expect(conversation.title).toBe('Draw a lighthouse');
+  expect(conversation.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+  const [first, picture, second, table] = conversation.messages.map((m) => m.content);
+  expect([first, second]).toEqual(['Draw a lighthouse', 'Two titles?']);
+  expect(picture).toMatch(/^\*\*Here it is\.\*\*\s+!\[Generated image\]\(https:\/\/local\.yapshelf\.invalid\/[\w-]+\)$/);
+  expect(table).toMatch(/^### Titles\s+\| Name \|\n\| --- \|\n\| Elias \|$/);
+  expect(displayedPictures(document, imageLinks(conversation.messages), 0)).toHaveLength(1);
+});
+it('waits for a Copilot reply that has no buttons below it yet', async () => {
+  const page = (html: string) => ({ url: new URL('https://copilot.com/chat/conversation/garden-123'), document: new DOMParser().parseFromString(`<main>${html}</main>`, 'text/html'), now: () => 123, fetch: vi.fn() });
+  await expect(captureLoaded(page(asked('Plan?') + replied('<p>Grow</p>', '', '')))).rejects.toMatchObject({ code: 'still-writing' });
+  // An earlier reply that was stopped does not hold up the ones after it.
+  await expect(captureLoaded(page(asked('Plan?') + replied('<p>Grow</p>', '', '') + asked('And?') + replied('<p>Peas</p>')))).resolves.toBeTruthy();
 });
 it('knows both kinds of Perplexity chat address', () => {
   for (const path of ['search', 'session']) {

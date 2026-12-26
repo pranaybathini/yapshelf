@@ -14,6 +14,8 @@ const EXCLUDED =
 function prune(copy: Element) {
   // Gemini marks the visible lines of a question aria-hidden and repeats them in a hidden label.
   copy.querySelectorAll('.query-text-line[aria-hidden]').forEach((line) => line.removeAttribute('aria-hidden'));
+  // Copilot marks the pictures it made aria-hidden, because the button around them has the name.
+  copy.querySelectorAll('[id^="designer-host"] img[aria-hidden]').forEach((img) => img.removeAttribute('aria-hidden'));
   copy.querySelectorAll(EXCLUDED).forEach((child) => child.remove());
 }
 
@@ -31,6 +33,8 @@ interface TurnSelectors {
   /** Every block of a reply that is split by step labels and tools. Only these are read. */
   replyParts?: string;
   stop?: string;
+  /** What a reply has once it is complete, on layouts that add it only then. */
+  finished?: { reply: string; has: string };
   suffix?: string;
 }
 
@@ -63,8 +67,12 @@ const rules: Record<ManualSite, TurnSelectors> = {
     suffix: 'Perplexity AI',
   },
   copilot: {
-    user: '[data-content="user"], [data-content="user-message"], [data-testid="user-message"]',
-    reply: '[data-content="assistant"], [data-content="ai-message"], [data-testid="response-message"]',
+    // The last one of each is the layout of copilot.com for people who are signed in.
+    user: '[data-content="user"], [data-content="user-message"], [data-testid="user-message"], [data-testid="chatQuestion"]',
+    questionBody: '.fai-UserMessage__message',
+    reply: '[data-content="assistant"], [data-content="ai-message"], [data-testid="response-message"], [data-testid="copilot-message-div"]',
+    replyBody: '.fai-CopilotMessage__content',
+    finished: { reply: '[data-testid="copilot-message-div"]', has: '[data-testid="CopyButtonTestId"]' },
     stop: '[data-testid="stop-response"]',
     suffix: 'Microsoft Copilot',
   },
@@ -133,7 +141,10 @@ export function manualAdapter(provider: ManualSite): ProviderAdapter {
     },
     title: (ctx) => title(ctx.document),
     assertReady({ document }) {
-      if (document.querySelector(stop)) throw new CaptureError('Wait for ' + name + ' to finish replying.', 'still-writing');
+      const { finished } = config;
+      const last = finished && Array.from(document.querySelectorAll(finished.reply)).at(-1);
+      const unfinished = last && !last.querySelector(finished.has);
+      if (unfinished || document.querySelector(stop)) throw new CaptureError('Wait for ' + name + ' to finish replying.', 'still-writing');
     },
     strategies: [
       {
