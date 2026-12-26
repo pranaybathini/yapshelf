@@ -3,6 +3,7 @@ import type { SearchIndex } from './search-adapter';
 import type { Repository } from '@yapshelf/core/db';
 import type { Activity, ConversationMeta, Prompt, SmartFolder, KnowledgeItem, MemoryRevision, Project, ProjectConversation } from '@yapshelf/core/model';
 import type { Conversation } from '@yapshelf/core/schema';
+import type { Sketch } from '@yapshelf/core/sketches';
 import { LibraryView, type LibrarySnapshot } from '@yapshelf/core/snapshot';
 
 export interface LibraryState {
@@ -26,10 +27,12 @@ export interface LibraryState {
   folders: SmartFolder[];
   /** The prompt library, most recently changed first. */
   prompts: Prompt[];
+  /** The diagrams you drew, most recently changed first. */
+  sketches: Sketch[];
 }
 
-type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity' | 'meta' | 'folders' | 'prompts';
-const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity', 'meta', 'folders', 'prompts'];
+type Slice = 'conversations' | 'projects' | 'projectConversations' | 'items' | 'memoryRevisions' | 'activity' | 'meta' | 'folders' | 'prompts' | 'sketches';
+const SLICES: Slice[] = ['conversations', 'projects', 'projectConversations', 'items', 'memoryRevisions', 'activity', 'meta', 'folders', 'prompts', 'sketches'];
 export const ACTIVITY_LIMIT = 60;
 
 export function conversationTime(c: Conversation): number {
@@ -50,6 +53,7 @@ function emptyState(): LibraryState {
     meta: new Map(),
     folders: [],
     prompts: [],
+    sketches: [],
   };
 }
 
@@ -76,6 +80,7 @@ export function snapshotOf(state: LibraryState): LibrarySnapshot {
     meta: [...state.meta.values()],
     folders: state.folders,
     prompts: state.prompts,
+    sketches: state.sketches,
   };
 }
 
@@ -113,6 +118,7 @@ export class LibraryStore {
       meta: () => this.repo.allMeta(),
       folders: () => this.repo.listFolders(),
       prompts: () => this.repo.listPrompts(),
+      sketches: () => this.repo.listSketches(),
     };
     this.subs = SLICES.map((slice) =>
       liveQuery(queries[slice]).subscribe({
@@ -170,6 +176,9 @@ export class LibraryStore {
         break;
       case 'prompts':
         next.prompts = rows as Prompt[];
+        break;
+      case 'sketches':
+        next.sketches = rows as Sketch[];
         break;
       case 'folders':
         next.folders = rows as SmartFolder[];

@@ -1,10 +1,11 @@
 import { overlaps } from '@yapshelf/core/discovery';
 import { textStats } from '@yapshelf/core/stats';
-import { Button, Input, Select } from '@yapshelf/ui';
+import { Button, Select } from '@yapshelf/ui';
 import { useMemo, useState } from 'react';
 import { useActions, useLibrary } from '../context';
 import { href, tools, type Route } from '../router';
 import { Branches, Collections } from './StudioEditors';
+import { Timeline } from './timeline/Timeline';
 import { providerLabel } from '../format';
 
 export type StudioRoute = Extract<Route, { name: 'studio' }>;
@@ -31,106 +32,6 @@ export function Studio({ route }: { route: StudioRoute }) {
         <Duplicates />
       )}
     </div>
-  );
-}
-
-function Timeline() {
-  const lib = useLibrary();
-  const [text, setText] = useState('');
-  const [kind, setKind] = useState('');
-  const [project, setProject] = useState('');
-  const events = useMemo(() => {
-    const ids = new Set(lib.projectConversations.filter((l) => l.projectId === project).map((l) => l.conversationId));
-    return [
-      ...lib.conversations
-        .filter((c) => !project || ids.has(c.id))
-        .map((c) => ({
-          at: c.createdAt ?? c.savedAt,
-          title: c.title,
-          body: c.messages[0]?.content ?? '',
-          kind: 'Conversation',
-          url: href({ name: 'conversations', id: c.id }),
-        })),
-      ...lib.items
-        .filter((i) => i.review === 'approved' && (!project || i.projectId === project || ids.has(i.conversationId ?? '')))
-        .map((i) => ({
-          at: i.createdAt,
-          title: i.title,
-          body: i.content,
-          kind: i.type === 'decision' ? 'Decision' : 'Knowledge',
-          url: href({ name: 'knowledge', id: i.id }),
-        })),
-      ...lib.memoryRevisions
-        .filter((r) => !project || r.projectId === project)
-        .map((r) => ({
-          at: r.createdAt,
-          title: lib.projects.find((p) => p.id === r.projectId)?.name ?? 'Project memory',
-          body: r.content,
-          kind: 'Memory',
-          url: href({ name: 'project', id: r.projectId, tab: 'memory' }),
-        })),
-      ...(project
-        ? []
-        : lib.prompts.map((p) => ({
-            at: p.createdAt,
-            title: p.title,
-            kind: 'Prompt',
-            body: p.body,
-            url: href({ name: 'prompts', id: p.id }),
-          }))),
-    ].sort((a, b) => b.at - a.at);
-  }, [lib, project]);
-  const rows = events.filter(
-    (r) => (!kind || r.kind === kind) && (r.title + ' ' + r.body).toLowerCase().includes(text.toLowerCase()),
-  );
-  const [limit, setLimit] = useState(60);
-  const month = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  return (
-    <>
-      <div className="ys-button-row">
-        <Input
-          label="Filter timeline"
-          hideLabel
-          placeholder="Filter timeline"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <Select
-          label="Event type"
-          hideLabel
-          value={kind}
-          onChange={(e) => setKind(e.target.value)}
-          options={['', 'Conversation', 'Knowledge', 'Decision', 'Memory', 'Prompt'].map((value) => ({
-            value,
-            label: value || 'All events',
-          }))}
-        />
-        <Select
-          label="Timeline project"
-          hideLabel
-          value={project}
-          onChange={(e) => setProject(e.target.value)}
-          options={[{ label: 'All projects', value: '' }, ...lib.projects.map((p) => ({ value: p.id, label: p.name }))]}
-        />
-      </div>
-      {!rows.length && <p>No matching events. Save a conversation or adjust the filters.</p>}
-      <div className="ys-chronicle">
-        {rows.slice(0, limit).map((r, i) => (
-          <div key={i}>
-            {(!i || month(rows[i - 1]!.at) !== month(r.at)) && <h2>{month(r.at)}</h2>}
-            <a href={r.url}>
-              <time>{new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time>
-              <div>
-                <small>{r.kind}</small>
-                <strong>{r.title}</strong>
-                <span>{r.body.slice(0, 150)}</span>
-              </div>
-            </a>
-          </div>
-        ))}
-      </div>
-      {rows.length > limit && <Button onClick={() => setLimit(limit + 60)}>Show more</Button>}
-    </>
   );
 }
 

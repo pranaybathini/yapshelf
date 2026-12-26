@@ -48,7 +48,7 @@ const HANDWRITTEN: Conversation[] = [
     ['user', 'How should folder sync handle a conversation edited on two machines?'],
     [
       'assistant',
-      'Use **last writer wins per conversation**, keyed by `updatedAt`, and keep the losing copy in an `inbox/conflicts` folder so nothing is lost.\n\n```ts\nconst winner = a.updatedAt >= b.updatedAt ? a : b;\n```',
+      'Use **last writer wins per conversation**, keyed by `updatedAt` and keep the losing copy in an `inbox/conflicts` folder so nothing is lost.\n\n```ts\nconst winner = a.updatedAt >= b.updatedAt ? a : b;\n```',
     ],
     ['user', 'Open question: should deletions sync too?'],
     ['assistant', 'Only as tombstones that expire after 30 days. Otherwise a stale machine resurrects deleted items.'],

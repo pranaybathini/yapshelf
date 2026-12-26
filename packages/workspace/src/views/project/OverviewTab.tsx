@@ -1,3 +1,5 @@
+import { LocalSummary } from '../../components/LocalSummary';
+import { recap } from '@yapshelf/core/knowledge/answers';
 import {Handoff} from '../../components/Handoff';
 import {relevantDecisions} from '@yapshelf/core/discovery';
 import {snapshotOf} from '../../data/store';
@@ -43,6 +45,14 @@ export function OverviewTab({ project }: { project: Project }) {
           <dd>{formatNumber(waiting)}</dd>
         </div>
       </dl>
+      {conversations.length > 0 && <details className="ys-stack">
+        <summary>Project recap · up to five recent chats</summary>
+        {conversations.slice(0,5).map(c => <div key={c.id}>
+          <a href={href({name:'conversations',id:c.id})}>{c.title}</a>
+          <p>{recap(c).at(-1)?.text}</p>
+        </div>)}
+        <LocalSummary key={project.id} chats={conversations.slice(0,5)}/>
+      </details>}
       <Handoff projectId={project.id}/>
 
       <div className="ys-two-col">

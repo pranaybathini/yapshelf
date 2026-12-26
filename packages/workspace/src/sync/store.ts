@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { AiChange } from '@yapshelf/core/ai-changes';
 import type { SyncDirectoryHandle } from './folder';
 
 /**
@@ -27,6 +28,10 @@ export interface FolderSyncState {
   lastSyncedAt?: number;
   /** MCP items merged on the last sync. */
   inboxApplied?: number;
+  /** What AI apps arranged, newest first, with what takes it back. */
+  changes?: AiChange[];
+  /** The files in the picture folder that belong to this library. Others are never taken away. */
+  pictures?: string[];
   /** A problem from the last sync, in plain words. */
   error?: string;
 }
@@ -48,7 +53,9 @@ function cleanState(raw: unknown): FolderSyncState {
   return {
     appliedInbox: Array.isArray(s.appliedInbox) ? s.appliedInbox.filter((x): x is string => typeof x === 'string') : [],
     lastSyncedAt: typeof s.lastSyncedAt === 'number' ? s.lastSyncedAt : undefined,
+    pictures: Array.isArray(s.pictures) ? s.pictures.filter((x): x is string => typeof x === 'string') : undefined,
     inboxApplied: typeof s.inboxApplied === 'number' ? s.inboxApplied : undefined,
+    changes: Array.isArray(s.changes) ? s.changes : undefined,
     error: typeof s.error === 'string' ? s.error : undefined,
   };
 }

@@ -12,6 +12,22 @@ async function openConversation(title: string) {
 }
 
 describe('WorkspaceApp navigation', () => {
+  it('shows words and estimated tokens for prompts and answers in both reading modes', async () => {
+    const repo = newRepo();
+    await seedFixtures(repo);
+    await renderApp(makeBackend(repo), '#/conversations');
+    await openConversation(rustTitle);
+    for (const mode of ['Conversation', 'Clean']) {
+      fireEvent.click(screen.getByRole('button', { name: mode }));
+      for (const role of ['user', 'assistant']) {
+        const messages = document.querySelectorAll('.ys-message--' + role);
+        expect(messages.length).toBeGreaterThan(0);
+        for (const message of messages)
+          expect(message.querySelector('.ys-message__stats')?.textContent).toMatch(/\d+ words? · ≈ \d+ tokens?/);
+      }
+    }
+  });
+
   it('moves between sections from the sidebar and with the search shortcut', async () => {
     const repo = newRepo();
     await seedFixtures(repo);
@@ -122,6 +138,8 @@ describe('highlights', () => {
     await renderApp(makeBackend(repo), '#/conversations');
     await openConversation(rustTitle);
 
+    expect(screen.getByRole('tab', {name: /Contents/}).getAttribute('aria-selected')).toBe('true');
+    await user.click(screen.getByRole('tab', { name: /Highlights/ }));
     expect(await screen.findByRole('heading', { name: /Source text changed/ })).toBeTruthy();
     const [first] = screen.getAllByRole('button', { name: 'Highlight this message or the selected text' });
     await user.click(first!);

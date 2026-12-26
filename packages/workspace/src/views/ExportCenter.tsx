@@ -3,10 +3,11 @@ import { Button, Checkbox, Input, PageHeader, Select } from '@yapshelf/ui';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useBackend, useLibrary } from '../context';
+import { PROVIDERS, type Provider } from '@yapshelf/core/schema';
 import { conversationStats } from '@yapshelf/core/stats';
 import { changedSince, lastExportAt, noteExport } from '../data/export-state';
 import { noteBackup } from '../data/actions';
-import { formatDateTime, formatNumber, plural } from '../format';
+import { formatDateTime, formatNumber, plural, providerLabel } from '../format';
 import { conversationTime } from '../data/store';
 
 const PRESETS: { id: string; label: string; hint: string; formats: ExportFormat[] }[] = [
@@ -24,7 +25,13 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
   const backend = useBackend();
   const [scope, setScope] = useState<Scope>(ids?.length ? 'selected' : projectId ? 'project' : 'all');
   const [project, setProject] = useState(projectId ?? library.projects.find((p) => !p.archivedAt)?.id ?? '');
-  const [provider, setProvider] = useState<'chatgpt' | 'claude'>('chatgpt');
+  // Only the sources this library holds, in the usual order.
+  const providers = useMemo(() => {
+    const used = new Set(library.conversations.map((c) => c.provider));
+    return PROVIDERS.filter((p) => used.has(p));
+  }, [library.conversations]);
+  const [picked, setPicked] = useState<Provider>();
+  const provider = picked && providers.includes(picked) ? picked : providers[0];
   const [formats, setFormats] = useState<ExportFormat[]>(['md']);
   const [options, setOptions] = useState<ExportOptions>(DEFAULT_EXPORT_OPTIONS);
   const [name, setName] = useState('');
@@ -116,7 +123,7 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
           {scope === 'project' ? (
             <Select label="Project" value={project} onChange={(e) => setProject(e.currentTarget.value)} options={library.projects.map((p) => ({ value: p.id, label: p.name }))} />
           ) : scope === 'provider' ? (
-            <Select label="Provider" value={provider} onChange={(e) => setProvider(e.currentTarget.value as 'chatgpt' | 'claude')} options={[{ value: 'chatgpt', label: 'ChatGPT' }, { value: 'claude', label: 'Claude' }]} />
+            <Select label="Provider" value={provider} onChange={(e) => setPicked(e.currentTarget.value as Provider)} options={providers.map((p) => ({ value: p, label: providerLabel(p) }))} />
           ) : null}
         </div>
         <p className="ys-muted ys-small" role="status">
@@ -164,7 +171,7 @@ export function ExportCenter({ ids, projectId }: { ids?: string[]; projectId?: s
       <section className="ys-section" aria-labelledby="ex-vault">
         <h2 id="ex-vault" className="ys-section__title">Notes vault</h2>
         <p className="ys-muted ys-small">
-          For Obsidian, Logseq or Notion: one Markdown note per conversation with your tags, projects and private notes as properties, and a note per project. Uses the choices under Include.
+          For Obsidian, Logseq or Notion: one Markdown note per conversation with your tags, projects and private notes as properties and a note per project. Uses the choices under Include.
         </p>
         <Checkbox label="Link related conversations with [[links]]" checked={related} onChange={(e) => setRelated(e.currentTarget.checked)} />
         <div className="ys-button-row">

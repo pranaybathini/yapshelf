@@ -24,6 +24,8 @@ export interface Appearance {
   readFont: ReadFont;
   density: Density;
   sidebarCollapsed: boolean;
+  readerSidebarExpanded: boolean;
+  stackedPanel: boolean;
   contextPanel: boolean;
   readingMode: ReadingMode;
   codeStyle: CodeStyle;
@@ -38,6 +40,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   readFont: 'serif',
   density: 'comfortable',
   sidebarCollapsed: false,
+  readerSidebarExpanded: false,
+  stackedPanel: false,
   contextPanel: true,
   readingMode: 'conversation',
   codeStyle: 'soft',
@@ -65,6 +69,8 @@ export function parseAppearance(raw: unknown): Appearance {
     readFont: pick(o.readFont, READ_FONTS, d.readFont),
     density: pick(o.density, DENSITIES, d.density),
     sidebarCollapsed: typeof o.sidebarCollapsed === 'boolean' ? o.sidebarCollapsed : d.sidebarCollapsed,
+    readerSidebarExpanded: o.readerSidebarExpanded === true,
+    stackedPanel: o.stackedPanel === true,
     contextPanel: typeof o.contextPanel === 'boolean' ? o.contextPanel : d.contextPanel,
     readingMode: pick(o.readingMode, READING_MODES, d.readingMode),
     codeStyle: pick(o.codeStyle, CODE_STYLES, d.codeStyle),
@@ -175,3 +181,17 @@ export const THEME_LABELS: Record<ThemeChoice, string> = {
   midnight: 'Midnight',
   sepia: 'Sepia Reading',
 };
+
+const DEVICE_DARK = '(prefers-color-scheme: dark)';
+const onDeviceTheme = (changed: () => void) => {
+  const query = window.matchMedia(DEVICE_DARK);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+};
+
+/** True while the app is dark, by your choice or by the device. */
+export function useDark(): boolean {
+  const [{ theme }] = useAppearance();
+  const device = useSyncExternalStore(onDeviceTheme, () => window.matchMedia(DEVICE_DARK).matches, () => false);
+  return theme === 'system' ? device : theme === 'midnight';
+}

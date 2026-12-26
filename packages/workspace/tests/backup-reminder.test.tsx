@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backupDue, readReminderSettings, resetReminderSettings, SNOOZE_MS } from '../src/data/backup-reminder';
 import { LAST_BACKUP_KEY } from '../src/data/actions';
-import { go, makeBackend, newRepo, renderApp } from './helpers';
+import type { FolderSyncStatus } from '../src/backend';
+import { fakeFolderSync, go, makeBackend, newRepo, renderApp } from './helpers';
 
 const DAY = 86_400_000;
 const chats = (n: number, savedAt = 1_000) => Array.from({ length: n }, () => ({ savedAt }));
@@ -11,7 +12,7 @@ const base = { now: 100 * DAY, settings: { everyDays: 14 } };
 
 describe('backupDue', () => {
   it('stays quiet for a small library, a recent backup, and when turned off or snoozed', () => {
-    expect(backupDue({ ...base, conversations: chats(5), lastBackupAt: undefined })).toBeNull();
+    expect(backupDue({ ...base, conversations: chats(2), lastBackupAt: undefined })).toBeNull();
     expect(backupDue({ ...base, conversations: chats(20), lastBackupAt: 95 * DAY })).toBeNull();
     expect(backupDue({ ...base, conversations: chats(20), lastBackupAt: undefined, settings: { everyDays: 0 } })).toBeNull();
     expect(backupDue({ ...base, conversations: chats(20), lastBackupAt: undefined, settings: { everyDays: 14, snoozedUntil: 101 * DAY } })).toBeNull();
@@ -89,5 +90,58 @@ describe('the reminder on Home', () => {
     await screen.findByRole('heading', { name: 'Your library' });
     expect(screen.queryByRole('region', { name: 'Back up your library' })).toBeNull();
     expect(JSON.parse(localStorage.getItem('yapshelf.backupReminder')!)).toEqual({ everyDays: 0 });
+  });
+
+  const withFolder = (over: Partial<FolderSyncStatus> = {}) => {
+    const folderSync = fakeFolderSync();
+    const status = folderSync.status;
+    folderSync.status = async () => ({ ...(await status()), ...over });
+    return { capabilities: { captureTabs: true, folderSync: true }, platform: 'extension' as const, folderSync };
+  };
+
+  it('offers a folder first, since that copy outlives the extension', async () => {
+    const host = withFolder();
+    const user = userEvent.setup();
+    await renderApp(makeBackend(await libraryOf(3), host), '#/');
+    const notice = await screen.findByRole('region', { name: 'Back up your library' });
+    expect(notice.textContent).toMatch(/If you remove YapShelf, your browser deletes your library/);
+    await user.click(within(notice).getByRole('button', { name: 'Choose a folder' }));
+    expect(host.folderSync.calls).toEqual(['choose']);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Back up your library' })).toBeNull());
+  });
+
+  it('says when the browser no longer allows the folder, and asks again from a click', async () => {
+    const host = withFolder({ connected: true, folderName: 'YapShelf', needsPermission: true });
+    localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+    const user = userEvent.setup();
+    await renderApp(makeBackend(await libraryOf(3), host), '#/');
+    const notice = await screen.findByRole('region', { name: 'Back up your library' });
+    expect(notice.textContent).toMatch(/The copy in “YapShelf” has stopped updating/);
+    await user.click(within(notice).getByRole('button', { name: 'Allow the folder' }));
+    expect(host.folderSync.calls).toEqual(['sync']);
+  });
+
+  it('brings a library back from its folder on the first screen, and says what came back', async () => {
+    const host = withFolder();
+    const user = userEvent.setup();
+    await renderApp(makeBackend(newRepo(), host), '#/');
+    await user.click(await screen.findByRole('button', { name: 'Bring back my library' }));
+    expect(host.folderSync.calls).toEqual(['restore']);
+    expect(await screen.findByText('Brought back 90 chats and 12 pictures')).toBeTruthy();
+  });
+
+  it('shows why a library could not be brought back', async () => {
+    const host = withFolder();
+    host.folderSync.restore = async () => ({ connected: false, error: 'There is no YapShelf library in “Documents”.' });
+    const user = userEvent.setup();
+    await renderApp(makeBackend(newRepo(), host), '#/');
+    await user.click(await screen.findByRole('button', { name: 'Bring back my library' }));
+    expect((await screen.findByText('There is no YapShelf library in “Documents”.')).getAttribute('role')).toBe('alert');
+  });
+
+  it('does not offer a folder where the browser cannot write to one', async () => {
+    await renderApp(makeBackend(newRepo()), '#/');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Bring back my library' })).toBeNull();
   });
 });

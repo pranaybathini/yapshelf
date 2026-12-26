@@ -1,6 +1,7 @@
 import { Button, Dialog, Input } from '@yapshelf/ui';
 import { useState } from 'react';
-import { useActions } from '../context';
+import { suggestTags } from '@yapshelf/core/organize';
+import { useLibrary, useActions } from '../context';
 import { useKept } from '../data/kept';
 
 /** Adds tags to one or more conversations. Existing tags are offered as one-click chips. */
@@ -11,8 +12,16 @@ export function TagDialog({ ids, onClose, onDone }: { ids: string[] | undefined;
 function TagDialogBody({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone?: () => void }) {
   const actions = useActions();
   const kept = useKept();
+  const library = useLibrary();
+  const recommendations = suggestTags(
+    ids.map((id) => library.conversationsById.get(id)).filter((c) => c !== undefined),
+    kept.tags.map((t) => t.tag),
+  );
   const [text, setText] = useState('');
-  const typed = text.split(',').map((t) => t.trim()).filter(Boolean);
+  const typed = text
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
 
   const apply = async (tags: string[]) => {
     if (!tags.length) return;
@@ -48,8 +57,27 @@ function TagDialogBody({ ids, onClose, onDone }: { ids: string[]; onClose: () =>
           void apply(typed);
         }}
       >
-        <Input label="Tags" hint="Separate several with commas." placeholder="research, kafka" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <Input
+          label="Tags"
+          hint="Separate several with commas."
+          placeholder="research, kafka"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoFocus
+        />
       </form>
+      {recommendations.length > 0 && (
+        <div className="ys-stack">
+          <p className="ys-small ys-muted">Suggested from titles and opening questions</p>
+          <div className="ys-button-row">
+            {recommendations.map((tag) => (
+              <Button key={tag} size="sm" disabled={typed.includes(tag)} onClick={() => setText([...typed, tag].join(', '))}>
+                #{tag}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {kept.tags.length ? (
         <ul className="ys-terms" aria-label="Tags already in use">
           {kept.tags.slice(0, 20).map((t) => (

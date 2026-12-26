@@ -1,102 +1,11 @@
 import { Repository, YapShelfDB } from '@yapshelf/core/db';
-import { INBOX_FILE, LIBRARY_FILE, type LibraryFile } from '@yapshelf/core/inbox';
+import { INBOX_FILE, LIBRARY_FILE } from '@yapshelf/core/inbox';
 import { importFromJson } from '@yapshelf/core/import/files';
 import { claudeExport } from '@yapshelf/core/testing/data';
 import { describe, expect, it } from 'vitest';
-import {
-  browserDirectoryPicker,
-  FolderSync,
-  writeFileAtomically,
-  type SyncDirectoryHandle,
-  type SyncFileHandle,
-  type SyncPermission,
-} from '../src/sync/folder';
+import { browserDirectoryPicker, FolderSync, writeFileAtomically, type SyncDirectoryHandle } from '../src/sync/folder';
 import { dexieSyncStore, memorySyncStore, SyncSettingsDB } from '../src/sync/store';
-
-function domError(name: string): Error {
-  const e = new Error(name);
-  e.name = name;
-  return e;
-}
-
-/** An in-memory folder that behaves like a FileSystemDirectoryHandle. */
-class FakeDir implements SyncDirectoryHandle {
-  readonly kind = 'directory' as const;
-  files = new Map<string, string>();
-  writes: string[] = [];
-  permission: SyncPermission = 'granted';
-  grantOnRequest = true;
-  supportsMove = true;
-  failWrites = false;
-
-  constructor(readonly name = 'yapshelf-folder') {}
-
-  async queryPermission(): Promise<SyncPermission> {
-    return this.permission;
-  }
-
-  async requestPermission(): Promise<SyncPermission> {
-    if (this.grantOnRequest) this.permission = 'granted';
-    return this.permission;
-  }
-
-  async getFileHandle(name: string, options?: { create?: boolean }): Promise<SyncFileHandle> {
-    if (this.permission !== 'granted') throw domError('NotAllowedError');
-    if (!this.files.has(name)) {
-      if (!options?.create) throw domError('NotFoundError');
-      this.files.set(name, '');
-    }
-    const files = this.files;
-    const writes = this.writes;
-    const failing = () => this.failWrites;
-    let current = name;
-    const handle: SyncFileHandle = {
-      kind: 'file',
-      get name() {
-        return current;
-      },
-      async getFile() {
-        const text = files.get(current);
-        if (text === undefined) throw domError('NotFoundError');
-        return { text: async () => text };
-      },
-      async createWritable() {
-        let buffer = '';
-        return {
-          write: async (data: string) => {
-            if (failing()) throw domError('QuotaExceededError');
-            buffer += data;
-          },
-          close: async () => {
-            files.set(current, buffer);
-            writes.push(current);
-          },
-          abort: async () => {},
-        };
-      },
-    };
-    if (this.supportsMove) {
-      handle.move = async (newName: string) => {
-        files.set(newName, files.get(current) ?? '');
-        files.delete(current);
-        current = newName;
-      };
-    }
-    return handle;
-  }
-
-  async removeEntry(name: string): Promise<void> {
-    this.files.delete(name);
-  }
-
-  library(): LibraryFile {
-    return JSON.parse(this.files.get(LIBRARY_FILE)!) as LibraryFile;
-  }
-
-  inbox(entries: unknown[]): void {
-    this.files.set(INBOX_FILE, JSON.stringify({ format: 'yapshelf-inbox', version: 1, entries }));
-  }
-}
+import { domError, FakeDir } from './fake-folder';
 
 const ID_A = 'inbox-entry-aaaa';
 const ID_B = 'inbox-entry-bbbb';
@@ -164,6 +73,45 @@ describe('folder sync for MCP', () => {
     expect(dir.library().appliedInbox).toEqual([]);
   });
 
+  it('lists what an AI app arranged, newest first, and takes one back', async () => {
+    const { dir, repo, sync } = setup();
+    await repo.save(importFromJson(claudeExport, 1).conversations);
+    const [a, b] = (await repo.snapshot()).conversations.map((c) => c.id) as [string, string];
+    dir.inbox([
+      { id: ID_A, at: 1, op: 'link', client: 'claude-code', from: { kind: 'conversations', id: a }, to: { kind: 'conversations', id: b } },
+      { id: ID_B, at: 2, op: 'organize', conversationIds: [a], addTags: ['trips'] },
+    ]);
+    const { changes } = await sync.choose();
+    expect(changes!.map((c) => [c.id, c.client])).toEqual([[ID_B, undefined], [ID_A, 'claude-code']]);
+    // The next sync brings nothing new and forgets nothing.
+    expect((await sync.syncNow()).changes).toHaveLength(2);
+    const after = await sync.undo(ID_A);
+    expect(after.changes!.map((c) => c.id)).toEqual([ID_B]);
+    expect((await repo.getMeta(a))!.links ?? []).toEqual([]);
+    expect((await repo.getMeta(a))!.tags).toEqual(['trips']);
+  });
+
+  it('keeps a change in the list when it cannot be taken back', async () => {
+    const { dir, repo, sync } = setup();
+    await repo.save(importFromJson(claudeExport, 1).conversations);
+    dir.inbox([{ id: ID_A, at: 1, op: 'create_project', project: { name: 'Used' } }]);
+    await sync.choose();
+    await repo.assign((await repo.listProjects())[0]!.id, [(await repo.snapshot()).conversations[0]!.id]);
+    await expect(sync.undo(ID_A)).rejects.toThrow(/has something in it/);
+    expect((await sync.status()).changes).toHaveLength(1);
+  });
+
+  it('sees what an AI app asked for within seconds while the library is open', async () => {
+    const { dir, repo, sync } = setup();
+    await sync.choose();
+    const stop = sync.start({ inboxPollMs: 10, isVisible: () => true });
+    // The first look, when the library opens, is over.
+    await new Promise((r) => setTimeout(r, 60));
+    dir.inbox([{ id: ID_A, at: 1, op: 'create_project', project: { name: 'Quick' } }]);
+    await expect.poll(async () => (await repo.listProjects()).length, { timeout: 1_000 }).toBe(1);
+    stop();
+  });
+
   it('says so when the inbox file is not an inbox', async () => {
     const { dir, sync } = setup();
     dir.files.set(INBOX_FILE, JSON.stringify({ format: 'something-else', entries: [] }));
@@ -225,7 +173,7 @@ describe('folder sync for MCP', () => {
     const { dir, sync } = setup();
     await sync.choose();
     dir.failWrites = true;
-    expect((await sync.syncNow()).error).toBe('The disk is full, so the library file could not be written.');
+    expect((await sync.syncNow()).error).toBe('The disk is full so the library file could not be written.');
     const cancelled = new FolderSync({
       repo: new Repository(new YapShelfDB(`sync-${Math.random()}`)),
       store: memorySyncStore(),

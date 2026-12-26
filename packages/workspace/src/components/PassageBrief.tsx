@@ -102,7 +102,7 @@ export function BriefTray() {
           </Button>
         }
       >
-        <div className="ys-stack">
+        <div className="ys-stack ys-brief-fields">
           <Textarea
             label="Goal"
             rows={2}
@@ -125,11 +125,11 @@ export function BriefTray() {
               ...library.conversations.filter((c) => !chatIds.includes(c.id)).map((c) => ({ value: c.id, label: c.title })),
             ]}
           />
-          {chats.map((c) => (
-            <Button key={c.id} size="sm" onClick={() => setChats(chatIds.filter((id) => id !== c.id))}>
-              Remove {c.title}
-            </Button>
-          ))}
+          <BriefSelections
+            label="Selected conversations"
+            rows={chats}
+            remove={(key) => setChats(chatIds.filter((id) => id !== key))}
+          />
           <Select
             label="Add highlight or decision"
             value=""
@@ -139,11 +139,11 @@ export function BriefTray() {
               ...highlights.filter((i) => !itemIds.includes(i.id)).map((i) => ({ value: i.id, label: i.title })),
             ]}
           />
-          {selected.map((i) => (
-            <Button key={i.id} size="sm" onClick={() => setItems(itemIds.filter((id) => id !== i.id))}>
-              Remove {i.title}
-            </Button>
-          ))}
+          <BriefSelections
+            label="Selected highlights and decisions"
+            rows={selected}
+            remove={(key) => setItems(itemIds.filter((id) => id !== key))}
+          />
           {text && (
             <details>
               <summary>Preview · ≈ {textStats(text).tokens} tokens</summary>
@@ -174,5 +174,23 @@ export function BriefTray() {
         )}
       </Dialog>
     </>
+  );
+}
+
+function BriefSelections({ label, rows, remove }: {
+  label: string;
+  rows: { id: string; title: string }[];
+  remove: (id: string) => void;
+}) {
+  if (!rows.length) return null;
+  return (
+    <ul className="ys-brief-selections" aria-label={label}>
+      {rows.map(({ id, title }) => (
+        <li key={id}>
+          <span>{title}</span>
+          <IconButton size="sm" icon={<X />} label={`Remove ${title}`} tooltip={false} onClick={() => remove(id)} />
+        </li>
+      ))}
+    </ul>
   );
 }

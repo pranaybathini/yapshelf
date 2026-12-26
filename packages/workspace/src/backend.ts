@@ -1,3 +1,4 @@
+import type { AiChange } from '@yapshelf/core/ai-changes';
 import type { Repository } from '@yapshelf/core/db';
 import type { ImportResult } from '@yapshelf/core/import/files';
 import type { Conversation } from '@yapshelf/core/schema';
@@ -47,6 +48,11 @@ export interface WorkspaceBackend {
    */
   getImage?(conversationId: string, url: string): Promise<{ bytes: Uint8Array; type: string } | null>;
   /**
+   * Downloads the web pictures of a saved chat that are not stored yet and keeps them with it. Must be
+   * called straight from a click, because the browser may ask for access first; null when it was refused.
+   */
+  loadPictures?(conversation: Conversation): Promise<{ loaded: number; failed: number } | null>;
+  /**
    * A copy of the library saved just before its storage was upgraded (the upgrade cannot be undone,
    * so an older build could not open it), as the text of a YapShelf backup file; null when there is none.
    */
@@ -72,12 +78,26 @@ export interface WorkspaceBackend {
  * Mirrors the library to a folder the user picks, as `yapshelf-library.json`, and reads
  * `yapshelf-inbox.json` that the local MCP server writes. No network, no server.
  */
+/** What came back from the library that was already in a folder. */
+export interface RestoredFromFolder {
+  conversations: number;
+  pictures: number;
+  /** Chats that differ from the ones here. Both are kept; the other copy waits in Recovery. */
+  review: number;
+}
+
 export interface FolderSyncController {
   status(): Promise<FolderSyncStatus>;
-  /** Must be called from a click: asks the user to pick a folder. */
+  /** Must be called from a click: asks the user to pick a folder. A library in it is merged into this one first. */
   choose(): Promise<FolderSyncStatus>;
+  /** The same, for a folder that must have a library in it. Any other folder is left alone. */
+  restore(): Promise<FolderSyncStatus>;
   /** Must be called from a click when status says needsPermission. */
   syncNow(): Promise<FolderSyncStatus>;
+  /** Must be called from a click: opens a window of the system in the folder, so you see where it is. */
+  show?(): Promise<void>;
+  /** Takes back something an AI app arranged. Throws, in words for the person, when it no longer can. */
+  undo(changeId: string): Promise<FolderSyncStatus>;
   disconnect(): Promise<void>;
 }
 
@@ -89,5 +109,9 @@ export interface FolderSyncStatus {
   needsPermission?: boolean;
   /** Items that AI clients wrote through MCP and that were merged on the last sync. */
   inboxApplied?: number;
+  /** What AI apps arranged without waiting for you: links, tags, groups, projects, prompts and diagrams. Newest first. */
+  changes?: AiChange[];
+  /** Only in the answer to `choose` and `restore`, when there was something to bring back. */
+  restored?: RestoredFromFolder;
   error?: string;
 }

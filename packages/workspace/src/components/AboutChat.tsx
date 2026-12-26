@@ -1,9 +1,10 @@
 import { Button, Textarea } from '@yapshelf/ui';
 import { LIMITS_V2 } from '@yapshelf/core/model';
+import { notesAbout } from '@yapshelf/core/notes';
 import type { Conversation } from '@yapshelf/core/schema';
 import { X } from 'lucide-react';
-import { useState } from 'react';
-import { useActions } from '../context';
+import { useMemo, useState } from 'react';
+import { useActions, useLibrary } from '../context';
 import { useKept } from '../data/kept';
 import { href } from '../router';
 import { TagDialog } from './TagDialog';
@@ -20,6 +21,8 @@ export function AboutChat({ conversation: c }: { conversation: Conversation }) {
   const note = draft.over === saved && draft.id === c.id ? draft.text : saved;
   const setNote = (text: string) => setDraft({ over: saved, text, id: c.id });
 
+  const { items } = useLibrary();
+  const notes = useMemo(() => notesAbout(items, c.id), [items, c.id]);
   const tags = kept.tagsOf(c.id);
   const dirty = note !== saved;
   return (
@@ -62,6 +65,19 @@ export function AboutChat({ conversation: c }: { conversation: Conversation }) {
           </Button>
         ) : null}
       </div>
+      <h3 className="ys-section__title">Notes</h3>
+      {notes.length > 0 && (
+        <ul className="ys-about__notes">
+          {notes.map((n) => (
+            <li key={n.id}>
+              <a href={href({ name: 'notes', id: n.id })}>{n.title}</a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <a className="ys-button ys-button--secondary ys-button--sm" href={href({ name: 'notes', id: 'new', chat: c.id })}>
+        Write a note about this chat
+      </a>
       <TagDialog ids={adding ? [c.id] : undefined} onClose={() => setAdding(false)} />
     </section>
   );

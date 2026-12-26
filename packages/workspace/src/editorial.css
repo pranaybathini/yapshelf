@@ -412,14 +412,48 @@ a.ys-shelf__row:hover {
   width: 15px;
   height: 15px;
 }
-.ys-welcome__providers {
+.ys-welcome__back {
+  display: grid;
+  gap: var(--ys-space-2);
+  justify-items: center;
   margin-top: var(--ys-space-5);
   font-size: var(--ys-text-sm);
-  color: var(--ys-text-3);
-}
-.ys-welcome__providers strong {
   color: var(--ys-text-2);
-  font-weight: 560;
+}
+.ys-welcome__back p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ys-space-2) var(--ys-space-3);
+}
+.ys-sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-sites button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  font: 500 var(--ys-text-sm) var(--ys-font);
+  color: var(--ys-text);
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--ys-control-border);
+  border-radius: 8px;
+}
+.ys-sites button:hover {
+  background: var(--ys-accent-soft);
+}
+.ys-welcome .ys-sites {
+  justify-content: center;
+  margin-top: var(--ys-space-6);
 }
 .ys-welcome__steps {
   display: grid;
@@ -688,6 +722,14 @@ a.ys-shelf__row:hover {
   align-items: center;
   gap: var(--ys-space-2);
 }
+.ys-reader__bar-actions .ys-segmented {
+  margin: 0;
+}
+.ys-reader__bar-actions > .ys-button--sm {
+  height: 30px;
+  font-size: var(--ys-text-sm);
+  font-weight: 500;
+}
 .ys-segmented {
   display: inline-flex;
   padding: 2px;
@@ -720,7 +762,7 @@ a.ys-shelf__row:hover {
 }
 .ys-reader__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 344px;
   align-items: start;
   gap: var(--ys-space-7);
   max-width: 1240px;
@@ -786,6 +828,20 @@ a.ys-shelf__row:hover {
   gap: var(--ys-space-3);
   margin-top: var(--ys-space-5);
 }
+.ys-reader__pictures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ys-space-3);
+  margin-top: var(--ys-space-4);
+  padding: var(--ys-space-3) var(--ys-space-4);
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+}
+.ys-reader__pictures p {
+  margin: 0;
+}
 .ys-reader__projects {
   display: flex;
   flex-wrap: wrap;
@@ -822,6 +878,7 @@ a.ys-shelf__row:hover {
 }
 .ys-message__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ys-space-3);
   min-height: 24px;
@@ -936,11 +993,11 @@ a.ys-shelf__row:hover {
 .ys-reader--clean .ys-message--user .ys-message__role {
   display: inline;
 }
-.ys-reader--clean .ys-message:not(.ys-message--user) .ys-message__header {
-  position: absolute;
-  right: 0;
-  top: 0;
-  margin: 0;
+.ys-message__stats {
+  color: var(--ys-text-3);
+  font-size: var(--ys-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Find in conversation */
@@ -1299,26 +1356,23 @@ a.ys-shelf__row:hover {
 }
 
 /* ------------------------------------------------------------------ responsive */
-@media (max-width: 1320px) {
-  /* Too narrow to sit beside the text: the panel becomes a drawer you open. */
+@media (max-width: 960px) {
   .ys-reader__body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ys-reader__body.is-drawer .ys-reader__aside {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    width: min(360px, 92vw);
-    max-height: none;
-    padding: var(--ys-space-5);
-    background: var(--ys-surface);
-    border-left: 1px solid var(--ys-border);
-    box-shadow: var(--ys-shadow-2);
+  .ys-reader__aside {
+    position: static;
+    grid-row: 1;
+    max-height: 42dvh;
+    scroll-margin-top: 110px;
+    padding: 0 0 var(--ys-space-3);
+    border-left: 0;
+    border-bottom: 1px solid var(--ys-border);
   }
-}
-@media (max-width: 960px) {
+  .ys-reader__bar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
   .ys-page {
     padding: var(--ys-space-6) var(--ys-space-5) var(--ys-space-7);
   }
@@ -1347,7 +1401,7 @@ a.ys-shelf__row:hover {
   .ys-reader__back svg {
     font-size: initial;
   }
-  .ys-segmented button {
+  .ys-segmented button:has(svg) {
     font-size: 0;
     padding: 0 8px;
     gap: 0;
@@ -1466,12 +1520,10 @@ a.ys-shelf__row:hover {
   color: var(--ys-text-3);
 }
 .ys-meter__window select {
-  font: inherit;
+  min-height: 30px;
+  padding-block: 3px;
   font-size: var(--ys-text-xs);
-  color: var(--ys-text-2);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  background: var(--ys-surface);
 }
 .ys-meter__bar {
   height: 6px;
@@ -1537,10 +1589,27 @@ a.ys-shelf__row:hover {
   letter-spacing: 0;
   color: var(--ys-text-3);
 }
+.ys-page.ys-insights {
+  max-width: 1280px;
+}
+.ys-insights__tools {
+  display: flex;
+  gap: var(--ys-space-2);
+}
 .ys-insights__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ys-space-7) var(--ys-space-8);
+}
+.ys-insights__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ys-insights__head .ys-section__title {
+  margin: 0;
 }
 .ys-insights__wide {
   grid-column: 1 / -1;
@@ -1635,6 +1704,23 @@ a.ys-shelf__row:hover {
   color: var(--ys-text-3);
   font-variant-numeric: tabular-nums;
 }
+.ys-word-cloud {
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--ys-space-1) var(--ys-space-2);
+}
+.ys-word-cloud li { max-width: 100%; }
+.ys-word-cloud a {
+  background: transparent;
+  padding: 2px 5px;
+  align-items: baseline;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  line-height: 1.25;
+}
+.ys-word-cloud a span { font-size: 0.8rem; }
+.ys-word-cloud a:focus-visible { outline: 2px solid currentColor; }
 @media (max-width: 960px) {
   .ys-insights__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1781,142 +1867,6 @@ a.ys-shelf__row:hover {
   text-decoration: none;
 }
 
-/* ------------------------------------------------------------------ graph */
-.ys-graph-page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  padding: var(--ys-space-6) var(--ys-space-7) var(--ys-space-5);
-}
-.ys-graph {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  flex: 1;
-  gap: var(--ys-space-5);
-  min-height: 420px;
-}
-.ys-graph__stage {
-  position: relative;
-  min-height: 420px;
-  overflow: hidden;
-  background: var(--ys-surface);
-  border-radius: var(--ys-radius-lg);
-}
-.ys-graph__canvas {
-  display: block;
-  cursor: grab;
-  touch-action: none;
-}
-.ys-graph__canvas:active {
-  cursor: grabbing;
-}
-.ys-graph__zoom {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  gap: 4px;
-}
-.ys-graph__zoom button {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--ys-text);
-  background: var(--ys-bg);
-  border: 1px solid var(--ys-border);
-  border-radius: var(--ys-radius);
-  cursor: pointer;
-}
-.ys-graph__hint {
-  position: absolute;
-  left: 16px;
-  bottom: 14px;
-  margin: 0;
-  font-size: var(--ys-text-sm);
-  color: var(--ys-text-3);
-}
-.ys-graph__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ys-space-4);
-  min-height: 0;
-  overflow-y: auto;
-}
-.ys-graph__toggles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ys-space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ys-graph__selected {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: var(--ys-space-3) var(--ys-space-4);
-  background: var(--ys-surface-2);
-  border-radius: var(--ys-radius);
-}
-.ys-graph__name {
-  margin: 0;
-  font-weight: 600;
-}
-.ys-topics {
-  display: flex;
-  flex-direction: column;
-  margin: var(--ys-space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.ys-topics button {
-  display: flex;
-  align-items: center;
-  gap: var(--ys-space-2);
-  width: 100%;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: var(--ys-text-sm);
-  text-align: left;
-  color: var(--ys-text);
-  background: none;
-  border: 0;
-  border-radius: var(--ys-radius);
-  cursor: pointer;
-}
-.ys-topics button:hover,
-.ys-topics button[aria-pressed='true'] {
-  background: var(--ys-accent-soft);
-}
-.ys-topics__dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-}
-.ys-topics__label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ys-topics__n {
-  color: var(--ys-text-3);
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 960px) {
-  .ys-graph {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ys-graph-page {
-    padding: var(--ys-space-4);
-  }
-}
-
 /* The library on a phone: one scrolling row for each group of controls, so the list keeps the screen. */
 @media (max-width: 700px) {
   .ys-library {
@@ -1987,7 +1937,7 @@ a.ys-shelf__row:hover {
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--ys-accent-text, var(--ys-text-2));
+  color: var(--ys-accent);
 }
 .ys-reminder__text {
   display: flex;
@@ -2006,7 +1956,14 @@ a.ys-shelf__row:hover {
   .ys-reminder {
     flex-wrap: wrap;
   }
+  .ys-reminder > svg {
+    align-self: start;
+  }
   .ys-reminder__actions {
+    flex-wrap: wrap;
     width: 100%;
+  }
+  .ys-reminder__actions .ys-button {
+    white-space: nowrap;
   }
 }

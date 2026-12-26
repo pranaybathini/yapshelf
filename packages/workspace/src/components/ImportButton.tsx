@@ -2,7 +2,7 @@ import { Button, useToast, type ButtonProps } from '@yapshelf/ui';
 import { Upload } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useActions } from '../context';
-import { plural } from '../format';
+import { plural, shortName } from '../format';
 
 /** Picks a backup or a ChatGPT / Claude export file and imports it, then says what happened. */
 export function ImportButton({ children = 'Import a file', variant = 'secondary' }: { children?: ReactNode; variant?: ButtonProps['variant'] }) {
@@ -18,7 +18,7 @@ export function ImportButton({ children = 'Import a file', variant = 'secondary'
       const s = await actions.importFile(new Uint8Array(await file.arrayBuffer()), file.name);
       notify({
         tone: 'success',
-        title: `Imported ${file.name}`,
+        title: `Imported ${shortName(file.name)}`,
         description: [
           `${plural(s.conversations.added, 'new conversation')}, ${plural(s.conversations.updated, 'updated conversation')}, ${s.conversations.unchanged} already up to date.`,
           s.conversations.review?`${s.conversations.review} changes to review in Library → Recovery.`:'',

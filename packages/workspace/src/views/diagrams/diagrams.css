@@ -1,0 +1,140 @@
+.ys-diagrams__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.ys-diagrams__head h1 {
+  margin: 0;
+}
+.ys-diagrams__find {
+  max-width: 340px;
+}
+.ys-diagrams__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 26px 20px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-diagrams__grid a {
+  display: grid;
+  gap: 2px;
+  color: var(--ys-text);
+  text-decoration: none;
+}
+.ys-diagrams__thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--ys-border);
+  border-radius: 10px;
+  transition: border-color 0.15s;
+}
+.ys-diagrams__grid a:hover .ys-diagrams__thumb {
+  border-color: var(--ys-accent);
+}
+.ys-diagrams__thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ys-diagrams__thumb svg {
+  width: 26px;
+  height: 26px;
+  color: #6a6f7a;
+}
+.ys-diagrams__grid strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-diagrams__grid small {
+  font-size: var(--ys-text-xs);
+  color: var(--ys-text-3);
+}
+/* The board itself is drawn this way in the dark, so its picture is too. */
+:root[data-ys-theme='midnight'] .ys-diagrams__thumb,
+:root[data-ys-theme='dark'] .ys-diagrams__thumb {
+  filter: invert(93%) hue-rotate(180deg);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-ys-theme]) .ys-diagrams__thumb {
+    filter: invert(93%) hue-rotate(180deg);
+  }
+}
+
+.ys-diagram {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ys-desk-content:has(> .ys-diagram) {
+  position: relative;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.ys-diagram__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ys-border);
+}
+.ys-diagram__bar input {
+  flex: 0 1 340px;
+  min-width: 90px;
+  padding: 5px 8px;
+  font: 600 var(--ys-text-md, 15px) / 1.3 var(--ys-font);
+  color: var(--ys-text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.ys-diagram__bar input::placeholder {
+  color: var(--ys-text-3);
+  opacity: 1;
+}
+.ys-diagram__bar input:hover {
+  border-color: var(--ys-border);
+}
+.ys-diagram__bar [role='status'] {
+  margin-right: auto;
+}
+.ys-diagram__board {
+  flex: 1;
+  min-height: 0;
+}
+.excalidraw.excalidraw {
+  --ui-font: var(--ys-font);
+  --color-primary: var(--ys-accent);
+  --color-primary-darker: var(--ys-accent-hover);
+  --color-primary-darkest: var(--ys-accent-hover);
+  --color-primary-hover: var(--ys-accent-hover);
+  --color-primary-light: var(--ys-accent-soft);
+  --color-surface-primary-container: color-mix(in srgb, var(--ys-accent) 16%, var(--island-bg-color));
+  --color-on-primary-container: var(--ys-accent);
+  --color-brand-hover: var(--ys-accent-hover);
+  --color-brand-active: var(--ys-accent-hover);
+}
+/* These need the servers of Excalidraw, or keep things this app does not save. */
+.excalidraw :is(.default-sidebar-trigger, .library-menu-browse-button, .HelpDialog__header, [data-testid='addToLibrary'], .excalidraw-link-embed) {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .ys-diagram__bar a span,
+  .ys-diagram__bar .ys-button--secondary span {
+    display: none;
+  }
+}

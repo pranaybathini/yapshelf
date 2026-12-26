@@ -6,6 +6,7 @@ import { chatgptExport, claudeExport } from '@yapshelf/core/testing/data';
 import { act } from 'react';
 import { expect, vi } from 'vitest';
 import type { FolderSyncController, WorkspaceBackend } from '../src/backend';
+import { TOUR_KEY } from '../src/data/tour';
 import { WorkspaceApp } from '../src/index';
 
 let dbCount = 0;
@@ -82,10 +83,19 @@ export function fakeFolderSync(): FolderSyncController & { calls: string[] } {
       connected = true;
       return { connected, folderName: 'YapShelf', lastSyncedAt: Date.now() };
     },
+    restore: async () => {
+      calls.push('restore');
+      connected = true;
+      return { connected, folderName: 'YapShelf', lastSyncedAt: Date.now(), restored: { conversations: 90, pictures: 12, review: 0 } };
+    },
     syncNow: async () => {
       calls.push('sync');
       return { connected, folderName: 'YapShelf', lastSyncedAt: Date.now(), inboxApplied: 2 };
     },
+    show: async () => {
+      calls.push('show');
+    },
+    undo: async () => ({ connected }),
     disconnect: async () => {
       calls.push('disconnect');
       connected = false;
@@ -93,7 +103,9 @@ export function fakeFolderSync(): FolderSyncController & { calls: string[] } {
   };
 }
 
-export async function renderApp(backend: WorkspaceBackend, hash = '#/') {
+export async function renderApp(backend: WorkspaceBackend, hash = '#/', { tour = false } = {}) {
+  // The walk for newcomers has its own tests, and would cover the page in the others.
+  if (!tour) localStorage.setItem(TOUR_KEY, '1');
   history.replaceState(null, '', hash);
   const utils = render(<WorkspaceApp backend={backend} />);
   await waitFor(() => expect(screen.queryByRole('status', { name: /Loading your library/ })).toBeNull());

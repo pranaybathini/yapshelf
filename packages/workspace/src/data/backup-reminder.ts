@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'yapshelf.backupReminder';
 const DAY = 24 * 60 * 60 * 1000;
 /** Fewer saved chats than this and a lost library is not worth nagging about. */
-export const REMINDER_MIN_CONVERSATIONS = 10;
+export const REMINDER_MIN_CONVERSATIONS = 3;
 
 export const REMINDER_CHOICES = [
   { days: 7, label: 'Every week' },
@@ -107,11 +107,13 @@ export function backupDue(input: {
   conversations: readonly { savedAt: number; updatedAt?: number }[];
   lastBackupAt: number | undefined;
   settings: ReminderSettings;
+  /** A folder can be chosen, which is done once. That is worth asking from the first chat on. */
+  folder?: boolean;
 }): BackupDue | null {
   const { now, conversations, lastBackupAt, settings } = input;
   if (settings.everyDays <= 0) return null;
   if (settings.snoozedUntil !== undefined && now < settings.snoozedUntil) return null;
-  if (conversations.length < REMINDER_MIN_CONVERSATIONS) return null;
+  if (conversations.length < (input.folder ? 1 : REMINDER_MIN_CONVERSATIONS)) return null;
   const unsaved = lastBackupAt === undefined ? conversations.length : conversations.filter((c) => Math.max(c.savedAt, c.updatedAt ?? 0) > lastBackupAt).length;
   if (unsaved === 0) return null;
   if (lastBackupAt === undefined) return { daysSince: null, unsaved };

@@ -67,6 +67,9 @@ it('combines prompts, knowledge and chats and finds the same prompt in duplicate
   await user.selectOptions(brief.getByLabelText('Add conversation'), c!.id);
   await user.selectOptions(brief.getByLabelText('Prompt template'), prompt.id);
   await user.selectOptions(brief.getByLabelText('Add highlight or decision'), 'A choice');
+  await user.click(brief.getByRole('button', { name: 'Remove A choice' }));
+  expect(brief.queryByRole('list', { name: 'Selected highlights and decisions' })).toBeNull();
+  await user.selectOptions(brief.getByLabelText('Add highlight or decision'), 'A choice');
   await user.click(brief.getByText('Copy brief'));
   for (const part of ['Be direct', 'Go ahead', c!.messages[0]!.content]) expect(backend.copies[0]).toContain(part);
 });

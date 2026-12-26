@@ -5,6 +5,7 @@ import type { AvatarProps } from '@yapshelf/ui';
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeFmt = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const numberFmt = new Intl.NumberFormat();
 
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -26,6 +27,10 @@ export function relativeTime(ms: number, now = Date.now()): string {
 
 export const formatDate = (ms: number) => dateFmt.format(ms);
 export const formatDateTime = (ms: number) => dateTimeFmt.format(ms);
+export const formatTime = (ms: number) => timeFmt.format(ms);
+const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+/** "March 2025" */
+export const monthYear = (ms: number) => monthFmt.format(ms);
 export const formatNumber = (n: number) => numberFmt.format(n);
 
 export function plural(n: number, one: string, many = `${one}s`): string {
@@ -40,6 +45,11 @@ const PROVIDER_AVATAR: Record<Provider, Pick<AvatarProps, 'monogram' | 'tone'>> 
   chatgpt: { monogram: 'GP', tone: 'accent' },
   claude: { monogram: 'Cl', tone: 'warm' },
   'claude-code': { monogram: 'CC', tone: 'warm' },
+  grok: { monogram: 'Gr', tone: 'neutral' },
+  deepseek: { monogram: 'DS', tone: 'accent' },
+  perplexity: { monogram: 'Pe', tone: 'accent' },
+  copilot: { monogram: 'Co', tone: 'warm' },
+  gemini: { monogram: 'Ge', tone: 'accent' },
   other: { monogram: 'Ot', tone: 'neutral' },
 };
 
@@ -61,9 +71,14 @@ export const ORIGIN_LABELS: Record<Origin, string> = {
 
 export const REVIEW_LABELS = { suggested: 'Waiting for review', approved: 'Approved', rejected: 'Rejected' } as const;
 
-/** Removes Markdown emphasis marks so a stored quote matches the rendered text. */
+/** Leaves out pictures, also one that a short preview cut off halfway. */
+export function withoutPictures(text: string): string {
+  return text.replace(/!\[[^\]]*(?:\]\([^)]*(?:\)|$)|$)/g, '');
+}
+
+/** Removes pictures and Markdown emphasis marks so a stored quote matches the rendered text. */
 export function displayQuote(quote: string): string {
-  return quote
+  return withoutPictures(quote)
     .replace(/```[\w-]*\n?/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|\*|_|`|~~)/g, '')
@@ -87,4 +102,29 @@ export function conversationDates(c: Pick<Conversation, 'createdAt' | 'updatedAt
   if (c.updatedAt && c.updatedAt !== c.createdAt) parts.push(`${parts.length ? 'updated' : 'Updated'} ${formatDateTime(c.updatedAt)}`);
   const saved = `Saved ${formatDateTime(c.savedAt)} ${CAPTURE_LABELS[c.capturedVia] ?? ''}`.trim();
   return parts.length ? `${parts.join(', ')}. ${saved}.` : `${saved}.`;
+}
+
+/** A long name with its middle left out, so that the start and the file type stay. */
+export function shortName(name: string, max = 44): string {
+  if (name.length <= max) return name;
+  const end = Math.min(12, Math.floor(max / 3));
+  return `${name.slice(0, max - end - 1)}…${name.slice(-end)}`;
+}
+
+/** The start of a text on one line, without the marks of Markdown. */
+export function inShort(markdown: string, max: number): string {
+  const text = displayQuote(markdown.slice(0, max * 8).replace(/^\s*[-*+]\s+(?:\[[ x]\]\s+)?/gim, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+/** The first thing you said in a chat, in plain words. A message with nothing but a picture is passed over. */
+export function excerptOf(c: Pick<Conversation, 'messages'>, max = 280): string {
+  for (const m of c.messages) {
+    if (m.role !== 'user' && m.role !== 'excerpt') continue;
+    const text = inShort(m.content.slice(0, max * 8).replace(/!?\[(?:image|file)\]\([^)\s]*(?:\)|$)/gi, ' '), max);
+    if (text) return text;
+  }
+  return '';
 }

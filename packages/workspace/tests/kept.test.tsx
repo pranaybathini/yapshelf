@@ -70,6 +70,8 @@ describe('stars, tags, archive, bookmarks and notes', () => {
     await repo.archiveConversations([id], true);
     const list = await screen.findByRole('listbox', { name: 'Conversations' });
     await waitFor(() => expect(within(list).queryByText(rust)).toBeNull());
+    // The header counts the shelf you are looking at, not the archived one too.
+    expect(screen.getByText(`${seeded.length - 1} conversations`)).toBeTruthy();
 
     await user.click(screen.getByRole('checkbox', { name: /Archived \(1\)/ }));
     expect(await within(await screen.findByRole('listbox', { name: 'Conversations' })).findByText(rust)).toBeTruthy();

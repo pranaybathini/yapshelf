@@ -51,7 +51,8 @@ export function ContextBuilder({
     () =>
       buildContext(view, {
         projectId,
-        conversationIds: conversationIds.filter((id) => !excluded.has(id)),
+        conversationIds,
+        excludeConversationIds: [...excluded],
         includeMemory: memory,
         includeDecisions: decisions,
         includeOpenQuestions: questions,
@@ -85,7 +86,7 @@ export function ContextBuilder({
           value={String(budget)}
           onChange={(e) => setBudget(Number(e.target.value))}
           options={BUDGETS.map((s) => ({ value: String(s), label: `≈ ${formatNumber(s)} tokens` }))}
-          hint="Anything over is cut at a clean boundary, and the package says so."
+          hint="Anything over is cut at a clean boundary and the package says so."
         />
         {conversationIds.length ? (
           <fieldset className="ys-fieldset ys-stack-sm">

@@ -1,0 +1,262 @@
+/* A whole window to draw on. The chats form the drawing on the same place. */
+.ys-dialog-layer:has(> .ys-draw) {
+  padding: 0;
+}
+.ys-dialog.ys-draw {
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  /* It must not move, because someone may be drawing already. */
+  animation-name: ys-fade;
+}
+.ys-draw > .ys-dialog__title {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  left: 22px;
+  font-size: var(--ys-text-lg);
+  pointer-events: none;
+}
+.ys-draw > .ys-dialog__body {
+  display: block;
+  flex: 1;
+}
+.ys-draw__stage,
+.ys-draw__board {
+  position: absolute;
+  inset: 0;
+}
+.ys-draw__stage {
+  opacity: 0.55;
+  transition: opacity 0.4s var(--ys-ease);
+}
+.ys-draw__stage[data-formed='true'] {
+  opacity: 1;
+}
+.ys-draw__stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ys-draw__board {
+  overflow: hidden;
+  color: var(--ys-text);
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  outline-offset: -3px;
+  transition: opacity 0.4s var(--ys-ease);
+}
+.ys-draw__board[data-tool='select'] {
+  cursor: default;
+}
+.ys-draw__board[data-tool='select'] [data-ink] {
+  cursor: move;
+}
+.ys-draw__board[data-tool='text'] {
+  cursor: text;
+}
+.ys-draw__board[data-away='true'] {
+  pointer-events: none;
+  opacity: 0;
+}
+.ys-draw__board svg {
+  display: block;
+}
+.ys-draw__board [data-ink] {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ys-draw__board text {
+  font-family: inherit;
+  fill: currentColor;
+  stroke: none;
+  white-space: pre;
+}
+.ys-draw__board [data-faded='true'] {
+  opacity: 0.25;
+}
+.ys-draw__selection rect {
+  fill: none;
+  stroke: var(--ys-accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.ys-draw__selection circle {
+  cursor: nwse-resize;
+  fill: var(--ys-surface);
+  stroke: var(--ys-accent);
+  stroke-width: 2;
+}
+.ys-draw__selection .ys-draw__reach {
+  fill: transparent;
+  stroke: none;
+}
+.ys-draw__hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(440px, 100% - 48px);
+  margin: 0;
+  color: var(--ys-text-2);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+.ys-draw__hint strong {
+  font-family: var(--ys-font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ys-text);
+}
+.ys-draw__text {
+  position: absolute;
+  padding: 0;
+  font-family: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ys-text);
+  caret-color: var(--ys-accent);
+  background: none;
+  border: 0;
+  outline: 1.5px dashed var(--ys-accent);
+  outline-offset: 4px;
+}
+.ys-draw__bar {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: 12px;
+  box-shadow: var(--ys-shadow-1);
+}
+.ys-draw__tools {
+  top: 14px;
+  left: 50%;
+  translate: -50%;
+}
+.ys-draw__style {
+  bottom: 18px;
+  left: 18px;
+}
+.ys-draw__steps {
+  top: 14px;
+  right: 66px;
+}
+.ys-draw__bar > button:not(.ys-button, .ys-icon-button) {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  color: var(--ys-text-2);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ys-draw__bar > button:not(.ys-button, .ys-icon-button):hover {
+  color: var(--ys-text);
+  background: var(--ys-surface-2);
+}
+.ys-draw__bar > button[aria-pressed='true']:not(.ys-button, .ys-icon-button) {
+  color: var(--ys-accent);
+  background: var(--ys-accent-soft);
+}
+.ys-draw__bar > button > svg {
+  width: 18px;
+  height: 18px;
+}
+.ys-draw__bar i {
+  display: block;
+  width: 20px;
+  height: var(--line);
+  background: currentColor;
+  border-radius: 99px;
+}
+.ys-draw__steps > .ys-icon-button {
+  width: 36px;
+  height: 36px;
+}
+.ys-draw__go {
+  position: absolute;
+  z-index: 2;
+  bottom: 18px;
+  left: 50%;
+  translate: -50%;
+}
+.ys-draw__go.ys-draw__bar {
+  gap: 8px;
+  padding: 8px;
+}
+.ys-icon-button.ys-draw__close {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+}
+
+@media (max-width: 1080px) {
+  .ys-draw > .ys-dialog__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ys-draw__tools {
+    left: 14px;
+    translate: none;
+  }
+}
+@media (max-width: 680px) {
+  .ys-draw__tools {
+    top: auto;
+    right: 12px;
+    bottom: 128px;
+    left: 12px;
+    justify-content: space-between;
+  }
+  .ys-draw__tools > button:not(.ys-button, .ys-icon-button) {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .ys-draw__style {
+    bottom: 72px;
+    left: 12px;
+  }
+  .ys-draw__steps {
+    top: 12px;
+    right: auto;
+    left: 12px;
+  }
+  .ys-icon-button.ys-draw__close {
+    top: 16px;
+    right: 12px;
+  }
+  .ys-draw__go {
+    bottom: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ys-draw__stage,
+  .ys-draw__board {
+    transition: none;
+  }
+}

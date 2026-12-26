@@ -67,6 +67,26 @@ describe('incremental export', () => {
   });
 });
 
+describe('Export Center provider scope', () => {
+  it('offers every source in the library and exports only the chosen one', async () => {
+    const repo = newRepo();
+    const [first] = await seedFixtures(repo);
+    await repo.save([{ ...first!, id: 'gemini:plan', provider: 'gemini', sourceId: 'plan', title: 'Planting plan', url: undefined }]);
+    const backend = makeBackend(repo);
+    const user = userEvent.setup();
+    await renderApp(backend);
+    await go('#/export');
+    await user.selectOptions(await screen.findByLabelText('Scope'), 'provider');
+    const provider = screen.getByLabelText('Provider');
+    expect(within(provider).getAllByRole('option').map((o) => o.textContent)).toEqual(['ChatGPT', 'Claude', 'Gemini']);
+    await user.selectOptions(provider, 'gemini');
+    expect(screen.getByText(/^1 conversation,/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Download$/ }));
+    await waitFor(() => expect(backend.downloads).toHaveLength(1));
+    expect(backend.downloads[0]!.fileName).toContain('Planting plan');
+  });
+});
+
 describe('Export Center notes vault', () => {
   it('downloads a zip of linked notes built from the library', async () => {
     const repo = newRepo();
@@ -103,6 +123,21 @@ describe('Insights', () => {
 });
 
 describe('saved searches', () => {
+  it('says when nothing has every word, and shows the closest chats', async () => {
+    const user = userEvent.setup();
+    const repo = newRepo();
+    await seedFixtures(repo);
+    await renderApp(makeBackend(repo));
+    await go('#/search');
+    const box = await screen.findByRole('searchbox', { name: 'Search' });
+    await user.type(box, 'ownership');
+    await screen.findAllByText('Message');
+    expect(screen.queryByText(/Nothing has all of these words/)).toBeNull();
+    await user.type(box, ' zanzibar');
+    expect(await screen.findByText(/Nothing has all of these words/)).toBeTruthy();
+    expect(screen.getAllByText('Message').length).toBeGreaterThan(0);
+  });
+
   it('saves a search, reuses it, and removes it', async () => {
     const repo = newRepo();
     await seedFixtures(repo);

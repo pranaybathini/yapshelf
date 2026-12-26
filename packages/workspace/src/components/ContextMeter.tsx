@@ -1,3 +1,4 @@
+import { Select } from '@yapshelf/ui';
 import { contextUse, CONTEXT_WINDOWS } from '@yapshelf/core/stats';
 import { formatNumber } from '../format';
 
@@ -18,16 +19,14 @@ export function ContextMeter({ tokens, window, onChange }: { tokens: number; win
       <div className="ys-meter__head">
         <span className="ys-meter__title">Context use</span>
         {onChange ? (
-          <label className="ys-meter__window">
-            <span className="ys-visually-hidden">Context window size</span>
-            <select value={window} onChange={(e) => onChange(Number(e.target.value))}>
-              {CONTEXT_WINDOWS.map((w) => (
-                <option key={w} value={w}>
-                  {windowLabel(w)} window
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Context window size"
+            hideLabel
+            fieldClassName="ys-meter__window"
+            value={window}
+            onChange={(e) => onChange(Number(e.target.value))}
+            options={CONTEXT_WINDOWS.map((w) => ({ value: String(w), label: windowLabel(w) + ' window' }))}
+          />
         ) : null}
       </div>
       <div

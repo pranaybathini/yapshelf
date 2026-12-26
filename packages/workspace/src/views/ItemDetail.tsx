@@ -7,7 +7,8 @@ import { OpenAtMessage } from '../components/OpenAtMessage';
 import { useActions, useLibrary } from '../context';
 import { decisionChain } from '../data/decisions';
 import { displayQuote, formatDateTime, ORIGIN_LABELS, REVIEW_LABELS, typeLabel } from '../format';
-import { href, navigate } from '../router';
+import { isNote } from '@yapshelf/core/notes';
+import { href, itemHref, libraryHref, navigate } from '../router';
 
 export function ItemDetail({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const library = useLibrary();
@@ -53,6 +54,11 @@ export function ItemDetail({ id, onDeleted }: { id: string; onDeleted?: () => vo
               Reject
             </Button>
           ) : null}
+          {isNote(item) && (
+            <a className="ys-button ys-button--primary ys-button--sm" href={itemHref(item)}>
+              Open in Notes
+            </a>
+          )}
           <Button size="sm" icon={<Pencil />} onClick={() => setEditing(true)}>
             Edit
           </Button>
@@ -73,7 +79,7 @@ export function ItemDetail({ id, onDeleted }: { id: string; onDeleted?: () => vo
       </header>
 
       <div className="ys-item-detail__content">
-        <Markdown source={item.content} />
+        <Markdown source={item.content} resolveLink={libraryHref} />
         {item.comment ? (
           <div className="ys-item-detail__comment">
             <h2 className="ys-section__title">Your comment</h2>

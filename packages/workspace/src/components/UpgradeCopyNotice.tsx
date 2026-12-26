@@ -29,7 +29,7 @@ export function UpgradeCopyNotice() {
       <div className="ys-reminder__text">
         <strong>YapShelf upgraded how it stores your library.</strong>
         <span>
-          This cannot be undone, so a copy of {copy.conversations} {copy.conversations === 1 ? 'conversation' : 'conversations'} as they were on {formatDateTime(copy.createdAt)} was set aside on this device. Download it if you
+          This cannot be undone so a copy of {copy.conversations} {copy.conversations === 1 ? 'conversation' : 'conversations'} as they were on {formatDateTime(copy.createdAt)} was set aside on this device. Download it if you
           might go back to an older version.
         </span>
       </div>

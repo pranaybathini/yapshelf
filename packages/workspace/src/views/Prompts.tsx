@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useActions, useLibrary } from '../context';
 import { formatNumber, relativeTime } from '../format';
+import { siteNames } from '@yapshelf/core/hosts';
 import { href, navigate } from '../router';
 
 type Draft = Pick<Prompt, 'title' | 'body' | 'tags'>;
@@ -211,7 +212,7 @@ export function PromptsView({ selectedId }: { selectedId?: string }) {
                 Write a prompt
               </Button>
             )}
-            <p className="ys-small">In the extension, type / in an empty ChatGPT or Claude composer to insert a saved prompt.</p>
+            <p className="ys-small">With the extension, type / in an empty message on {siteNames('or')} to insert a saved prompt.</p>
             <div className="ys-starters__grid">
               {starters.map(({ icon: Icon, ...template }) => (
                 <button key={template.title} onClick={() => start(template)}>

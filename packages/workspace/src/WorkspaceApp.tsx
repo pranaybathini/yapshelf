@@ -1,14 +1,16 @@
+import { PairProvider } from './components/EncryptedCopies';
 import { ProjectDot } from './components/common';
 import { Studio } from './views/Studio';
 import './studio.css';
 import { AppShell, Button, EmptyState, IconButton, isTypingTarget, Kbd, Sidebar, Skeleton, ToastProvider } from '@yapshelf/ui';
-import { PanelsTopLeft, BarChart3, BookOpen, Network, NotebookPen, Download, FolderKanban, Highlighter, Home, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings } from 'lucide-react';
+import { NotebookText, PenTool, SquarePen, PanelsTopLeft, BarChart3, BookOpen, Network, NotebookPen, Download, FolderKanban, Highlighter, Home, Palette, PanelLeftClose, PanelLeftOpen, Plug, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import type { WorkspaceBackend } from './backend';
 import { useLibrary, WorkspaceProvider } from './context';
 import { useMoveLegacyFavorites } from './data/kept';
 import { tools as studioTools, href, navigate, useRoute, type Route } from './router';
+import { useScrollMemory } from './scroll-memory';
 import { themeIcons } from './theme-icons';
 import { THEMES, THEME_LABELS, useAppearance, type ThemeChoice } from './theme';
 import { ConnectionsView } from './views/Connections';
@@ -19,7 +21,11 @@ import { GraphView } from './views/Graph';
 import { InsightsView } from './views/Insights';
 import { ContextPage } from './views/ContextPage';
 import { PromptsView } from './views/Prompts';
+import { Tour } from './components/Tour';
+import { startTour, tourSeen, useTourRunning } from './data/tour';
 import { KnowledgeView } from './views/Knowledge';
+import { NotesView } from './views/notes/Notes';
+import { DiagramsView } from './views/diagrams/Diagrams';
 import { ProjectPage } from './views/ProjectPage';
 import { ProjectsView } from './views/Projects';
 import { SearchView } from './views/Search';
@@ -41,7 +47,7 @@ export function WorkspaceApp({ backend }: WorkspaceAppProps) {
     <div className="ys-root ys-workspace">
       <ToastProvider>
         <WorkspaceProvider backend={backend}>
-          <BriefProvider><Shell /></BriefProvider>
+          <PairProvider><BriefProvider><Shell /></BriefProvider></PairProvider>
         </WorkspaceProvider>
       </ToastProvider>
     </div>
@@ -60,6 +66,8 @@ const GO_KEYS: Record<string, Route> = {
   i: { name: 'insights' },
   t: {name:'studio',tool:'Timeline'},
   e: { name: 'export' },
+  o: { name: 'notes' },
+  d: { name: 'diagrams' },
   n: { name: 'connections' },
   ',': { name: 'settings' },
 };
@@ -87,21 +95,25 @@ function ThemeIcon({ theme }: { theme: ThemeChoice }) {
 function Shell() {
   useMoveLegacyFavorites();
   const route = useRoute();
+  const content = useScrollMemory(route);
   const library = useLibrary();
   const [appearance, setAppearance] = useAppearance();
-  // While reading, the sidebar folds to a rail so the text gets the width. The toggle then opens it for this visit only.
-  const readingId = route.name === 'conversations' ? route.id : undefined;
-  const reading = Boolean(readingId);
-  // Remembered per conversation, so it closes by itself when you leave or open another one.
-  const [railOpenFor, setRailOpenFor] = useState<string | null>(null);
+  const reading = route.name === 'conversations' && Boolean(route.id);
   const phone = usePhone();
   const hidden = !phone && appearance.sidebarCollapsed;
-  const collapsed = !phone && (hidden || (reading && railOpenFor !== readingId));
+  const collapsed = !phone && (hidden || (reading && !appearance.readerSidebarExpanded));
   // The phone menu is open for the page it was opened on, and closes by itself when you go anywhere.
   const routeKey = JSON.stringify(route);
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
   const menuOpen = menuOpenOn === routeKey;
   const review = useMemo(() => library.items.filter((i) => i.review === 'suggested').length, [library.items]);
+
+  // A walk through the app the first time it is opened, unless a certain page was asked for.
+  const touring = useTourRunning();
+  const newcomer = library.status === 'ready' && route.name === 'home' && !tourSeen();
+  useEffect(() => {
+    if (newcomer) startTour();
+  }, [newcomer]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const toggleSidebar = useCallback(() => {
@@ -109,9 +121,10 @@ function Shell() {
       setMenuOpenOn(menuOpen ? null : routeKey);
       return;
     }
-    if (readingId) setRailOpenFor(collapsed ? readingId : null);
-    if (!readingId || hidden || !collapsed) setAppearance({ sidebarCollapsed: !collapsed });
-  }, [readingId, collapsed, hidden, phone, menuOpen, routeKey, setAppearance]);
+    setAppearance(reading
+      ? { sidebarCollapsed: !collapsed, readerSidebarExpanded: collapsed }
+      : { sidebarCollapsed: !collapsed });
+  }, [reading, collapsed, phone, menuOpen, routeKey, setAppearance]);
   const chordAt = useRef(0);
 
   useEffect(() => {
@@ -124,7 +137,7 @@ function Shell() {
       } else if (k === 'b' && mod && !e.altKey) {
         e.preventDefault();
         toggleSidebar();
-      } else if (e.key === '/' && !isTypingTarget(e.target) && !mod && !e.altKey) {
+      } else if (e.key === '/' && !isTypingTarget(e.target) && !mod && !e.altKey && !document.querySelector('[role="dialog"]')) {
         e.preventDefault();
         if (route.name === 'search') document.getElementById('ys-search-input')?.focus();
         else navigate({ name: 'search', q: '' });
@@ -149,6 +162,9 @@ function Shell() {
       go('Home', { name: 'home' }, <Home />, 'G H'),
       go('Library', { name: 'conversations' }, <BookOpen />, 'G C'),
       go('Projects', { name: 'projects' }, <FolderKanban />, 'G P'),
+      go('Notes', { name: 'notes' }, <NotebookText />, 'G O'),
+      go('New note', { name: 'notes', id: 'new' }, <SquarePen />),
+      go('Diagrams', { name: 'diagrams' }, <PenTool />, 'G D'),
       go('Knowledge', { name: 'knowledge' }, <Highlighter />, 'G K'),
       go('Search', { name: 'search', q: '' }, <Search />, '/'),
       go('Graph', { name: 'graph' }, <Network />, 'G G'),
@@ -186,6 +202,7 @@ function Shell() {
         link('home', { name: 'home' }, 'Home', <Home />, 'G H'),
         link('conversations', { name: 'conversations' }, 'Library', <BookOpen />, 'G C'),
         link('projects', { name: 'projects' }, 'Projects', <FolderKanban />, 'G P'),
+        link('notes', { name: 'notes' }, 'Notes', <NotebookText />, 'G O'),
       ],
     },
     {
@@ -201,6 +218,7 @@ function Shell() {
       items: [
         link('prompts', { name: 'prompts' }, 'Prompts', <NotebookPen />, 'G R'),
         link('studio',{name:'studio',tool:'Timeline'},'Studio',<PanelsTopLeft />,'G T'),
+        link('diagrams', { name: 'diagrams' }, 'Diagrams', <PenTool />, 'G D'),
         link('export', { name: 'export' }, 'Export', <Download />, 'G E'),
       ],
     },
@@ -226,17 +244,15 @@ function Shell() {
       <div className="ys-theme-options" role="group" aria-label="Appearance">
         {THEMES.map(theme=><button key={theme} type="button" aria-pressed={theme===appearance.theme} aria-label={THEME_LABELS[theme]+' theme'} title={THEME_LABELS[theme]} onClick={()=>setAppearance({theme})}><ThemeIcon theme={theme}/></button>)}
       </div>
-      <label className="ys-theme-picker" title={`Theme · ${THEME_LABELS[appearance.theme]}`}>
+      {/* Phones have no room for five buttons: one button steps through the themes. */}
+      <button type="button" className="ys-theme-cycle" aria-label={'Change theme, now ' + THEME_LABELS[appearance.theme]} title={'Theme: ' + THEME_LABELS[appearance.theme]} onClick={()=>setAppearance({theme:THEMES[(THEMES.indexOf(appearance.theme)+1)%THEMES.length]!})}>
         <ThemeIcon theme={appearance.theme} />
-        <select aria-label="Theme" value={appearance.theme} onChange={(event) => setAppearance({ theme: event.target.value as ThemeChoice })}>
-          {THEMES.map((theme) => <option key={theme} value={theme}>{THEME_LABELS[theme]}</option>)}
-        </select>
-      </label>
+      </button>
       <BriefTray />
     </div>
   );
   const launcher = (
-    <button type="button" className="ys-search-launch" onClick={() => { setMenuOpenOn(null); setPaletteOpen(true); }} aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K">
+    <button type="button" className="ys-search-launch" onClick={() => { setMenuOpenOn(null); setPaletteOpen(true); }} aria-keyshortcuts="Control+K Meta+K">
       <Search aria-hidden="true" />
       <span>Search everything</span>
       <Kbd>⌘K</Kbd>
@@ -290,7 +306,7 @@ function Shell() {
           {tools}
         </header>
       )}
-      <div className="ys-desk-content"><View route={route} /></div>
+      <div className="ys-desk-content" ref={content}><View route={route} /></div>
       <nav className="ys-dock" aria-label="Quick access"
         onPointerMove={(event) => {
           if (event.pointerType === 'touch') return;
@@ -311,6 +327,7 @@ function Shell() {
         {[
           link('home', { name: 'home' }, 'Home', <Home />, 'G H'),
           link('conversations', { name: 'conversations' }, 'Library', <BookOpen />, 'G C'),
+          link('notes', { name: 'notes' }, 'Notes', <NotebookText />, 'G O'),
           link('search', { name: 'search', q: '' }, 'Search', <Search />, '/'),
           link('graph', { name: 'graph' }, 'Graph', <Network />, 'G G'),
           link('prompts', { name: 'prompts' }, 'Prompts', <NotebookPen />, 'G R'),
@@ -322,6 +339,7 @@ function Shell() {
           </a>
         ))}
       </nav>
+      {touring && <Tour />}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
     </AppShell>
   );
@@ -363,6 +381,10 @@ function View({ route }: { route: Route }): ReactNode {
       return <ProjectsView />;
     case 'project':
       return <ProjectPage id={route.id} tab={route.tab} />;
+    case 'notes':
+      return <NotesView selectedId={route.id} chat={route.chat} />;
+    case 'diagrams':
+      return <DiagramsView selectedId={route.id} />;
     case 'knowledge':
       return <KnowledgeView selectedId={route.id} queue={route.queue ?? false} />;
     case 'search':
@@ -372,7 +394,7 @@ function View({ route }: { route: Route }): ReactNode {
     case 'prompts':
       return <PromptsView selectedId={route.id} />;
     case 'insights':
-      return <InsightsView />;
+      return <InsightsView tab={route.tab} word={route.word} />;
     case 'graph':
       return <GraphView key={route.node} initialNode={route.node} />;
     case 'context':

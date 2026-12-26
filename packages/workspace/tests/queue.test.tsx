@@ -51,6 +51,8 @@ describe('Review queue keyboard flow', () => {
     await waitFor(() => expect(location.hash).toMatch(/review\/.+/));
     await user.keyboard('a');
     await waitFor(async () => expect((await repo.snapshot()).items.filter((i) => i.review === 'approved')).toHaveLength(1));
+    // The database write completes before the review UI offers Undo.
+    await screen.findByText('U', { selector: 'kbd' });
     await user.keyboard('u');
     await waitFor(async () => expect((await repo.snapshot()).items.every((i) => i.review === 'suggested')).toBe(true));
   });

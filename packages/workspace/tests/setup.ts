@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetLocalState } from '../src/data/local-state';
 import { resetSavedSearches } from '../src/data/saved-searches';
+import { endTour } from '../src/data/tour';
 import { resetAppearanceCache } from '../src/theme';
 
 // The reader puts its side panel beside the text only on wide screens; tests run as a wide screen.
@@ -32,4 +33,7 @@ afterEach(() => {
   resetAppearanceCache();
   resetLocalState();
   resetSavedSearches();
+  // A walk through the app that a test left open.
+  endTour();
+  localStorage.clear();
 });

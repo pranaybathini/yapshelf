@@ -2,10 +2,12 @@ import { Badge, Button, ConfirmDialog, Input, Markdown, Textarea } from '@yapshe
 import type { MemoryRevision, Project } from '@yapshelf/core/model';
 import { History, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import { useActions, useLibrary } from '../../context';
+import { draftProjectMemory } from '@yapshelf/core/knowledge/memory';
+import { useView, useActions, useLibrary } from '../../context';
 import { formatDateTime, ORIGIN_LABELS } from '../../format';
 
 export function MemoryTab({ project }: { project: Project }) {
+  const view = useView();
   const library = useLibrary();
   const actions = useActions();
   const saved = project.memory ?? '';
@@ -44,6 +46,12 @@ export function MemoryTab({ project }: { project: Project }) {
   return (
     <div className="ys-memory">
       <div className="ys-stack">
+        <div className="ys-button-row">
+          <Button disabled={busy || dirty || !view.itemsFor(project.id).some(i => i.review === 'approved')}
+            onClick={() => setDraft(draftProjectMemory(view, project.id))}>Draft memory</Button>
+          <span className="ys-small ys-muted">Uses approved items. Review the draft before saving.</span>
+        </div>
+        {value.length > 100000 && <p role="alert">Shorten this draft to 100,000 characters before saving.</p>}
         <Textarea
           label="Project memory"
           hint="A short living summary in Markdown: goals, constraints, what has been decided. Every save is kept below."
@@ -55,7 +63,7 @@ export function MemoryTab({ project }: { project: Project }) {
         />
         <Input label="What changed" hint="Optional note for the history" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="ys-button-row">
-          <Button variant="primary" disabled={!dirty} busy={busy} onClick={() => void save()}>
+          <Button variant="primary" disabled={!dirty || value.length > 100000} busy={busy} onClick={() => void save()}>
             Save memory
           </Button>
           {dirty ? (

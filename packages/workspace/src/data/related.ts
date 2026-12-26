@@ -1,4 +1,5 @@
 import type { Conversation } from '@yapshelf/core/schema';
+import { withoutPictures } from '../format';
 
 const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'how', 'what', 'is', 'are', 'my', 'your', 'about', 'from', 'by', 'at', 'it', 'this', 'that']);
 
@@ -63,6 +64,7 @@ export function outlineOf(c: Conversation): OutlineEntry[] {
 }
 
 function firstLine(text: string): string {
-  const line = text.split('\n').map((l) => l.trim()).find(Boolean) ?? 'Untitled message';
+  const words = withoutPictures(text).split('\n').map((l) => l.trim()).find(Boolean);
+  const line = words ?? (text.trim() ? 'Picture' : 'Untitled message');
   return line.length > 90 ? `${line.slice(0, 87)}…` : line;
 }

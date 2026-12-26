@@ -33,7 +33,7 @@ export interface ReaderPanelProps {
 export function ReaderPanel({ conversation: c, items, placed, notInline, onJump, onShowItem }: ReaderPanelProps) {
   const library = useLibrary();
   const view = useView();
-  const [tab, setTab] = useState<PanelTab>('highlights');
+  const [tab, setTab] = useState<PanelTab>('contents');
   const outline = useMemo(() => outlineOf(c), [c]);
   // Text similarity is only worked out when the Related tab is open; it reads the whole library once.
   const similar = useMemo(
@@ -189,7 +189,7 @@ export function ReaderPanel({ conversation: c, items, placed, notInline, onJump,
             ))}
           </ul>
         ) : (
-          <p className="ys-muted ys-small">Nothing related yet. Conversations in the same project, or with similar titles, show up here.</p>
+          <p className="ys-muted ys-small">Nothing related yet. Conversations in the same project or with similar titles, show up here.</p>
         )
       ) : null}
 

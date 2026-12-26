@@ -23,6 +23,11 @@
 .ys-spine[data-src='chatgpt'] { --spine: var(--ys-src-chatgpt); }
 .ys-spine[data-src='claude'] { --spine: var(--ys-src-claude); }
 .ys-spine[data-src='claude-code'] { --spine: var(--ys-src-claude-code); }
+.ys-spine[data-src='gemini'] { --spine: var(--ys-src-gemini); }
+.ys-spine[data-src='grok'] { --spine: var(--ys-src-grok); }
+.ys-spine[data-src='perplexity'] { --spine: var(--ys-src-perplexity); }
+.ys-spine[data-src='deepseek'] { --spine: var(--ys-src-deepseek); }
+.ys-spine[data-src='copilot'] { --spine: var(--ys-src-copilot); }
 
 /* ------------------------------------------------------------------ sidebar */
 .ys-shell__sidebar {
@@ -381,6 +386,11 @@ a.ys-shelf__row:hover .ys-shelf__title {
 [data-src='chatgpt'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-chatgpt); }
 [data-src='claude'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-claude); }
 [data-src='claude-code'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-claude-code); }
+[data-src='gemini'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-gemini); }
+[data-src='grok'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-grok); }
+[data-src='perplexity'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-perplexity); }
+[data-src='deepseek'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-deepseek); }
+[data-src='copilot'] .ys-message--assistant .ys-message__role::before { background: var(--ys-src-copilot); }
 .ys-reader__eyebrow .ys-spine {
   height: 22px;
   width: 8px;

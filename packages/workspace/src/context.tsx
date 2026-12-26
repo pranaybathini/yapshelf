@@ -4,6 +4,7 @@ import { useToast } from '@yapshelf/ui';
 import type { WorkspaceBackend } from './backend';
 import { createActions, type Actions } from './data/actions';
 import { LibraryStore, viewOf, type LibraryState } from './data/store';
+import { recoverUnsaved } from './data/unsaved';
 
 interface WorkspaceContextValue {
   backend: WorkspaceBackend;
@@ -17,9 +18,18 @@ export function WorkspaceProvider({ backend, children }: { backend: WorkspaceBac
   const { notify } = useToast();
   const [store] = useState(() => new LibraryStore(backend.repo));
   useEffect(() => {
-    store.start();
-    return () => store.stop();
-  }, [store]);
+    let left = false;
+    const start = () => {
+      if (!left) store.start();
+    };
+    const recovering = recoverUnsaved(backend.repo);
+    if (recovering) void recovering.then(start);
+    else start();
+    return () => {
+      left = true;
+      store.stop();
+    };
+  }, [backend, store]);
   const actions = useMemo(() => createActions(backend, notify), [backend, notify]);
   const value = useMemo(() => ({ backend, store, actions }), [backend, store, actions]);
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

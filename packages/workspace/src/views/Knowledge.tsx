@@ -191,7 +191,7 @@ export function KnowledgeView({ selectedId, queue }: { selectedId?: string; queu
                   ? 'Suggestions from AI clients and extraction wait here until you approve them.'
                   : library.items.length
                     ? 'Try another filter.'
-                    : 'Highlight passages in a conversation, or add a note.'
+                    : 'Highlight passages in a conversation or add a note.'
               }
             />
           </div>

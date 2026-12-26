@@ -15,6 +15,41 @@ function withMessages(conversations: Conversation[]): Conversation {
   return c;
 }
 
+describe('setting up the MCP server from the Connections page', () => {
+  it('copies each setup command whole', async () => {
+    const user = userEvent.setup();
+    const backend = makeBackend(newRepo());
+    await renderApp(backend, '#/connections');
+    const buttons = await screen.findAllByRole('button', { name: /^Copy the .* command$/ });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) await user.click(button);
+    await waitFor(() => expect(backend.copies).toHaveLength(2));
+    expect(backend.copies[0]).toBe('claude mcp add yapshelf -- node "/full/path/to/your folder/yapshelf-mcp.mjs" --library "/full/path/to/your folder"');
+    expect(backend.copies[1]).toBe(backend.copies[0]!.replace(/^claude/, 'codex'));
+  });
+
+  it('sends you to the page with the connector, and names nothing that is not there yet', async () => {
+    await renderApp(makeBackend(newRepo()), '#/connections');
+    expect((await screen.findByRole('link', { name: 'Get the connector' })).getAttribute('href')).toBe('https://yapshelf.pranaybathini.com/docs/mcp/');
+    expect(screen.getByRole('main').textContent).not.toMatch(/npx|npm/);
+  });
+});
+
+describe('an empty library', () => {
+  it('keeps the recovery window open while the first chat arrives', async () => {
+    const user = userEvent.setup();
+    await renderApp(makeBackend(newRepo()), '#/conversations');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Recovery' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Add excerpt' }));
+    await user.type(within(dialog).getByLabelText('Markdown'), 'Cumulus');
+    await user.click(within(dialog).getByRole('button', { name: 'Save locally' }));
+    await screen.findByText('1 conversation');
+    expect(within(await screen.findByRole('dialog')).getByText(/Saved excerpt/)).toBeTruthy();
+  });
+});
+
 describe('host hooks', () => {
   it('parses imports through the host when it offers a parser', async () => {
     const repo = newRepo();
@@ -94,6 +129,7 @@ describe('host hooks', () => {
     const user = userEvent.setup();
     const { unmount } = await renderApp(backend, `#/conversations/${encodeURIComponent(c.id)}`);
     const aside = await screen.findByRole('complementary', { name: 'Conversation panel' });
+    await userEvent.setup().click(within(aside).getByRole('tab', { name: /Highlights/ }));
     const open = await within(aside).findByRole('button', { name: /^Open on / });
     await user.click(open);
     expect(backend.opened).toEqual([`${c.url}#yapshelf-msg=${message.id}`]);
@@ -102,6 +138,7 @@ describe('host hooks', () => {
     // The web app cannot: no button.
     await renderApp(makeBackend(repo), `#/conversations/${encodeURIComponent(c.id)}`);
     const webAside = await screen.findByRole('complementary', { name: 'Conversation panel' });
+    await userEvent.setup().click(within(webAside).getByRole('tab', { name: /Highlights/ }));
     await within(webAside).findByRole('button', { name: 'Show in conversation' });
     expect(within(webAside).queryByRole('button', { name: /^Open on / })).toBeNull();
   });
@@ -121,8 +158,8 @@ describe('host hooks', () => {
 
   it('explains where folder sync works when the host cannot offer it', async () => {
     await renderApp(makeBackend(newRepo()), '#/connections');
-    const panel = (await screen.findByRole('heading', { name: 'Folder sync' })).closest('section')!;
-    expect(panel.textContent).toMatch(/Chrome, Edge or another Chromium browser, or the YapShelf\s+extension/);
+    const panel = (await screen.findByRole('heading', { name: 'Backup folder' })).closest('section')!;
+    expect(panel.textContent).toMatch(/Chrome, Edge or another Chromium browser or the YapShelf\s+extension/);
     expect(within(panel as HTMLElement).queryByRole('button', { name: 'Choose a folder' })).toBeNull();
   });
 
@@ -139,6 +176,7 @@ describe('host hooks', () => {
     expect(article.textContent).toMatch(/from an export file/);
     expect(within(article).getByText('test-model-1')).toBeTruthy();
     const aside = await screen.findByRole('complementary', { name: 'Conversation panel' });
+    await userEvent.setup().click(within(aside).getByRole('tab', { name: /Highlights/ }));
     expect(within(aside).getByText('Waiting for review')).toBeTruthy();
   });
 

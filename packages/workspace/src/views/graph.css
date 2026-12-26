@@ -1,580 +1,620 @@
-.ys-graph-page .ys-graph {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
-  gap: clamp(12px, 2vw, 28px);
-}
-.ys-graph-page .ys-graph__stage {
-  isolation: isolate;
-  border: 1px solid var(--ys-border-strong);
-  background-color: var(--ys-surface-2);
-  background-image: radial-gradient(var(--ys-border-strong) 0.8px, transparent 0.9px);
-  background-size: 21px 21px;
-}
-.ys-graph-page .ys-graph__canvas {
-  position: absolute;
-  inset: 0;
-}
-.ys-graph-page .ys-graph__canvas:focus-visible {
-  outline-offset: -4px;
-}
-.ys-map-mode,
-.ys-graph-page .ys-graph__zoom {
-  position: absolute;
-  z-index: 1;
+/* ------------------------------------------------------------------ graph */
+.ys-graph-page {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--ys-border);
-  border-radius: var(--ys-radius);
-  background: var(--ys-surface);
-  box-shadow: var(--ys-shadow-1);
-}
-.ys-map-mode {
-  top: 12px;
-  left: 12px;
-}
-.ys-map-mode button,
-.ys-graph-page .ys-graph__zoom button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--ys-radius);
-  font: inherit;
-  font-size: var(--ys-text-sm);
-  font-weight: 600;
-  background: transparent;
-  color: var(--ys-text-2);
-  cursor: pointer;
-}
-.ys-map-mode button:hover,
-.ys-graph-page .ys-graph__zoom button:hover {
-  background: var(--ys-surface-2);
-}
-.ys-map-mode button[aria-pressed='true'] {
-  color: var(--ys-surface);
-  background: var(--ys-text);
-}
-.ys-map-mode svg {
-  width: 15px;
-  height: 15px;
-}
-.ys-map-key {
-  position: absolute;
-  bottom: 16px;
-  left: 12px;
-  display: flex;
-  gap: 10px;
-  color: var(--ys-text-2);
-  background: var(--ys-surface-2);
-  font-size: var(--ys-text-xs);
-  pointer-events: none;
-}
-.ys-graph-page .ys-graph__hint {
-  bottom: 64px;
-  max-width: 32ch;
-  background: var(--ys-surface);
-}
-.ys-graph-page .ys-graph__side {
-  padding: 2px 4px 12px;
-}
-.ys-graph__side > section,
-.ys-graph-page .ys-graph__toggles {
-  padding-top: 14px;
-  border-top: 1px solid var(--ys-border);
-}
-.ys-map-help {
-  margin: 0;
-  color: var(--ys-text-2);
-  font-size: var(--ys-text-sm);
-  line-height: 1.55;
-}
-@media (max-width: 1050px) {
-  .ys-graph-page .ys-graph {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ys-workspace .ys-graph-page {
-    height: auto;
-  }
-  .ys-graph-page .ys-graph__stage {
-    height: clamp(320px, 53dvh, 540px);
-    min-height: 0;
-  }
-}
-@media (max-width: 580px) {
-  .ys-map-key {
-    top: 62px;
-    bottom: auto;
-  }
-}
-
-.ys-desk-content .ys-graph-page .ys-graph__stage {
-  background: radial-gradient(ellipse at center, #192940, #101a2a 80%);
-  border: 1px solid #334157;
-  box-shadow: none;
-  border-radius: 18px;
-  font-family: system-ui, sans-serif;
-  container-type: inline-size;
-}
-.ys-graph-page .ys-graph__side {
-  font-family: var(--ys-font);
-  padding: 0 8px 24px;
-  overflow: auto;
-  min-height: 0;
-}
-.ys-graph-page .ys-graph__side .ys-section__title {
-  font-size: 15px;
-}
-.ys-graph-page .ys-graph__side .ys-topics__label {
-  font-size: 13px;
-}
-.ys-topic-pages,
-.ys-focus-map header,
-.ys-focus-map footer {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-  color: #c6d4e4;
-}
-.ys-topic-pages {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 2;
-}
-.ys-topic-pages button,
-.ys-focus-map header button,
-.ys-focus-map footer button {
-  border: 1px solid #445368;
-  color: #edf4ff;
-  border-radius: 8px;
-  background: #1d2c40;
-  min-width: 31px;
-  padding: 7px 9px;
-  cursor: pointer;
-  font: inherit;
-}
-.ys-topic-pages button:disabled,
-.ys-focus-map button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.ys-focus-map {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  padding: 16px;
-  color: #ebf2fc;
-  overflow: auto;
-}
-.ys-focus-map header {
-  justify-content: space-between;
-}
-.ys-focus-map footer {
-  justify-content: center;
-}
-.ys-focus-plot {
-  position: relative;
-  min-height: 285px;
-}
-.ys-focus-plot svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+  flex-direction: column;
   height: 100%;
-  pointer-events: none;
+  min-height: 0;
+  padding: 0 clamp(16px, 2.5vw, 38px) var(--ys-space-4);
 }
-.ys-focus-plot a,
-.ys-focus-plot button {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  gap: 6px;
-  text-decoration: none;
-  padding: 12px;
-  box-sizing: border-box;
-  width: 26%;
-  color: #edf3ff;
-  background: #1d3049;
-  border: 1px solid #476384;
-  border-radius: 13px;
-  text-align: left;
-  cursor: pointer;
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
-}
-.ys-focus-plot a.ys-focus-center {
-  left: 37%;
-  background: #e5efff;
-  color: #132741;
-  box-shadow: 0 6px 24px #0309153b;
-}
-.ys-focus-plot strong {
-  font-weight: 550;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.ys-focus-plot small {
-  color: #aacef7;
-  font-size: 12px;
-  text-transform: capitalize;
-}
-.ys-focus-plot a small,
-.ys-focus-plot a span {
-  color: #345680;
-  font-size: 12px;
-}
-.ys-focus-plot button:hover,
-.ys-topic-pages button:hover {
-  background: #293f5b;
-  border-color: #91bbeb;
-}
-.ys-focus-plot button:focus-visible,
-.ys-focus-plot a:focus-visible {
-  outline: 3px solid #efc778;
-}
-.ys-graph__selected .ys-node-links {
-  max-height: 32vh;
-  overflow: auto;
-  list-style: none;
-  padding: 0;
-}
-.ys-graph__selected .ys-node-links a {
-  display: grid;
-  gap: 4px;
-  padding: 9px 2px;
-  border-bottom: 1px solid var(--ys-border);
-  text-decoration: none;
-  font-size: 14px;
-}
-.ys-node-links small {
-  color: var(--ys-text-3);
-}
-@container (max-width:600px) {
-  .ys-topic-pages {
-    top: auto;
-    bottom: 14px;
-    left: 10px;
-    right: auto;
-    gap: 3px;
-  }
-  .ys-topic-pages button {
-    padding: 6px;
-    min-width: 25px;
-  }
-  .ys-topic-pages span {
-    font-size: 10px;
-  }
-  .ys-focus-plot {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: auto;
-    overflow: auto;
-  }
-  .ys-focus-plot svg {
-    display: none;
-  }
-  .ys-focus-plot a,
-  .ys-focus-plot button {
-    position: static;
-    width: auto;
-    transform: none;
-    flex: none;
-  }
-  .ys-focus-plot button {
-    margin-left: 18px;
-    border-left: 3px solid #8ec5f7;
-  }
-}
-.ys-graph-page .ys-graph__canvas[hidden] {
-  display: none;
-}
-
-.ys-desk-content .ys-graph-page {
-  padding: 0 clamp(16px, 2.5vw, 38px) 4px;
-}
-.ys-atlas-header {
+.ys-graph-header {
   display: flex;
-  align-items: baseline;
-  gap: 18px;
-  padding: 20px 0 18px;
   flex-wrap: wrap;
-}
-.ys-atlas-header h1 {
-  font: 600 34px/1.12 var(--ys-font-reading);
-  letter-spacing: -0.05em;
-  margin: 0;
-}
-.ys-atlas-header p {
-  font: 13px var(--ys-font);
-  color: var(--ys-text-2);
-  margin: 0;
-}
-.ys-atlas-header p span {
-  padding: 0 4px;
-  color: var(--ys-text-3);
-}
-.ys-graph-page .ys-graph {
-  gap: 0;
-  border: 1px solid var(--ys-border);
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--ys-surface);
-}
-.ys-desk-content .ys-graph-page .ys-graph__stage {
-  border: 0;
-  border-radius: 0;
-  background-color: color-mix(in srgb, var(--ys-bg) 45%, var(--ys-surface));
-  background-image: radial-gradient(color-mix(in srgb, var(--ys-text) 14%, transparent) 0.7px, transparent 0.9px);
-  background-size: 19px 19px;
-}
-.ys-graph-page .ys-graph__side {
-  background: var(--ys-surface);
-  padding: 18px;
-  border-left: 1px solid var(--ys-border);
-  gap: 14px;
-}
-.ys-atlas-caption {
-  display: flex;
-  gap: 5px;
   align-items: center;
-  position: absolute;
-  transform: translate(-50%, -50%);
-  background: var(--ys-surface);
-  border-radius: 8px;
-  box-shadow: 0 2px 5px #281b1010;
-  border: 1px solid var(--ys-border);
-  padding: 6px 8px 6px 11px;
-  cursor: pointer;
-  max-width: min(30cqw, 196px);
-  z-index: 1;
-  color: var(--ys-text);
-  font: 550 13px/1.4 var(--ys-font);
-  letter-spacing: -0.015em;
-  text-transform: capitalize;
+  gap: 6px 18px;
+  padding: 16px 0 14px;
 }
-.ys-atlas-caption span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ys-atlas-caption svg {
-  flex: none;
-  color: var(--ys-text-3);
-}
-.ys-atlas-caption:hover {
-  color: var(--ys-accent);
-  border-color: var(--ys-accent);
-}
-.ys-graph-page .ys-map-mode,
-.ys-graph-page .ys-graph__zoom,
-.ys-topic-pages {
-  border: 1px solid var(--ys-border);
-  background: var(--ys-surface);
-  border-radius: 11px;
-  padding: 3px;
-  box-shadow: 0 2px 5px #281b1009;
-  z-index: 3;
-}
-.ys-graph-page .ys-map-mode button,
-.ys-graph-page .ys-graph__zoom button,
-.ys-topic-pages button {
-  border-radius: 8px;
-  display: grid;
-  grid-auto-flow: column;
-  place-items: center;
-  min-height: 30px;
-  font: 500 12px var(--ys-font);
-  background: transparent;
-  border: none;
+.ys-graph-header p {
+  font-size: var(--ys-text-sm);
   color: var(--ys-text-2);
-}
-.ys-topic-pages,
-.ys-focus-map header,
-.ys-focus-map footer,
-.ys-focus-map {
-  color: var(--ys-text-2);
-  font-family: var(--ys-font);
-}
-.ys-graph-page .ys-map-mode button[aria-pressed='true'],
-.ys-graph-page .ys-topic-pages button:hover {
-  background: var(--ys-accent-soft);
-  color: var(--ys-accent);
-}
-.ys-topic-pages button:last-child {
-  background: var(--ys-surface-2);
-}
-.ys-desk-content .ys-graph-page .ys-map-key {
-  background: var(--ys-surface);
-  color: var(--ys-text-2);
-  font: 12px var(--ys-font);
-}
-.ys-atlas-find {
-  position: relative;
-}
-.ys-atlas-find > svg {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ys-text-3);
-}
-.ys-atlas-find input {
-  padding-left: 34px;
-  font: 14px var(--ys-font);
-  border: 1px solid var(--ys-border);
-  border-radius: 9px;
-  background: var(--ys-bg);
-}
-.ys-atlas-filters summary {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--ys-text-2);
-  padding: 3px 7px;
-}
-.ys-atlas-filters summary::after {
-  content: '+';
-  margin-left: auto;
-}
-.ys-atlas-filters[open] summary::after {
-  content: '−';
-}
-.ys-atlas-filters legend {
-  display: none;
-}
-.ys-graph-page .ys-graph__toggles {
-  border: none;
-  font-size: 13px;
-}
-.ys-graph-page .ys-graph__side .ys-section__title {
-  font: 600 15px var(--ys-font);
-  letter-spacing: -0.01em;
-}
-.ys-graph-page .ys-topics button {
-  min-height: 35px;
-  padding: 6px 5px;
-  border-radius: 7px;
-}
-.ys-graph-page .ys-topics__dot {
-  height: 8px;
-  width: 8px;
-}
-.ys-graph-page .ys-topics__n {
-  font: 12px var(--ys-font);
   font-variant-numeric: tabular-nums;
 }
-.ys-graph-page .ys-topics__label {
-  text-transform: capitalize;
+.ys-graph-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
 }
-.ys-graph-page .ys-focus-plot button,
-.ys-graph-page .ys-focus-map header button,
-.ys-graph-page .ys-focus-map footer button {
-  color: var(--ys-text);
-  border: 1px solid var(--ys-border-strong);
-  background: var(--ys-surface);
-  box-shadow: 0 3px 8px #281c1009;
-}
-.ys-graph-page .ys-focus-plot button:hover {
+.ys-graph-tools [aria-pressed='true'] {
+  color: var(--ys-accent);
   background: var(--ys-accent-soft);
   border-color: var(--ys-accent);
 }
-.ys-graph-page .ys-focus-plot small,
-.ys-graph-page .ys-focus-plot a span {
-  color: var(--ys-text-2);
-  font: 12px var(--ys-font);
+
+.ys-graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  flex: 1;
+  min-height: 420px;
+  overflow: hidden;
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: 14px;
 }
-.ys-graph-page .ys-focus-plot a.ys-focus-center {
-  background: var(--ys-accent-soft);
+.ys-graph__stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ys-surface);
+}
+.ys-graph__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: var(--ys-font);
+  cursor: grab;
+  touch-action: none;
+}
+.ys-graph__canvas:active {
+  cursor: grabbing;
+}
+.ys-graph__canvas:focus-visible {
+  outline-offset: -4px;
+}
+.ys-graph__status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 12px;
+  font-size: var(--ys-text-sm);
   color: var(--ys-text);
-  border: 1px solid var(--ys-accent);
-  box-shadow:
-    0 0 0 6px var(--ys-surface),
-    0 0 0 7px var(--ys-border),
-    0 0 0 17px var(--ys-accent-soft);
-  text-align: center;
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: 10px;
 }
-.ys-focus-center strong {
-  font: 600 18px/1.22 var(--ys-font-reading);
+.ys-graph__status:empty {
+  display: none;
 }
-.ys-atlas-excerpt {
+.ys-graph__status:has(> .ys-button:first-child) {
+  padding: 0;
+  gap: 6px;
+  background: none;
+  border: 0;
+}
+.ys-graph__status strong {
+  font-weight: 600;
+}
+.ys-graph__zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: 10px;
+}
+.ys-graph__zoom button {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 10px;
+  font: 500 var(--ys-text-sm) var(--ys-font);
+  color: var(--ys-text-2);
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.ys-graph__zoom button:hover {
+  color: var(--ys-text);
+  background: var(--ys-surface-2);
+}
+.ys-graph__key {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: flex;
+  gap: 12px;
+  padding: 3px 6px;
+  font-size: var(--ys-text-xs);
+  color: var(--ys-text-2);
+  pointer-events: none;
+  background: var(--ys-surface);
+  border-radius: 6px;
+}
+.ys-graph__scale {
+  display: inline-block;
+  width: 44px;
+  height: 7px;
+  margin-inline: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ys-text-3) 39%, var(--ys-surface)), var(--ys-accent-base));
+  border-radius: 4px;
+}
+
+.ys-graph__side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  border-left: 1px solid var(--ys-border);
+}
+.ys-graph__side .ys-section__title {
+  margin: 0;
+  font: 600 15px/1.3 var(--ys-font);
+  letter-spacing: -0.01em;
+}
+.ys-graph__find {
+  position: relative;
+}
+.ys-graph__find > svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  z-index: 1;
+  color: var(--ys-text-3);
+  transform: translateY(-50%);
+}
+.ys-graph__find input {
+  padding-left: 34px;
+}
+.ys-topics {
+  display: flex;
+  flex-direction: column;
+  margin: 8px -8px 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-topics button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  font: var(--ys-text-sm)/1.35 var(--ys-font);
+  text-align: left;
+  color: var(--ys-text);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ys-topics button:hover,
+.ys-topics button[aria-pressed='true'] {
+  background: var(--ys-accent-soft);
+}
+.ys-topics__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: color-mix(in srgb, var(--ys-text-3) 45%, var(--ys-surface));
+  border-radius: 50%;
+}
+.ys-topics__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-topics__label small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ys-text-xs);
+  color: var(--ys-text-2);
+}
+.ys-graph__link {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ys-graph__link .ys-topics {
+  margin-top: 0;
+}
+.ys-graph__link > .ys-button {
+  align-self: flex-start;
+}
+.ys-topics__n {
+  color: var(--ys-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ys-graph__name {
+  margin: 0;
+  font: 600 19px/1.25 var(--ys-font-reading);
+  overflow-wrap: anywhere;
+}
+.ys-graph__name:focus {
+  outline: none;
+}
+.ys-graph__excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  margin: 12px 0 0;
   font: 15px/1.5 var(--ys-font-reading);
   color: var(--ys-text-2);
   overflow-wrap: anywhere;
-  margin: 6px 0;
 }
-.ys-graph-page .ys-focus-plot path {
-  stroke: var(--ys-accent);
-  stroke-width: 1.6;
+.ys-graph__side .ys-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 0;
 }
-@container (max-width:600px) {
-  .ys-atlas-caption {
-    font-size: 11px;
-    max-width: 39cqw;
-    padding: 4px 6px;
-  }
-  .ys-graph-page .ys-map-key {
-    display: none;
-  }
-  .ys-graph-page .ys-topic-pages {
-    gap: 0;
-  }
-  .ys-graph-page .ys-focus-plot a.ys-focus-center {
-    box-shadow: none;
-    text-align: left;
+.ys-graph__in-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 12px 0 0;
+  font-size: var(--ys-text-sm);
+}
+.ys-graph__in-group .ys-button {
+  margin-left: auto;
+}
+.ys-graph__selected .ys-section__title {
+  margin: 20px 0 6px;
+}
+.ys-graph__selected .ys-node-links {
+  max-height: none;
+  overflow: visible;
+}
+.ys-graph__selected .ys-node-links li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--ys-border);
+}
+.ys-graph__selected .ys-node-links li a {
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ys-text);
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.ys-graph__selected .ys-node-links li a:hover {
+  color: var(--ys-accent);
+}
+.ys-graph__selected .ys-node-links small {
+  color: var(--ys-text-2);
+}
+.ys-node-links button,
+.ys-picked button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ys-text-3);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ys-node-links button:hover,
+.ys-picked button:hover {
+  color: var(--ys-text);
+  background: var(--ys-surface-2);
+}
+.ys-picked {
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: var(--ys-text-sm);
+  list-style: none;
+}
+.ys-picked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ys-picked span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-graph-inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.ys-graph-inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ys-graph-inline > .ys-button {
+  height: 36px;
+}
+.ys-graph__filters summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-2);
+  cursor: pointer;
+}
+.ys-graph__filters fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.ys-graph__help {
+  margin: 0;
+  font-size: var(--ys-text-sm);
+  line-height: 1.5;
+  color: var(--ys-text-2);
+}
+
+.ys-finds__text {
+  display: grid;
+  gap: 1px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.ys-finds__text small {
+  font-size: var(--ys-text-xs);
+  font-weight: 400;
+  color: var(--ys-text-2);
+}
+
+/* ------------------------------------------------------------------ timeline and heatmap */
+.ys-graph__stage:not([data-view='map']) .ys-graph__status {
+  top: auto;
+  bottom: 12px;
+}
+.ys-heat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 20px 60px;
+  overflow: auto;
+}
+.ys-graph-header .ys-segmented,
+.ys-heat .ys-segmented {
+  margin: 0;
+}
+.ys-heat table {
+  width: 100%;
+  max-width: 1180px;
+  font-size: var(--ys-text-sm);
+  table-layout: fixed;
+  border-spacing: 2px;
+  border-collapse: separate;
+}
+.ys-heat th {
+  overflow: hidden;
+  font-weight: 450;
+  color: var(--ys-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-heat thead th {
+  padding: 0 2px 4px;
+  font-size: var(--ys-text-xs);
+}
+.ys-heat thead th:first-child {
+  width: 168px;
+}
+.ys-heat tbody th {
+  padding-right: 10px;
+  font-weight: 550;
+  color: var(--ys-text);
+  text-align: left;
+}
+.ys-heat td {
+  height: 38px;
+  padding: 0;
+  background: color-mix(in srgb, var(--ys-text) 3%, var(--ys-surface));
+  border-radius: 4px;
+}
+.ys-heat td button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font: 550 var(--ys-text-sm) var(--ys-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--ys-text);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+/* One colour, from a little to a lot, and never so dark that the number on it is hard to read. Also the days of the
+   calendar in Studio. */
+[data-level] {
+  background: color-mix(in oklab, var(--ys-chart-sky) var(--level), var(--ys-surface));
+}
+[data-level='1'] {
+  --level: 14%;
+}
+[data-level='2'] {
+  --level: 28%;
+}
+[data-level='3'] {
+  --level: 42%;
+}
+[data-level='4'] {
+  --level: 56%;
+}
+[data-level='5'] {
+  --level: 70%;
+}
+.ys-heat td button:hover {
+  outline: 1px solid var(--ys-text-2);
+}
+.ys-heat td button[aria-pressed='true'] {
+  outline: 2px solid var(--ys-text);
+}
+
+/* ------------------------------------------------------------------ shapes and look */
+.ys-popover.ys-graph-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(300px, 100vw - 24px);
+  max-height: min(520px, 80vh);
+  padding: 16px;
+}
+.ys-graph-pop .ys-graph-inline {
+  margin: 0;
+}
+.ys-graph-pop > .ys-button {
+  align-self: flex-start;
+}
+.ys-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.ys-shapes button {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 10px 4px 8px;
+  font: 500 var(--ys-text-sm) var(--ys-font);
+  color: var(--ys-text);
+  background: none;
+  border: 1px solid var(--ys-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.ys-shapes button:hover {
+  border-color: var(--ys-accent);
+  background: var(--ys-accent-soft);
+}
+.ys-shapes svg {
+  width: 54px;
+  height: 54px;
+  fill: var(--ys-text-2);
+}
+.ys-shapes button:hover svg {
+  fill: var(--ys-accent);
+}
+.ys-graph-slider {
+  display: grid;
+  grid-template-columns: 1fr 116px;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--ys-text-sm);
+}
+.ys-graph-slider input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--ys-accent);
+}
+
+/* ------------------------------------------------------------------ the small one on Home */
+.ys-map-preview {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  background: var(--ys-surface);
+  border-left: 1px solid var(--ys-border);
+}
+.ys-map-preview .ys-graph__stage {
+  position: absolute;
+  inset: 0 0 46px;
+}
+.ys-map-preview > span {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-2);
+}
+.ys-map-preview > a {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  font-size: var(--ys-text-sm);
+  font-weight: 600;
+  color: var(--ys-accent);
+}
+
+@media (max-width: 1100px) {
+  .ys-map-preview {
+    height: 254px;
+    border-top: 1px solid var(--ys-border);
+    border-left: 0;
   }
 }
 @media (max-width: 1050px) {
-  .ys-graph-page .ys-graph__side {
-    border: 0;
+  .ys-graph-page {
+    height: auto;
+  }
+  .ys-graph {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+    overflow: visible;
+  }
+  .ys-graph__stage {
+    height: clamp(340px, 58dvh, 620px);
+    border-radius: 13px 13px 0 0;
+  }
+  .ys-graph__side {
+    overflow: visible;
     border-top: 1px solid var(--ys-border);
+    border-left: 0;
   }
-  .ys-atlas-header {
-    gap: 5px 14px;
+  .ys-graph-tools {
+    margin-left: 0;
   }
 }
-.ys-graph-page .ys-focus-plot small {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: none;
-}
-.ys-graph-page .ys-focus-center small {
-  text-transform: capitalize;
-}
-.ys-graph-page .ys-focus-plot > p {
-  position: absolute;
-  top: 76%;
-  width: 100%;
-  text-align: center;
-  margin: 0;
-}
-.ys-graph-page .ys-graph__selected {
-  background: transparent;
-  padding-inline: 0;
-}
-.ys-graph-page .ys-graph__selected .ys-node-links {
-  width: 100%;
-}
-.ys-graph-page .ys-graph__selected .ys-graph__name {
-  font: 600 19px/1.2 var(--ys-font-reading);
-}
-@container (max-width:600px) {
-  .ys-graph-page .ys-focus-plot > p {
+@media (max-width: 600px) {
+  .ys-graph-header {
+    padding-top: 10px;
+  }
+  .ys-graph__key {
+    display: none;
+  }
+  .ys-heat {
+    padding-inline: 12px;
+  }
+  .ys-heat table {
+    table-layout: auto;
+  }
+  .ys-heat td {
+    min-width: 44px;
+  }
+  .ys-heat th:first-child {
+    position: sticky;
+    left: -12px;
+    width: auto;
+    max-width: 116px;
+    background: var(--ys-surface);
+  }
+  .ys-map-preview {
+    height: auto;
+  }
+  .ys-map-preview > .ys-graph__stage,
+  .ys-map-preview > span {
+    display: none;
+  }
+  .ys-map-preview > a {
     position: static;
+    display: block;
+    padding: 11px 22px;
   }
 }

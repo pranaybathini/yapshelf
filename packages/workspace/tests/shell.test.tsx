@@ -16,11 +16,11 @@ describe('the shell and its navigation', () => {
     const understand = within(nav).getByRole('list', { name: 'Explore' });
     expect(within(understand).getAllByRole('link').map((a) => a.textContent?.replace(/\d+waiting for review$/, '').trim())).toEqual(['Knowledge', 'Graph', 'Insights']);
     const reuse = within(nav).getByRole('list', { name: 'Tools' });
-    expect(within(reuse).getAllByRole('link').map((a) => a.textContent)).toEqual(['Prompts', 'Studio', 'Export']);
+    expect(within(reuse).getAllByRole('link').map((a) => a.textContent)).toEqual(['Prompts', 'Studio', 'Diagrams', 'Export']);
 
     // Search lives in the launcher (and `/`), not in the list of places.
     expect(within(nav).queryByRole('link', { name: /^Search/ })).toBeNull();
-    expect(within(nav).getByRole('button', { name: 'Open command palette' }).textContent).toContain('Search everything');
+    expect(within(nav).getByRole('button', { name: /^Search everything/ }).textContent).toContain('Search everything');
   });
 
   it('the launcher opens one search that also finds text inside conversations', async () => {
@@ -28,7 +28,7 @@ describe('the shell and its navigation', () => {
     await seedFixtures(repo);
     const user = userEvent.setup();
     await renderApp(makeBackend(repo));
-    await user.click(screen.getByRole('button', { name: 'Open command palette' }));
+    await user.click(screen.getByRole('button', { name: /^Search everything/ }));
     const box = await screen.findByRole('combobox', { name: /Search everything/ });
     await user.type(box, 'borrow');
     // Titles are listed, and one entry runs the full-text search.
@@ -52,8 +52,9 @@ describe('the shell and its navigation', () => {
     expect(nav().className).toContain('is-collapsed');
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Library' })).toBeTruthy();
 
-    // Opening it is for this visit only.
+    // Remember the reader preference separately from the library.
     await user.click(within(nav()).getByRole('button', { name: 'Expand sidebar' }));
+    expect(JSON.parse(localStorage.getItem('yapshelf.appearance')!).readerSidebarExpanded).toBe(true);
     expect(nav().className).not.toContain('is-collapsed');
 
     await go('#/');
@@ -64,23 +65,25 @@ describe('the shell and its navigation', () => {
 it('changes the theme directly from the top bar and keeps it on navigation', async () => {
   const user = userEvent.setup();
   await renderApp(makeBackend(newRepo()));
-  const theme = screen.getByRole('combobox', { name: 'Theme' });
-  await user.selectOptions(theme, 'sepia');
+  const pick = (name: string) => within(screen.getByRole('group', { name: 'Appearance' })).getByRole('button', { name });
+  await user.click(pick('Sepia Reading theme'));
   expect(document.documentElement.dataset.ysTheme).toBe('sepia');
   await go('#/graph');
-  expect((screen.getByRole('combobox', { name: 'Theme' }) as HTMLSelectElement).value).toBe('sepia');
-  await user.selectOptions(theme, 'system');
+  expect(pick('Sepia Reading theme').getAttribute('aria-pressed')).toBe('true');
+  // The phone button steps to the next theme, which after the last is "system".
+  await user.click(screen.getByRole('button', { name: /^Change theme/ }));
   expect(document.documentElement.dataset.ysTheme).toBeUndefined();
+  expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull();
 });
 
-it('keeps the dock and theme picker usable with the sidebar fully hidden', async () => {
+it('keeps the dock and theme buttons usable with the sidebar fully hidden', async () => {
   const user = userEvent.setup();
   await renderApp(makeBackend(newRepo()));
   await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
   const dock = screen.getByRole('navigation', { name: 'Quick access' });
   await user.click(within(dock).getByRole('link', { name: 'Go to Settings' }));
   await screen.findByRole('heading', { name: 'Settings', level: 1 });
-  expect(screen.getByRole('combobox', { name: 'Theme' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Appearance' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Show sidebar' }));
   expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull();
 });
@@ -109,9 +112,9 @@ it('magnifies nearby dock icons and resets when the pointer leaves', async () =>
   const dock = screen.getByRole('navigation', { name: 'Quick access' });
   const items = within(dock).getAllByRole('link');
   items[0]!.getBoundingClientRect = () => new DOMRect(0, 0, 56, 48);
-  fireEvent.pointerMove(dock, { clientX: 252, pointerType: 'mouse' });
+  fireEvent.pointerMove(dock, { clientX: 308, pointerType: 'mouse' });
   expect(within(dock).getByRole('link', { name: 'Go to Prompts' }).style.getPropertyValue('--lift')).toBe('1');
-  expect(items[3]!.style.getPropertyValue('--lift')).toBe('0.25');
+  expect(items[4]!.style.getPropertyValue('--lift')).toBe('0.25');
   expect(items[0]!.style.getPropertyValue('--lift')).toBe('0');
   fireEvent.pointerLeave(dock);
   expect(items[4]!.style.getPropertyValue('--lift')).toBe('');
@@ -120,7 +123,7 @@ it('magnifies nearby dock icons and resets when the pointer leaves', async () =>
 it('finds project names and prompt bodies from the keyboard launcher',async()=>{
  const repo=newRepo();await repo.createPrompt({title:'Review code',body:'Review the Alpine build'});await repo.createProject({name:'Alpine trail'});
  const user=userEvent.setup();await renderApp(makeBackend(repo));
- await user.click(screen.getByRole('button',{name:'Open command palette'}));
+ await user.click(screen.getByRole('button',{name:/^Search everything/}));
  await user.type(screen.getByRole('combobox',{name:/Search everything/}),'alpine');
  expect(screen.getByRole('option',{name:/Alpine trail/})).toBeTruthy();
  await user.click(screen.getByRole('option',{name:/Review code/}));

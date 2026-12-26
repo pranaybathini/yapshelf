@@ -13,6 +13,9 @@
   color: var(--ys-accent);
   text-underline-offset: 2px;
 }
+.ys-workspace .ys-skip-link {
+  color: var(--ys-accent-text);
+}
 .ys-workspace a:hover {
   color: var(--ys-accent-hover);
 }
@@ -136,6 +139,30 @@
   margin-bottom: var(--ys-space-2);
   padding: 0;
 }
+/* A fold-out without a look of its own. */
+.ys-workspace details:not([class]) > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 4px;
+  font-size: var(--ys-text-md);
+  font-weight: 560;
+  color: var(--ys-text-2);
+  cursor: pointer;
+  border-radius: var(--ys-radius-sm, 4px);
+}
+.ys-workspace details:not([class]) > summary:hover {
+  color: var(--ys-text);
+}
+.ys-workspace details:not([class])[open] > summary {
+  margin-bottom: var(--ys-space-3);
+}
+.ys-workspace details:not([class]) > * + *:not(summary) {
+  margin-top: var(--ys-space-3);
+}
+.ys-settings__subhead {
+  font-size: var(--ys-text-lg);
+  font-weight: 600;
+}
 .ys-prose-list {
   margin: 0;
   padding-left: 1.2em;
@@ -150,10 +177,22 @@
   flex-direction: column;
   gap: var(--ys-space-3);
 }
+.ys-command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ys-space-2);
+  margin: var(--ys-space-2) 0 var(--ys-space-3);
+}
+.ys-command .ys-button {
+  flex: none;
+}
 .ys-code-line {
-  margin: var(--ys-space-2) 0 var(--ys-space-1);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   padding: var(--ys-space-2) var(--ys-space-3);
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-family: var(--ys-mono);
   font-size: var(--ys-text-sm);
   background: var(--ys-surface-2);
@@ -317,6 +356,27 @@ a.ys-list__title:hover {
 .ys-activity__time {
   font-size: var(--ys-text-xs);
   color: var(--ys-text-2);
+}
+
+.ys-ai-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-ai-changes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ys-space-4);
+  padding: var(--ys-space-2) 0;
+  border-top: 1px solid var(--ys-border);
+}
+.ys-ai-changes li:first-child {
+  border-top: 0;
+}
+.ys-ai-changes p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .ys-facts {

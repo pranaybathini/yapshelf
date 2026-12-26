@@ -1,3 +1,5 @@
+import { isNote } from '@yapshelf/core/notes';
+import { sketchText } from '@yapshelf/core/sketches';
 import { Dialog, Kbd } from '@yapshelf/ui';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLibrary } from '../context';
@@ -63,11 +65,23 @@ function PaletteDialog({ onClose, commands }: { onClose: () => void; commands: P
     const projects:PaletteCommand[]=q?library.projects.filter(p=>!p.archivedAt&&matchesQuery(p.name,q)).slice(0,3).map(p=>({
       id:'project:'+p.id,group:'Projects',label:p.name,run:()=>navigate({name:'project',id:p.id,tab:'overview'})
     })):[];
+    const notes: PaletteCommand[] = q
+      ? library.items
+          .filter((i) => isNote(i) && matchesQuery(`${i.title} ${i.content}`, q))
+          .slice(0, 4)
+          .map((i) => ({ id: `note:${i.id}`, group: 'Notes', label: i.title, run: () => navigate({ name: 'notes', id: i.id }) }))
+      : [];
+    const diagrams: PaletteCommand[] = q
+      ? library.sketches
+          .filter((s) => matchesQuery(`${s.title} ${sketchText(s.scene)}`, q))
+          .slice(0, 4)
+          .map((s) => ({ id: `diagram:${s.id}`, group: 'Diagrams', label: s.title, run: () => navigate({ name: 'diagrams', id: s.id }) }))
+      : [];
     const full: PaletteCommand[] = q
       ? [{ id: 'search:all', group: 'Search', label: `Search all text for “${q}”`, hint: 'Every message', icon: <Search />, run: () => navigate({ name: 'search', q }) }]
       : [];
-    return [...own, ...chats,...projects,...prompts, ...full];
-  }, [commands, library.conversations,library.projects,library.prompts, query]);
+    return [...own, ...chats, ...notes, ...diagrams, ...projects, ...prompts, ...full];
+  }, [commands, library.conversations, library.items, library.sketches, library.projects, library.prompts, query]);
 
   const index = Math.min(active, Math.max(entries.length - 1, 0));
   const choose = (entry: PaletteCommand | undefined) => {
@@ -105,8 +119,8 @@ function PaletteDialog({ onClose, commands }: { onClose: () => void; commands: P
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={entries.length ? `${listId}-${index}` : undefined}
-          aria-label="Search everything, or type a command"
-          placeholder="Search everything, or type a command…"
+          aria-label="Search everything or type a command"
+          placeholder="Search everything or type a command…"
           value={query}
           onChange={(e) => {
             setQuery(e.currentTarget.value);

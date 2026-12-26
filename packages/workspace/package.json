@@ -10,6 +10,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./*.css": "./src/*.css",
+    "./vite": {
+      "types": "./vite/offline-excalidraw.d.mts",
+      "default": "./vite/offline-excalidraw.mjs"
+    },
     "./*": "./src/*.ts"
   },
   "scripts": {
@@ -19,6 +23,7 @@
     "build:dev": "vite build --config dev/vite.config.ts"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
     "@yapshelf/core": "workspace:*",
     "@yapshelf/ui": "workspace:*",
     "dexie": "^4.4.7",

@@ -1,0 +1,277 @@
+.ys-notes {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 48px);
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(16px, 2.5vw, 36px);
+}
+.ys-notes__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ys-space-3);
+  min-width: 0;
+}
+.ys-notes__list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ys-notes__list .ys-library__title {
+  margin: 0;
+  font-size: 24px;
+}
+.ys-notes__list ul,
+.ys-note__links ul,
+.ys-about__notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ys-notes__list li {
+  border-top: 1px solid var(--ys-border);
+}
+.ys-notes__list li:first-child {
+  border-top-color: transparent;
+}
+.ys-notes__list li a {
+  display: grid;
+  gap: 3px;
+  margin-inline: -10px;
+  padding: 11px 10px;
+  color: var(--ys-text);
+  text-decoration: none;
+  border-radius: var(--ys-radius);
+}
+.ys-notes__list li a:hover {
+  background: color-mix(in srgb, var(--ys-text) 5%, transparent);
+}
+.ys-notes__list li a[aria-current] {
+  background: var(--ys-accent-soft);
+}
+.ys-notes__list li strong,
+.ys-notes__list li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-notes__list li strong {
+  font-weight: 600;
+}
+.ys-notes__list li span {
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-2);
+}
+.ys-notes__list li small {
+  font-size: var(--ys-text-xs);
+  color: var(--ys-text-3);
+}
+.ys-notes__page {
+  min-width: 0;
+}
+
+.ys-note {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  min-height: calc(100dvh - 190px);
+}
+.ys-note__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+.ys-note__bar .ys-segmented {
+  margin: 0;
+}
+.ys-note__state {
+  margin: 0 auto 0 8px;
+}
+.ys-note__bar .ys-note__back {
+  display: none;
+}
+.ys-note__title {
+  width: 100%;
+  margin: 22px 0 0;
+  padding: 0;
+  font: 600 clamp(26px, 2.6vw, 34px) / 1.2 var(--ys-font-reading);
+  letter-spacing: -0.02em;
+  color: var(--ys-text);
+  background: none;
+  border: 0;
+  outline: none;
+}
+.ys-note__title::placeholder,
+.ys-note__write textarea::placeholder {
+  color: var(--ys-text-3);
+  opacity: 1;
+}
+.ys-note__tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 14px -8px 6px;
+  padding: 5px 0;
+  background: var(--ys-bg);
+}
+.ys-note__tools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  color: var(--ys-text-2);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+}
+.ys-note__tools button:hover {
+  color: var(--ys-text);
+  background: color-mix(in srgb, var(--ys-text) 8%, transparent);
+}
+.ys-note__tools svg {
+  width: 17px;
+  height: 17px;
+}
+.ys-note__write {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+.ys-note__write textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 46dvh;
+  padding: 0 0 40px;
+  overflow: hidden;
+  font: 17px / 1.65 var(--ys-font-reading);
+  color: var(--ys-text);
+  caret-color: var(--ys-accent);
+  resize: none;
+  background: none;
+  border: 0;
+  outline: none;
+}
+textarea.ys-note__text:focus-visible,
+.ys-note input.ys-note__title:focus-visible {
+  outline: none;
+}
+/* The page itself is the field: the caret shows where you are, and the line under the name shows the focus. */
+.ys-note__title:focus-visible,
+.ys-note__write:has(textarea:focus-visible) {
+  box-shadow: 0 -1px 0 0 var(--ys-accent);
+}
+.ys-note__title:focus-visible {
+  box-shadow: 0 1px 0 0 var(--ys-accent);
+}
+.ys-note__read {
+  cursor: text;
+  flex: 1;
+  margin-top: 20px;
+  font: 17px / 1.65 var(--ys-font-reading);
+}
+.ys-note__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ys-border);
+}
+.ys-note__foot .ys-field {
+  min-width: 190px;
+}
+.ys-note__foot p {
+  margin: 0;
+}
+.ys-note__links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px 32px;
+  margin-top: 26px;
+}
+.ys-note__links h2 {
+  margin: 0 0 6px;
+}
+.ys-note__links li,
+.ys-about__notes li {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.ys-note-links {
+  position: absolute;
+  z-index: 20;
+  width: min(360px, 100%);
+  max-height: 300px;
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  font: var(--ys-text-sm) / 1.35 var(--ys-font);
+  list-style: none;
+  background: var(--ys-surface);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius);
+  box-shadow: var(--ys-shadow-2);
+}
+.ys-note-links li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.ys-note-links li[aria-disabled] {
+  display: block;
+  color: var(--ys-text-2);
+  cursor: default;
+}
+.ys-note-links li[aria-selected='true'],
+.ys-note-links li:not([aria-disabled]):hover {
+  background: var(--ys-accent-soft);
+}
+.ys-note-links svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ys-text-3);
+}
+.ys-note-links span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ys-note-links small {
+  font-size: var(--ys-text-xs);
+  color: var(--ys-text-2);
+}
+
+@media (max-width: 900px) {
+  .ys-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ys-notes[data-detail='true'] .ys-notes__list {
+    display: none;
+  }
+  .ys-note__bar .ys-note__back {
+    display: inline-flex;
+  }
+}
+@media (min-width: 901px) {
+  .ys-notes__list {
+    position: sticky;
+    top: 12px;
+  }
+  .ys-notes__list ul {
+    max-height: max(240px, calc(100dvh - 260px));
+    overflow: hidden auto;
+    padding-inline: 10px;
+    margin-inline: -10px;
+  }
+}

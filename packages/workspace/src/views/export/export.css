@@ -1,0 +1,131 @@
+/* The export window: formats on the left, what you will get on the right. */
+.ys-export .ys-dialog__body {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 24px;
+}
+.ys-export__formats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ys-export__formats fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ys-export__formats legend {
+  padding: 0 0 4px;
+  font-size: var(--ys-text-sm);
+  color: var(--ys-text-2);
+}
+.ys-export__formats label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 10px;
+  margin-inline: -10px;
+  font-weight: 550;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ys-export__formats label:hover {
+  background: var(--ys-surface-2);
+}
+.ys-export__formats input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ys-accent-base);
+}
+.ys-export__file {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  /* The window stays the same size when you go through the formats. */
+  min-height: 480px;
+}
+.ys-export__preview {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 300px;
+  margin: 0;
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius);
+}
+pre.ys-export__preview {
+  padding: 12px 14px;
+  overflow: auto;
+  font: 12.5px/1.55 var(--ys-mono);
+  color: var(--ys-text-2);
+  white-space: pre;
+  background: var(--ys-surface-2);
+}
+/* The corner opposite the date in the video. */
+.ys-export__film {
+  position: relative;
+}
+.ys-export__film .ys-button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+}
+/* Squares, as drawing programs show that there is nothing behind the picture. */
+.ys-export__preview[data-clear='true'] {
+  background: conic-gradient(var(--ys-surface-2) 25%, transparent 0 50%, var(--ys-surface-2) 0 75%, transparent 0) 0 0 / 18px 18px;
+}
+.ys-export__summary,
+.ys-export__problem {
+  margin: 0;
+  font-size: var(--ys-text-sm);
+  line-height: 1.5;
+}
+.ys-export__summary {
+  color: var(--ys-text-2);
+}
+.ys-export__summary span {
+  color: var(--ys-text);
+  font-variant-numeric: tabular-nums;
+}
+.ys-export__problem {
+  font-weight: 550;
+}
+.ys-export__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.ys-export__options .ys-field {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+@media (max-width: 640px) {
+  .ys-export .ys-dialog__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .ys-export__formats {
+    gap: 8px;
+  }
+  .ys-export__formats fieldset {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  .ys-export__formats label {
+    min-height: 40px;
+  }
+  .ys-export__file {
+    min-height: 0;
+  }
+  .ys-export__preview {
+    height: 200px;
+  }
+}

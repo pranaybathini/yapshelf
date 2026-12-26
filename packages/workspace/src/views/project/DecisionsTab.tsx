@@ -1,3 +1,4 @@
+import { findPossibleConflicts } from '@yapshelf/core/knowledge/decisions';
 import { Button, EmptyState, Markdown } from '@yapshelf/ui';
 import type { KnowledgeItem, Project } from '@yapshelf/core/model';
 import { CornerDownRight, Plus } from 'lucide-react';
@@ -12,7 +13,9 @@ export function DecisionsTab({ project }: { project: Project }) {
   const view = useView();
   const [replacing, setReplacing] = useState<KnowledgeItem>();
   const [creating, setCreating] = useState(false);
-  const entries = currentDecisions(view.itemsFor(project.id));
+  const items = view.itemsFor(project.id);
+  const entries = currentDecisions(items);
+  const conflicts = findPossibleConflicts(items.filter(i => i.review === 'approved').map(i => ({...i,projectId:project.id})));
 
   return (
     <div className="ys-stack">
@@ -22,6 +25,20 @@ export function DecisionsTab({ project }: { project: Project }) {
           Record a decision
         </Button>
       </div>
+      {conflicts.length > 0 && (
+        <details className="ys-stack">
+          <summary>Possible conflicts between approved decisions ({conflicts.length})</summary>
+          <ul>
+            {conflicts.map(({ a, b, reason }) => (
+              <li key={JSON.stringify([a.id,b.id])}>
+                <a href={href({name:'knowledge',id:a.id})}>{a.title}</a> and{' '}
+                <a href={href({name:'knowledge',id:b.id})}>{b.title}</a>
+                <p className="ys-small">{reason}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {entries.length ? (
         <ol className="ys-decisions">
           {entries.map(({ item, history }) => (
@@ -56,7 +73,7 @@ export function DecisionsTab({ project }: { project: Project }) {
           ))}
         </ol>
       ) : (
-        <EmptyState level={3} title="No decisions yet" description="Highlight a decision in a conversation, or record one here." />
+        <EmptyState level={3} title="No decisions yet" description="Highlight a decision in a conversation or record one here." />
       )}
       {replacing ? <SupersedeDialog decision={replacing} open onClose={() => setReplacing(undefined)} /> : null}
       <ItemFormDialog open={creating} onClose={() => setCreating(false)} defaults={{ projectId: project.id, type: 'decision' }} />

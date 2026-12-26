@@ -12,6 +12,7 @@ import {
   resetAppearanceCache,
   updateAppearance,
 } from '../src/theme';
+import { displayQuote } from '../src/format';
 import { groupLabel } from '../src/views/Conversations';
 
 describe('appearance preferences', () => {
@@ -97,6 +98,22 @@ describe('reader helpers', () => {
   it('lists prompts as contents', () => {
     const c = convo('a', 'DB');
     expect(outlineOf(c)).toEqual([{ messageId: '1', index: 0, label: 'How do I pick a database?' }]);
+  });
+
+  it('names a question that starts with a picture by its words, not by the picture link', () => {
+    const c = convo('p', 'Map', [
+      msg('1', 'user', '![Uploaded image](https://local.yapshelf.invalid/a.png)\n\nDraw a map of an island'),
+      msg('2', 'user', '![Uploaded image](https://local.yapshelf.invalid/b.png) What is this?'),
+      msg('3', 'user', '![Uploaded image](https://local.yapshelf.invalid/c.png)'),
+    ]);
+    expect(outlineOf(c).map((o) => o.label)).toEqual(['Draw a map of an island', 'What is this?', 'Picture']);
+  });
+
+  it('leaves pictures out of short previews, also when the preview ends inside a link', () => {
+    expect(displayQuote('![A map](https://images.openai.com/static/a.png)\n\nDraw **this**')).toBe('Draw this');
+    expect(displayQuote('Draw this ![A map](https://images.openai.com/sta')).toBe('Draw this');
+    expect(displayQuote('Draw this ![A ma')).toBe('Draw this');
+    expect(displayQuote('See [the docs](https://example.com)!')).toBe('See the docs!');
   });
 
   it('falls back to headings for a clip with no prompts', () => {

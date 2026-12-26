@@ -18,6 +18,7 @@ import {
   type ThemeChoice,
   type UiFont,
 } from '../theme';
+import { ChoiceGroup, type Choice } from './ChoiceGroup';
 
 /** Swatches shown in the previews. They mirror tokens.css so a preview matches the real theme. */
 const PREVIEW: Record<Exclude<ThemeChoice, 'system'>, { bg: string; side: string; surface: string; text: string; muted: string; line: string; accent: string }> = {
@@ -65,51 +66,6 @@ function SystemThumb() {
   );
 }
 
-interface Option<T extends string> {
-  value: T;
-  label: string;
-  hint?: string;
-  /** Inline style for the sample text, so a font option shows in its own typeface. */
-  sample?: string;
-}
-
-function Group<T extends string>({
-  legend,
-  description,
-  value,
-  options,
-  onChange,
-  variant = 'chips',
-}: {
-  legend: string;
-  description?: string;
-  value: T;
-  options: readonly Option<T>[];
-  onChange: (v: T) => void;
-  variant?: 'chips' | 'cards';
-}) {
-  const name = useId();
-  return (
-    <fieldset className="ys-fieldset ys-appearance__group">
-      <legend className="ys-appearance__legend">{legend}</legend>
-      {description ? <p className="ys-appearance__desc">{description}</p> : null}
-      <div className={variant === 'cards' ? 'ys-choice-cards' : 'ys-chips'}>
-        {options.map((o) => (
-          <label key={o.value} className={variant === 'cards' ? 'ys-choice-card' : 'ys-chip'} data-value={o.value}>
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            <span className="ys-choice-card__body">
-              <span className="ys-chip__label" style={o.sample ? { fontFamily: o.sample } : undefined}>
-                {o.label}
-              </span>
-              {o.hint ? <span className="ys-chip__hint">{o.hint}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (v: boolean) => void }) {
   const id = useId();
   return (
@@ -135,31 +91,31 @@ const ACCENT_SWATCH: Record<AccentChoice, string> = {
 };
 const ACCENT_LABEL: Record<AccentChoice, string> = { auto: 'Theme default', neutral: 'Neutral', blue: 'Blue', violet: 'Violet', bronze: 'Bronze', rose: 'Rose' };
 
-const UI_FONT_OPTIONS: Option<UiFont>[] = [
+const UI_FONT_OPTIONS: Choice<UiFont>[] = [
   { value: 'figtree', label: 'Figtree', hint: 'Friendly and clear', sample: 'var(--ys-font-figtree)' },
   { value: 'inter', label: 'Inter', hint: 'Neutral and crisp', sample: 'var(--ys-font-inter)' },
   { value: 'geist', label: 'Geist', hint: 'Modern, a little sharper', sample: 'var(--ys-font-geist)' },
   { value: 'serif', label: 'Source Serif 4', hint: 'Editorial throughout', sample: 'var(--ys-font-serif)' },
   { value: 'system', label: 'System font', hint: 'Your device’s own', sample: 'var(--ys-font-system)' },
 ];
-const READ_FONT_OPTIONS: Option<ReadFont>[] = [
+const READ_FONT_OPTIONS: Choice<ReadFont>[] = [
   { value: 'serif', label: 'Source Serif 4', hint: 'Like a printed book', sample: 'var(--ys-font-serif)' },
   { value: 'figtree', label: 'Figtree', sample: 'var(--ys-font-figtree)' },
   { value: 'inter', label: 'Inter', sample: 'var(--ys-font-inter)' },
   { value: 'geist', label: 'Geist', sample: 'var(--ys-font-geist)' },
   { value: 'system', label: 'System font', sample: 'var(--ys-font-system)' },
 ];
-const DENSITY_OPTIONS: Option<Density>[] = [
+const DENSITY_OPTIONS: Choice<Density>[] = [
   { value: 'compact', label: 'Compact', hint: '15px text, tight turns' },
   { value: 'comfortable', label: 'Comfortable', hint: '17px text' },
   { value: 'spacious', label: 'Spacious', hint: '19px text, room to breathe' },
 ];
-const CODE_OPTIONS: Option<CodeStyle>[] = [
+const CODE_OPTIONS: Choice<CodeStyle>[] = [
   { value: 'soft', label: 'Soft', hint: 'Tinted background' },
   { value: 'outlined', label: 'Outlined', hint: 'A hairline, no fill' },
   { value: 'dark', label: 'Dark', hint: 'Always dark' },
 ];
-const MODE_OPTIONS: Option<ReadingMode>[] = [
+const MODE_OPTIONS: Choice<ReadingMode>[] = [
   { value: 'conversation', label: 'Conversation', hint: 'Who said what, marked quietly' },
   { value: 'clean', label: 'Clean reading', hint: 'Only the replies, as an article' },
 ];
@@ -211,23 +167,23 @@ export function AppearanceSettings(): ReactNode {
         </div>
       </fieldset>
 
-      <Group legend="Interface font" description="Menus, lists and buttons." value={a.font} options={UI_FONT_OPTIONS} onChange={(font) => patch({ font })} variant="cards" />
-      <Group legend="Reading font" description="The text of saved conversations." value={a.readFont} options={READ_FONT_OPTIONS} onChange={(readFont) => patch({ readFont })} variant="cards" />
-      <Group legend="Reading density" description="Text size and spacing in the reader." value={a.density} options={DENSITY_OPTIONS} onChange={(density) => patch({ density })} />
-      <Group legend="Default reading mode" description="How a conversation opens. You can switch inside the reader." value={a.readingMode} options={MODE_OPTIONS} onChange={(readingMode) => patch({ readingMode })} />
-      <Group legend="Code blocks" value={a.codeStyle} options={CODE_OPTIONS} onChange={(codeStyle) => patch({ codeStyle })} />
+      <ChoiceGroup legend="Interface font" description="Menus, lists and buttons." value={a.font} options={UI_FONT_OPTIONS} onChange={(font) => patch({ font })} variant="cards" />
+      <ChoiceGroup legend="Reading font" description="The text of saved conversations." value={a.readFont} options={READ_FONT_OPTIONS} onChange={(readFont) => patch({ readFont })} variant="cards" />
+      <ChoiceGroup legend="Reading density" description="Text size and spacing in the reader." value={a.density} options={DENSITY_OPTIONS} onChange={(density) => patch({ density })} />
+      <ChoiceGroup legend="Default reading mode" description="How a conversation opens. You can switch inside the reader." value={a.readingMode} options={MODE_OPTIONS} onChange={(readingMode) => patch({ readingMode })} />
+      <ChoiceGroup legend="Code blocks" value={a.codeStyle} options={CODE_OPTIONS} onChange={(codeStyle) => patch({ codeStyle })} />
 
       <div className="ys-appearance__group">
         <h3 className="ys-appearance__legend">Layout</h3>
         <Toggle label="Collapse the sidebar" description="Hide the sidebar on desktop. Use the top bar or Ctrl/⌘ B to bring it back." checked={a.sidebarCollapsed} onChange={(sidebarCollapsed) => patch({ sidebarCollapsed })} />
-        <Toggle label="Show the side panel in the reader" description="Contents, highlights and notes beside a conversation. It hides itself on narrow screens." checked={a.contextPanel} onChange={(contextPanel) => patch({ contextPanel })} />
+        <Toggle label="Show the side panel in the reader" description="Contents, highlights and notes beside a conversation. Narrow screens remember their own panel setting." checked={a.contextPanel} onChange={(contextPanel) => patch({ contextPanel })} />
       </div>
 
       <div className="ys-appearance__sample" aria-label="Preview of reading text">
         <p className="ys-appearance__sample-eyebrow">Preview</p>
         <h4 className="ys-appearance__sample-title">Choosing a database for a small team</h4>
         <p>
-          Start with the question you will ask most often. <code>SELECT</code> statements decide more than any benchmark, and a boring choice you
+          Start with the question you will ask most often. <code>SELECT</code> statements decide more than any benchmark and a boring choice you
           understand beats an exciting one you do not.
         </p>
       </div>

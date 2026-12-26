@@ -1,9 +1,10 @@
+import { ExtractSelection } from "../components/ExtractSelection";
 import {RecoveryButton} from '../components/Recovery';
 import { Button, Checkbox, ConfirmDialog, ContextMenu, EmptyState, Dialog, Input, Menu, Select, VirtualListbox, type MenuItem } from '@yapshelf/ui';
 import { PROVIDERS, type Conversation } from '@yapshelf/core/schema';
 import { isEmptyFilter, matchesFolder, NO_PROJECT } from '@yapshelf/core/folders';
 import type { FolderFilter } from '@yapshelf/core/model';
-import { Archive, BookOpen, Copy, FolderHeart, Download, ExternalLink, FolderPlus, Highlighter, Star, Tag, Trash2, Pencil, X } from 'lucide-react';
+import { ArrowDownWideNarrow, Folder, MessagesSquare, Archive, BookOpen, Copy, FolderHeart, Download, ExternalLink, FolderPlus, Highlighter, Star, Tag, Trash2, Pencil, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { ProjectDot, SourceSpine } from '../components/common';
 import { TagDialog } from '../components/TagDialog';
@@ -11,6 +12,7 @@ import { useActions, useBackend, useLibrary, useView } from '../context';
 import { useKept } from '../data/kept';
 import { conversationTime } from '../data/store';
 import { formatDate, formatNumber, plural, providerLabel } from '../format';
+import { siteNames } from '@yapshelf/core/hosts';
 import { href, navigate } from '../router';
 import { Reader } from './Reader';
 
@@ -114,7 +116,9 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
   const heightOf = useCallback((i: number) => ROW_HEIGHT + (entries[i]?.group ? GROUP_HEIGHT : 0), [entries]);
   const shelf = filter.archived ? 'archived' : 'active';
   const archivedCount = useMemo(() => [...kept.meta.values()].filter((m) => m.archivedAt !== undefined && library.conversationsById.has(m.conversationId)).length, [kept.meta, library.conversationsById]);
-  const filtered = entries.length !== library.conversations.length - (shelf === 'active' ? archivedCount : 0);
+  // Archived conversations are not on this shelf, so they are not part of its total.
+  const total = library.conversations.length - (shelf === 'active' ? archivedCount : 0);
+  const filtered = entries.length !== total;
 
   const toggle = (id: string) =>
     setPicked((prev) => {
@@ -137,14 +141,27 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
     { id: 'delete', label: 'Delete…', icon: <Trash2 />, danger: true, separatorBefore: true, onSelect: () => setConfirmDelete([c.id]) },
   ];
 
+  // The same elements on the empty page and above the list, so an open recovery window survives the first save.
+  const titlebar = (count?: string) => (
+    <div className="ys-library__titlebar">
+      <h1 className="ys-library__title">Library</h1>
+      <p className="ys-library__count" aria-live="polite">
+        {count}
+      </p>
+      <div className="ys-library__recovery">
+        <RecoveryButton />
+      </div>
+    </div>
+  );
+
   if (!library.conversations.length) {
     return (
       <div className="ys-page">
-        <header><div><RecoveryButton/></div></header>
+        <header className="ys-library__head">{titlebar()}</header>
         <EmptyState
           icon={<BookOpen />}
           title="No conversations yet"
-          description="Save a chat with the extension, or import an export from ChatGPT or Claude in Settings."
+          description={`Save a chat from ${siteNames('or')} with the extension or import the export file that ChatGPT or Claude sends you.`}
           action={<a className="ys-button ys-button--primary ys-button--md" href={href({ name: 'settings' })}>Import an export</a>}
         />
       </div>
@@ -154,25 +171,19 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
   return (
     <div className="ys-library">
       <header className="ys-library__head">
-        <div className="ys-library__titlebar">
-          <RecoveryButton/>
-          <h1 className="ys-library__title">Library</h1>
-          <p className="ys-library__count" aria-live="polite">
-            {filtered ? `${formatNumber(entries.length)} of ${formatNumber(library.conversations.length)}` : plural(library.conversations.length, 'conversation')}
-          </p>
-        </div>
+        {titlebar(filtered ? `${formatNumber(entries.length)} of ${formatNumber(total)}` : plural(total, 'conversation'))}
         <div className="ys-library__tools">
           <Input label="Filter by title" hideLabel placeholder="Filter by title" type="search" value={filter.text ?? ''} onChange={(e) => setFilter({ text: e.target.value })} />
-          <Select label="Sort by" hideLabel value={sort} onChange={(e) => setSort(e.target.value as Sort)} options={SORTS} />
+          <Select icon={<ArrowDownWideNarrow />} label="Sort by" hideLabel value={sort} onChange={(e) => setSort(e.target.value as Sort)} options={SORTS} />
           <Select
-            label="Source"
+            icon={<MessagesSquare />} label="Source"
             hideLabel
             value={filter.provider ?? 'all'}
             onChange={(e) => setFilter({ provider: e.target.value === 'all' ? undefined : (e.target.value as FolderFilter['provider']) })}
             options={[{ value: 'all', label: 'All sources' }, ...PROVIDERS.map((p) => ({ value: p, label: providerLabel(p) })), { value: 'clips', label: 'Clips' }]}
           />
           <Select
-            label="Project"
+            icon={<Folder />} label="Project"
             hideLabel
             value={filter.projectId ?? ''}
             onChange={(e) => setFilter({ projectId: e.target.value })}
@@ -184,7 +195,7 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
           <Checkbox label="Favourites" checked={Boolean(filter.favorites)} onChange={(e) => setFilter({ favorites: e.target.checked })} />
           <Checkbox label={`Archived (${archivedCount})`} checked={shelf === 'archived'} onChange={(e) => setFilter({ archived: e.target.checked })} />
           {kept.tags.length ? (
-            <Select label="Tag" hideLabel value={filter.tag ?? ''} onChange={(e) => setFilter({ tag: e.target.value })} options={[{ value: '', label: 'Any tag' }, ...kept.tags.map((t) => ({ value: t.tag, label: `#${t.tag} (${t.count})` }))]} />
+            <Select icon={<Tag />} label="Tag" hideLabel value={filter.tag ?? ''} onChange={(e) => setFilter({ tag: e.target.value })} options={[{ value: '', label: 'Any tag' }, ...kept.tags.map((t) => ({ value: t.tag, label: `#${t.tag} (${t.count})` }))]} />
           ) : null}
           <span className="ys-library__hint">Press X to select a row. Right-click for more.</span>
         </div>
@@ -220,6 +231,7 @@ function Library({ initialTag, folderId }: { initialTag?: string; folderId?: str
         {pickedIds.length ? (
           <div className="ys-bulkbar" role="region" aria-label="Selected conversations">
             <span className="ys-bulkbar__count">{plural(pickedIds.length, 'conversation')} selected</span>
+            <ExtractSelection conversations={pickedIds.map(id => library.conversationsById.get(id)!)} />
             <Menu
               label="Add selected to a project"
               items={projects.map((p) => ({

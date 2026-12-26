@@ -135,7 +135,7 @@ function RecoveryDialog({ chatId, close }: { chatId?: string; close: () => void 
               label="Source URL (optional)"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="ChatGPT or Claude conversation link"
+              placeholder="Saved conversation link"
             />
             <label>
               Markdown

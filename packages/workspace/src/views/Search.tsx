@@ -1,3 +1,4 @@
+import { AskButton } from '../components/AskLibrary';
 import {narrowHits, scopes, type Scope} from '@yapshelf/core/search-refine';
 import {useMeaning} from '../data/useMeaning';
 import { Button, Dialog, EmptyState, Input, PageHeader, Select } from '@yapshelf/ui';
@@ -56,7 +57,7 @@ export function SearchView({ query }: { query: string }) {
       const raw=semantic?meaning.result:built?index.search(deferred,{provider:provider||undefined,projectId:projectId||undefined,limit:Number.MAX_SAFE_INTEGER}):undefined;
       if(!raw)return;
       const hits=narrowHits(raw.hits,filter,library.conversationsById,library.items);
-      return {hits:hits.slice(0,limit),total:hits.length};
+      return {hits:hits.slice(0,limit),total:hits.length,partial:'partial' in raw&&raw.partial===true};
     },[semantic,meaning.result,index,built,deferred,provider,projectId,filter,library,limit],
   );
 
@@ -66,7 +67,7 @@ export function SearchView({ query }: { query: string }) {
   const currentHit = result?.hits.find((h) => keyOf(h) === selected) ?? result?.hits[0];
   return (
     <div className="ys-page ys-search-desk">
-      <PageHeader eyebrow="Search" title="Search your library" />
+      <PageHeader eyebrow="Search" title="Search your library" actions={<AskButton query={text} provider={provider} project={projectId}/>} />
       <form
         role="search"
         className="ys-search-form"
@@ -81,7 +82,7 @@ export function SearchView({ query }: { query: string }) {
           label="Search"
           hideLabel
           type="search"
-          placeholder='Search chats and knowledge, or use "exact phrases"'
+          placeholder='Search chats and knowledge or use "exact phrases"'
           value={text}
           hint={semantic?"Meaning search learns related words from your local library.":scope}
           onKeyDown={(e) => {
@@ -157,7 +158,7 @@ export function SearchView({ query }: { query: string }) {
       </div>
 
       <div aria-live="polite" className="ys-search-count">
-        {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > limit ? `, showing the first ${limit}` : ''}` : '') : ''}
+        {result ? (result.total ? `${formatNumber(result.total)} result${result.total === 1 ? '' : 's'}${result.total > limit ? `, showing the first ${limit}` : ''}${result.partial ? '. Nothing has all of these words so these are the closest.' : ''}` : '') : ''}
       </div>
 
       {semantic && meaning.failed ? (

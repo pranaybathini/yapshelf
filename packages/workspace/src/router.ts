@@ -1,3 +1,5 @@
+import type { KnowledgeItem } from '@yapshelf/core/model';
+import { isNote, parseLink } from '@yapshelf/core/notes';
 import { useSyncExternalStore } from 'react';
 
 export const PROJECT_TABS = ['overview', 'conversations', 'knowledge', 'decisions', 'memory', 'context'] as const;
@@ -10,11 +12,14 @@ export type Route =
   | { name: 'home' }
   | { name: 'conversations'; id?: string; messageId?: string; tag?: string; folder?: string }
   | { name: 'projects' }
+  /** `new` starts a note, about a chat when there is one. */
+  | { name: 'notes'; id?: string; chat?: string }
+  | { name: 'diagrams'; id?: string }
   | { name: 'project'; id: string; tab: ProjectTab }
   | { name: 'knowledge'; id?: string; queue?: boolean }
   | { name: 'search'; q: string }
   | { name: 'prompts'; id?: string }
-  | { name: 'insights' }
+  | { name: 'insights'; tab?: 'words'; word?: string }
   | { name: 'graph'; node?: string }
   | { name: 'export'; ids?: string[]; project?: string }
   | { name: 'context'; ids: string[] }
@@ -51,6 +56,10 @@ export function parseHash(hash: string): Route {
       const tab = (PROJECT_TABS as readonly string[]).includes(sub ?? '') ? (sub as ProjectTab) : 'overview';
       return { name: 'project', id: projectId, tab };
     }
+    case 'notes':
+      return { name: 'notes', id: dec(id), chat: params.get('chat') ?? undefined };
+    case 'diagrams':
+      return { name: 'diagrams', id: dec(id) };
     case 'knowledge':
       if (id === 'review') return { name: 'knowledge', queue: true, id: dec(sub) };
       return { name: 'knowledge', id: dec(id) };
@@ -67,7 +76,8 @@ export function parseHash(hash: string): Route {
     case 'studio':
       return {name:'studio',tool:tools.find(t=>t.toLowerCase()===id)??'Timeline', chat:params.get('chat')??undefined,message:params.get('message')??undefined,other:params.get('other')??undefined,id:params.get('id')??undefined};
     case 'insights':
-      return { name: 'insights' };
+      if (id !== 'words') return { name: 'insights' };
+      return { name: 'insights', tab: 'words', ...(params.get('w') && { word: params.get('w')! }) };
     case 'graph':
       return { name: 'graph', node: dec(id) };
     case 'settings':
@@ -93,6 +103,10 @@ export function href(route: Route): string {
     }
     case 'projects':
       return '#/projects';
+    case 'notes':
+      return `#/notes${route.id ? `/${enc(route.id)}` : ''}${route.chat ? `?chat=${enc(route.chat)}` : ''}`;
+    case 'diagrams':
+      return `#/diagrams${route.id ? `/${enc(route.id)}` : ''}`;
     case 'project':
       return `#/projects/${enc(route.id)}${route.tab === 'overview' ? '' : `/${route.tab}`}`;
     case 'knowledge':
@@ -113,7 +127,7 @@ export function href(route: Route): string {
       return '#/studio/'+route.tool.toLowerCase()+(q.size?'?'+q:'');
     }
     case 'insights':
-      return '#/insights';
+      return route.tab ? `#/insights/words${route.word ? `?w=${enc(route.word)}` : ''}` : '#/insights';
     case 'graph':
       return route.node ? `#/graph/${enc(route.node)}` : '#/graph';
     case 'settings':
@@ -124,6 +138,15 @@ export function href(route: Route): string {
       return '#/';
   }
 }
+
+/** Where a link in a note leads inside the app, or undefined when it is not a link of ours. */
+export function libraryHref(address: string): string | undefined {
+  const link = parseLink(address);
+  return link && href({ name: link.kind, id: link.id });
+}
+
+/** A note of your own opens in the editor, anything else you know on its own page. */
+export const itemHref = (item: KnowledgeItem): string => href({ name: isNote(item) ? 'notes' : 'knowledge', id: item.id });
 
 export function navigate(route: Route, opts: { replace?: boolean } = {}): void {
   const target = href(route);

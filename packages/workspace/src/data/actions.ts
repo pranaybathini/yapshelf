@@ -2,9 +2,10 @@ import {receive} from '@yapshelf/core/recovery';
 import {fileProjects,type Filing} from '@yapshelf/core/organize';
 import {readStudio,mergeStudio} from '@yapshelf/core/studio';
 import type { ItemPatch, NewItem, NewProject, SaveSummary } from '@yapshelf/core/db';
-import { planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
+import { type Extractor, planExtraction, rulesExtractor } from '@yapshelf/core/knowledge/extract';
 import { exportConversationWithImages, imageUrls } from '@yapshelf/core/export-images';
 import { exportStudioZip, exportZipName } from '@yapshelf/core/export';
+import { pictureFiles, restorePictures } from '@yapshelf/core/restore';
 import { announceBackup } from './backup-reminder';
 import { BACKUP_FILE_NAME, importFromBytes, makeBackup } from '@yapshelf/core/import/files';
 import { conversationToMarkdown, markdownFileName } from '@yapshelf/core/markdown';
@@ -22,6 +23,9 @@ export interface ImportSummary {
   projects: number;
   items: number;
 }
+
+/** What an export can hold in memory. A folder has no such limit, because it takes one picture at a time. */
+const PICTURES_IN_ZIP = 500 * 1024 * 1024;
 
 export const LAST_BACKUP_KEY = 'yapshelf.lastBackupAt';
 
@@ -73,6 +77,11 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
       run(archived ? 'archive' : 'restore', () => repo.archiveConversations(ids, archived), archived ? (ids.length === 1 ? 'Archived' : `Archived ${ids.length} conversations`) : 'Restored'),
     addTags: (ids: string[], tags: string[]) => run('add the tag', () => repo.addTags(ids, tags)),
     removeTag: (ids: string[], tag: string) => run('remove the tag', () => repo.removeTag(ids, tag)),
+    linkChats: (a: string, b: string) => run('link the chats', () => repo.linkChats(a, b), (n) => (n ? 'Linked' : 'Already linked')),
+    unlinkChats: (a: string, b: string) => run('remove the link', () => repo.unlinkChats(a, b), 'Link removed'),
+    groupChats: (ids: string[], name: string | undefined) =>
+      run(name ? 'group the chats' : 'take the chats out', () => repo.groupChats(ids, name), (n) => `${name ? `Added ${n === 1 ? 'one chat' : `${n} chats`} to “${name.trim()}”` : 'Taken out of the group'}`),
+    renameGroup: (from: string, to: string) => run('rename the group', () => repo.renameGroup(from, to), 'Group renamed'),
     setNote: (id: string, note: string) => run('save the note', () => repo.setNote(id, note)),
     toggleBookmark: (conversationId: string, messageId: string, label?: string) =>
       run('change the bookmark', () => repo.toggleBookmark(conversationId, messageId, label)),
@@ -131,6 +140,15 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
     // ------------------------------------------------------------ knowledge
     highlight: (input: { conversationId: string; messageId: string; type: HighlightType; passage?: string; comment?: string; projectId?: string }) =>
       run('save the highlight', () => repo.highlight(input), (r) => (r.duplicate ? 'Already highlighted' : 'Highlight saved')),
+    /** Writes a note without a notice: it happens every few words, and the page says that it is saved. */
+    writeNote: (id: string | undefined, note: { title: string; content: string; projectId?: string }) =>
+      run('save the note', async () =>
+        id ? await repo.updateItem(id, note) : (await repo.createItem({ type: 'note', ...note, separate: true })).item,
+      ),
+    // ------------------------------------------------------------ diagrams
+    createSketch: (input?: { title?: string; scene?: string }) => run('make a diagram', () => repo.createSketch(input)),
+    updateSketch: (id: string, patch: { title?: string; scene?: string; thumb?: string }) => run('save the diagram', () => repo.updateSketch(id, patch)),
+    deleteSketch: (id: string) => run('delete the diagram', () => repo.deleteSketch(id), 'Diagram deleted'),
     createItem: (input: NewItem) => run('save', () => repo.createItem(input), (r) => (r.duplicate ? 'That item already exists' : 'Saved')),
     updateItem: (id: string, patch: ItemPatch, success = 'Saved') => run('save', () => repo.updateItem(id, patch), success),
     review: (ids: string[], review: 'approved' | 'rejected' | 'suggested') =>
@@ -146,19 +164,21 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
      * Runs the offline rules extractor over conversations and saves what it finds as
      * suggestions for review. Nothing leaves the device.
      */
-    findKnowledge: (conversations: Conversation[], projectId?: string) =>
+    findKnowledge: (conversations: Conversation[], projectId?: string, extractor: Extractor = rulesExtractor, signal?: AbortSignal) =>
       run(
         'look for knowledge',
         async () => {
-          const plan = await planExtraction(conversations, await repo.listItems({ includeSuperseded: true }), rulesExtractor, { projectId });
+          const plan = await planExtraction(conversations, await repo.listItems({ includeSuperseded: true }), extractor, { projectId, signal, concurrency: extractor === rulesExtractor ? 2 : 1 });
           let created = 0;
           for (const input of plan.toCreate) {
+            signal?.throwIfAborted();
             const r = await repo.createItem(input, 'extractor');
             if (!r.duplicate) created += 1;
           }
           return { created, duplicates: plan.duplicates + plan.toCreate.length - created, failed: plan.failed.length };
         },
         (r) =>
+          r.failed ? `Created ${r.created} suggestions. Extraction failed for ${r.failed} chats. Try the offline rules or check the on-device model.` :
           r.created === 0
             ? 'No new knowledge found'
             : `Found ${r.created === 1 ? 'one suggestion' : `${r.created} suggestions`} to review in Knowledge`,
@@ -181,9 +201,11 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
     exportZip: () =>
       run('export the library', async () => {
         const now = new Date();
-        backend.download(exportStudioZip(await repo.snapshot(), now, await readStudio(repo.database)), exportZipName(now), 'application/zip');
+        const { files, left } = await pictureFiles(repo, PICTURES_IN_ZIP);
+        backend.download(exportStudioZip(await repo.snapshot(), now, await readStudio(repo.database), files), exportZipName(now), 'application/zip');
         noteBackup(now.getTime(), backend);
-      }, 'Export saved'),
+        return left;
+      }, (left) => (left ? `Export saved. ${left === 1 ? 'One picture' : `${left} pictures`} did not fit. A copy in a folder has them all.` : 'Export saved')),
     importFile: (bytes: Uint8Array, fileName: string): Promise<ImportSummary> =>
       run('import that file', async () => {
         const result = backend.parseImport ? await backend.parseImport(bytes, fileName) : importFromBytes(bytes, fileName);
@@ -195,9 +217,15 @@ export function createActions(backend: WorkspaceBackend, notify: (t: ToastInput)
         const conversations = await receive(repo,result.conversations,{importing:true});
         const merged = result.extras ? await repo.mergeExtras(result.extras) : { projects: 0, items: 0 };
         if(result.studio)await mergeStudio(repo.database,result.studio);
+        if (result.pictures) await restorePictures(repo, result.conversations.map((c) => c.id), [...result.pictures.keys()], async (name) => result.pictures!.get(name));
         return { fileName, kind: result.kind, conversations, skipped: result.skipped, ...merged };
       }),
-    clearLibrary: () => run('clear the library', () => repo.clear(), 'Library cleared'),
+    clearLibrary: () =>
+      run('clear the library', async () => {
+        // The copy in the folder is not this library: let go of it, or the next sync would empty it too.
+        await backend.folderSync?.disconnect();
+        await repo.clear();
+      }, 'Library cleared'),
   };
 }
 

@@ -1,3 +1,4 @@
+import { ExtractSelection } from '../../components/ExtractSelection';
 import { Button, Checkbox, Dialog, EmptyState, IconButton, Input } from '@yapshelf/ui';
 import type { Project } from '@yapshelf/core/model';
 import { Plus, X } from 'lucide-react';
@@ -26,6 +27,7 @@ export function ConversationsTab({ project }: { project: Project }) {
           Add conversations
         </Button>
       </div>
+      {conversations.length > 0 && <ExtractSelection key={project.id} conversations={conversations} projectId={project.id} />}
       {conversations.length ? (
         <ul className="ys-list">
           {conversations.map((c) => (
@@ -40,7 +42,7 @@ export function ConversationsTab({ project }: { project: Project }) {
           ))}
         </ul>
       ) : (
-        <EmptyState level={3} title="No conversations in this project" description="Add conversations here, or use the Projects button while reading one." />
+        <EmptyState level={3} title="No conversations in this project" description="Add conversations here or use the Projects button while reading one." />
       )}
       {adding ? <AddConversationsDialog project={project} existing={new Set(ids)} onClose={() => setAdding(false)} /> : null}
     </div>
@@ -119,7 +121,7 @@ function AddConversationsDialog({ project, existing, onClose }: { project: Proje
           ) : null}
         </div>
       ) : (
-        <p className="ys-muted">{library.conversations.length ? 'Nothing matches, or everything is already here.' : 'Your library has no conversations yet.'}</p>
+        <p className="ys-muted">{library.conversations.length ? 'Nothing matches or everything is already here.' : 'Your library has no conversations yet.'}</p>
       )}
     </Dialog>
   );

@@ -1,8 +1,8 @@
 import { Button, Kbd } from '@yapshelf/ui';
 import { ArrowRight, Check, Plug, Search, Shuffle, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { GraphView } from './Graph';
-import { BackupReminder } from '../components/BackupReminder';
+import { GraphPreview } from './graph/GraphPreview';
+import { BackupReminder, BringBack } from '../components/BackupReminder';
 import { UpgradeCopyNotice } from '../components/UpgradeCopyNotice';
 import { ImportButton } from '../components/ImportButton';
 import { ProjectDot, Section, SourceSpine, TypeBadge } from '../components/common';
@@ -10,7 +10,9 @@ import { SyncStatusLine } from '../components/SyncStatus';
 import { useActions, useBackend, useLibrary, useView } from '../context';
 import { useKept } from '../data/kept';
 import { useLocalState } from '../data/local-state';
-import { displayQuote, formatNumber, plural, relativeTime } from '../format';
+import { displayQuote, formatNumber, plural, providerLabel, relativeTime } from '../format';
+import { SiteLinks } from '../components/SiteLinks';
+import { siteNames } from '@yapshelf/core/hosts';
 import { href, navigate } from '../router';
 
 export function HomeView() {
@@ -85,7 +87,7 @@ export function HomeView() {
       {featured ? (
         <section className="ys-home2__hero" aria-label="Reading suggestions">
           <div className="ys-home-intro">
-            <p className="ys-resume-label">{resume ? 'Continue reading' : featured.id === rediscovered ? 'From your library' : 'Last saved'} · {providerName(featured.provider)}</p>
+            <p className="ys-resume-label">{resume ? 'Continue reading' : featured.id === rediscovered ? 'From your library' : 'Last saved'} · {providerLabel(featured.provider)}</p>
             <h2>{featured.title}</h2>
             <p className="ys-resume-quote">{displayQuote(passage?.content.slice(0, 400) ?? '')}</p>
             <div className="ys-resume-actions">
@@ -97,7 +99,7 @@ export function HomeView() {
               </Button>}
             </div>
           </div>
-          <GraphView preview />
+          <GraphPreview />
         </section>
       ) : <a href={href({ name: 'conversations' })}>Browse the library and archive</a>}
 
@@ -143,7 +145,7 @@ export function HomeView() {
                     <span className="ys-recent-text"><strong>{c.title}</strong>
                       <small>{[projectNames(c.id), displayQuote(c.messages[0]?.content.slice(0, 170) ?? '')].filter(Boolean).join(' · ')}</small>
                     </span>
-                    <span className="ys-shelf__source">{providerName(c.provider)}</span>
+                    <span className="ys-shelf__source">{providerLabel(c.provider)}</span>
                     <span className="ys-shelf__meta">{relativeTime(c.savedAt)}</span>
                   </a>
                 </li>
@@ -228,17 +230,12 @@ export function HomeView() {
               </ul>
             </Section>
           ) : null}
-          <details className="ys-local-status">
-            <summary>Backup and folder sync</summary>
+          <footer className="ys-local-status">
             <SyncStatusLine />
-          </details>
+          </footer>
       </div>
     </div>
   );
-}
-
-function providerName(p: string): string {
-  return p === 'chatgpt' ? 'ChatGPT' : p === 'claude' ? 'Claude' : p;
 }
 
 /** The first screen of an empty library: what YapShelf is for, and the ways to start. */
@@ -257,26 +254,23 @@ function Welcome() {
         Save your best chats with AI, find them again, highlight what matters and gather it into projects. Everything stays in this browser;
         nothing is uploaded.
       </p>
+      {capture && <SiteLinks />}
       <div className="ys-welcome__actions">
-        {capture && <Button variant="primary" onClick={() => backend.openExternal('https://chatgpt.com/')}>Open ChatGPT</Button>}
-        {capture && <Button onClick={() => backend.openExternal('https://claude.ai/')}>Open Claude</Button>}
-        <ImportButton variant={capture ? 'secondary' : 'primary'}>Import an export</ImportButton>
+        <ImportButton variant="primary">Import an export</ImportButton>
         {!capture && <a className="ys-button ys-button--secondary ys-button--md" href={href({ name: 'connections' })}>
           <Plug aria-hidden="true" /> Connect an AI app
         </a>}
       </div>
-      <p className="ys-welcome__providers">
-        Works with <strong>ChatGPT</strong> and <strong>Claude</strong>
-      </p>
+      <BringBack />
 
       <ol className="ys-welcome__steps" aria-label="Getting started">
         <li>
           <h2>Save as you chat</h2>
-          <p>Use the YapShelf button on ChatGPT or Claude to keep a conversation the moment it gets useful.</p>
+          <p>Press the YapShelf button on {siteNames('or')} to keep a conversation the moment it gets useful.</p>
         </li>
         <li>
           <h2>Or bring your history</h2>
-          <p>Import the export file ChatGPT or Claude sends you (.zip or conversations.json), or a YapShelf backup.</p>
+          <p>Import the export file ChatGPT or Claude sends you (.zip or conversations.json) or a YapShelf backup.</p>
         </li>
         <li>
           <h2>Highlight and shelve</h2>

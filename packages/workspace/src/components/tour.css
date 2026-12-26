@@ -1,0 +1,129 @@
+.ys-root.ys-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  /* The page behind stays in sight. */
+  background: none;
+}
+/* A light on one entry of the sidebar; the rest of the page steps back. It moves from entry to entry. */
+.ys-tour__light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 2px var(--ys-accent),
+    0 0 0 200vmax rgb(12 14 20 / 0.42);
+}
+.ys-tour__light[data-on='false'] {
+  box-shadow: 0 0 0 200vmax rgb(12 14 20 / 0.42);
+}
+.ys-tour__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: min(430px, calc(100vw - 32px));
+  max-height: calc(100dvh - 24px);
+  padding: 26px 26px 20px;
+  overflow-y: auto;
+  color: var(--ys-text);
+  background: var(--ys-surface);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgb(12 14 20 / 0.28);
+  translate: -50% -50%;
+}
+.ys-tour__card[data-beside='true'] {
+  top: 0;
+  left: 0;
+}
+.ys-tour__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ys-tour h2 {
+  margin: 0;
+  font: 600 25px / 1.2 var(--ys-font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.ys-tour p {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--ys-text-2);
+}
+.ys-tour kbd {
+  padding: 1px 6px;
+  font: 600 0.88em var(--ys-font-mono, monospace);
+  color: var(--ys-text);
+  background: var(--ys-surface-2);
+  border-radius: 5px;
+}
+.ys-tour__folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ys-tour__folder > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ys-accent);
+}
+.ys-tour footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ys-tour progress {
+  flex: 1;
+  max-width: 130px;
+  height: 4px;
+  margin-right: auto;
+  overflow: hidden;
+  appearance: none;
+  background: var(--ys-surface-3);
+  border: 0;
+  border-radius: 2px;
+}
+.ys-tour progress::-webkit-progress-bar {
+  background: var(--ys-surface-3);
+}
+.ys-tour progress::-webkit-progress-value {
+  background: var(--ys-accent);
+  transition: inline-size 0.3s;
+}
+.ys-tour progress::-moz-progress-bar {
+  background: var(--ys-accent);
+}
+@media (max-width: 860px) {
+  .ys-tour__card {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ys-tour__light,
+  .ys-tour__card[data-beside='true'] {
+    transition:
+      translate 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+      width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ys-tour__text {
+    animation: ys-tour-text 0.32s ease-out;
+  }
+}
+@keyframes ys-tour-text {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}

@@ -7,7 +7,7 @@ import { currentDecisions } from '../src/data/decisions';
 import { placeHighlights } from '../src/data/highlights';
 import { createSearchIndex } from '../src/data/search-adapter';
 import { passageFromSelection, type SelectionLike } from '../src/data/selection';
-import { displayQuote } from '../src/format';
+import { displayQuote, excerptOf, shortName } from '../src/format';
 import { href, parseHash, type Route } from '../src/router';
 import { fixtureConversations } from './helpers';
 
@@ -174,5 +174,23 @@ describe('context adapter', () => {
     const bare = buildContext(view, { projectId: 'project-1', includeMemory: false, includeDecisions: false, includeOpenQuestions: false });
     expect(bare.markdown).not.toContain('We travel in May.');
     expect(bare.itemIds).toEqual([]);
+  });
+});
+
+describe('shortName', () => {
+  it('keeps the start and the file type of a long name', () => {
+    const name = `${'fd8d1f2e1326b97788635d20'.repeat(4)}-2026-12-14-19-11-32.zip`;
+    expect(shortName(name)).toHaveLength(44);
+    expect(shortName(name)).toMatch(/^fd8d1f2e1326b977.*….*32\.zip$/);
+    expect(shortName('chats.zip')).toBe('chats.zip');
+  });
+});
+
+describe('excerptOf', () => {
+  const said = (...content: string[]) => ({ messages: content.map((text, i) => ({ id: String(i), role: 'user' as const, content: text })) });
+  it('passes over a message with nothing but a picture and cuts long text', () => {
+    expect(excerptOf(said('[image](https://files.example.com/a.png?x=1)', '**Second** message'))).toBe('Second message');
+    expect(excerptOf(said('word '.repeat(200)), 20)).toBe('word word word word…');
+    expect(excerptOf(said('![a](https://files.example.com/' + 'x'.repeat(5000)))).toBe('');
   });
 });
