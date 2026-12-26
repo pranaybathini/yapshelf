@@ -31,9 +31,9 @@
     "@yapshelf/core": "workspace:*",
     "dexie": "^4.4.7",
     "fake-indexeddb": "^6.2.9",
-    "rolldown": "1.4.0",
+    "rolldown": "1.6.0",
     "typescript": "5.9.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "license": "GPL-3.0-or-later"
 }
