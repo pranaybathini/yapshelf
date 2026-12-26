@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,13 +23,21 @@ function noticeFor(dir, name) {
   throw new Error('Missing license text for ' + name);
 }
 
+// pnpm lists optional packages for other systems too (fsevents is only for a Mac), but does not install them.
+function madeForAnotherSystem(parent, name, dir) {
+  if (existsSync(dir) || !parent.path || !existsSync(join(parent.path, 'package.json'))) return false;
+  const { optionalDependencies = {} } = JSON.parse(readFileSync(join(parent.path, 'package.json'), 'utf8'));
+  return name in optionalDependencies;
+}
+
 // A workspace-wide inventory may include packages that are external or tree-shaken.
 export function renderNotices(projects) {
   const local = new Set(projects.map((project) => project.path));
   const seen = new Set();
   const notices = new Map();
   function visit(entry) {
-    for (const dep of Object.values(entry.dependencies ?? {})) {
+    for (const [alias, dep] of Object.entries(entry.dependencies ?? {})) {
+      if (madeForAnotherSystem(entry, alias, dep.path)) continue;
       if (!local.has(dep.path) && !seen.has(dep.path)) {
         seen.add(dep.path);
         const { name, version } = JSON.parse(readFileSync(join(dep.path, 'package.json'), 'utf8'));
