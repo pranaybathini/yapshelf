@@ -9,14 +9,14 @@ import '@yapshelf/ui/styles.css'; // tokens + component styles
 import { Button, Dialog, Markdown } from '@yapshelf/ui';
 ```
 
-Wrap the app in an element with the `ys-root` class. Set `data-ys-theme="light" | "dark"` on
+Wrap the app in an element with the `ys-root` class. Set `data-ys-theme="paper" | "light" | "midnight" | "sepia"` on
 `<html>` to force a theme; without it the system preference is used.
 
 ## Principles
 
 - **A reading tool first.** Transcripts sit in a ~70ch measure (`--ys-reading-width`) with a
   1.65 line height. Lists are compact and scannable. Chrome stays quiet so the text leads.
-- **Calm and editorial.** Warm paper neutrals, one shelf-green accent, a serif for display and
+- **Calm and editorial.** Warm paper neutrals, a theme-aware accent, a serif for display and
   reading headings, a neutral sans for interface text. No gradients, glass, glow, decorative 3D
   or emoji as icons. Icons come from `lucide-react` and are always paired with a text label or
   an accessible name.
@@ -41,34 +41,14 @@ All names are prefixed `--ys-`. Existing names are stable; additions are listed 
 | Layout | `space-1`…`space-8`, `radius-sm`, `radius`, `radius-lg`, `shadow-1`, `shadow-2`, `reading-width`, `sidebar-width`, `list-width` |
 | Motion | `dur-fast`, `dur`, `ease`; durations become `0ms` under `prefers-reduced-motion` |
 
-Added in this version: `control-border`, `mark-tint`, `scrim`, the six `project-*` colours,
-`leading`, `leading-reading`, `reading-width`, `sidebar-width`, `list-width`.
+### Contrast and fonts
 
-### Contrast (WCAG AA, both themes)
+Run `pnpm --filter @yapshelf/ui test` to check token contrast and the system dark theme.
+Use `--ys-mark-tint` for highlights so each theme sets its own intensity.
 
-`tests/tokens.test.ts` parses the token file and fails if any text, type or project colour
-drops below 4.5:1 on `bg`, `surface` or `surface-2`, if control borders drop below 3:1, or if
-the dark block and its system-preference copy drift apart. Pairs that were adjusted to pass:
-
-| Token | Before | After |
-| --- | --- | --- |
-| light `text-3` | `#868076` | `#6b655b` |
-| light `idea` | `#a86a12` | `#8a5a0e` |
-| light `solution` | `#2f7a4a` | `#2a6e42` |
-| light `warn` | `#946200` | `#855800` |
-| dark `text-3` | `#878175` | `#9c968a` |
-| light `project-sand` (new) | `#8a6d3b` | `#7a5f30` |
-
-Highlight marks use a 20% (light) / 26% (dark) tint of the type colour behind normal text, so
-body text keeps its full contrast.
-
-## Fonts
-
-`fonts.css` imports **Source Serif 4** (display, reading headings, italic) and **Inter** (UI)
-as variable fonts from `@fontsource-variable/*`, bundled with the app: no CDN, no network
-requests at runtime. It is optional; every stack falls back to system fonts
-(`ui-serif, Georgia, …` and `system-ui, -apple-system, Segoe UI, …`) so hosts with tight
-size budgets can skip it. Code uses the system monospace stack.
+The optional `fonts.css` bundles Figtree for the interface, Fraunces for display,
+Source Serif 4 for reading and JetBrains Mono for code. Inter and Geist are also available.
+Hosts can omit the font import and use the system fallbacks in `tokens.css`.
 
 ## Components
 
@@ -86,7 +66,7 @@ parsed. Links keep only `http`, `https` and `mailto`, open in a new tab with
 `rel="noopener noreferrer nofollow"`. Images are shown as their alt text and address, not
 loaded. Code blocks get a copy button; there is no syntax highlighting (it adds weight and
 colour noise to a reading view). `marks` places highlight passages inline, across formatting,
-ignoring case and whitespace, and reports which ones could not be placed.
+ignoring case and whitespace and reports which ones could not be placed.
 
 ## Accessibility checks
 
@@ -102,5 +82,43 @@ Covered by tests (`pnpm --filter @yapshelf/ui test`):
 
 Built in, checked by review rather than tests: visible `:focus-visible` rings on every control,
 a skip link in `AppShell`, `aria-current` in navigation, labels on every field (hidden labels
-stay in the accessibility tree), `forced-colors` support, reduced motion, and a single-column
+stay in the accessibility tree), `forced-colors` support, reduced motion and a single-column
 layout below 860px. Not yet verified with a screen reader or in a real browser.
+
+## Workspace patterns
+
+See [workspace screenshots](../../docs/design/screens/) for layout examples.
+
+### Information architecture
+
+```
+Home             what to pick up, what needs you
+Library          every conversation; filters; saved folders
+Projects         overview · conversations · knowledge · decisions · memory · context
+Understand
+  Knowledge      highlights, decisions, questions, tasks; the review queue
+  Graph          how conversations relate
+  Insights       what the library contains
+Reuse
+  Prompts        saved prompts
+  Export         Markdown, JSON, vault, backup; context packages
+Connections      folder sync and MCP (off the main path)
+Settings         appearance, backup, import (off the main path)
+```
+
+Routes are unchanged (`#/conversations`, `#/knowledge`, …) so bookmarks and links keep working.
+
+### Keyboard
+
+`⌘K` / `Ctrl K` open search and commands. `/` opens search from anywhere. `g` then `h c p k g r i e n ,`
+goes to Home, Library, Projects, Knowledge, Graph, Prompts, Insights, Export, Connections, Settings.
+`⌘B` / `Ctrl B` collapses the sidebar. In the Library, `X` selects a row; right-click opens its menu.
+
+### Dropdowns
+
+Use `Select` for a single value and `Menu` for actions. Library filters pair a small icon with
+the selected text. Keep the label available to screen readers even when it is visually hidden.
+The popup theme picker shares `packages/ui/src/pickers.css` with the workspace. Browsers with
+customizable selects show a check and accent tint on the current option. Other browsers use their
+system picker. Both keep native keyboard selection. Action menus move above the trigger when
+space is tight and stay within the viewport.

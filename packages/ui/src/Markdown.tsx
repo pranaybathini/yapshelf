@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm';
 import { cx } from './cx';
 import { textOf, type HastNode } from './markdown/hast';
 import { rehypeMarks, type MarkSpec } from './markdown/marks';
+import { rehypeTasks } from './markdown/tasks';
+import { joinImageCaptions } from './markdown/captions';
 import { remarkHtmlAsText, safeUrl } from './markdown/safety';
 import { canHighlight, languageOf, tokenize } from './markdown/syntax';
 
@@ -24,6 +26,13 @@ export interface MarkdownProps {
    * the host made from stored bytes. A picture with no entry is never loaded from its link.
    */
   images?: Readonly<Record<string, string>>;
+  /**
+   * Turns an address of the app's own into a place in the app (`#/…`). Anything else it returns is
+   * ignored, and every other link is treated as untrusted as before.
+   */
+  resolveLink?: (address: string) => string | undefined;
+  /** Lets the to-dos be ticked. Receives which one, from the top, and what it became. Without it they only show. */
+  onTask?: (index: number, done: boolean) => void;
   className?: string;
 }
 
@@ -101,16 +110,21 @@ export const Markdown = memo(function Markdown({
   onMarkActivate,
   onCopyCode = defaultCopy,
   images,
+  resolveLink,
+  onTask,
   className,
 }: MarkdownProps) {
   // The plugin runs while ReactMarkdown renders; the result is reported after commit, and
   // only when the set of placed marks actually changed.
+  const markdown = useMemo(() => joinImageCaptions(source), [source]);
   const placedRef = useRef<Set<string>>(new Set());
   const reportedRef = useRef<string | null>(null);
   const rehypePlugins = useMemo<Options['rehypePlugins']>(() => {
-    if (!marks?.length) return [];
+    type Plugin = NonNullable<Options['rehypePlugins']>[number];
+    const tasks = rehypeTasks as unknown as Plugin;
+    if (!marks?.length) return [tasks];
     const plugin = () => rehypeMarks({ marks, report: (ids) => (placedRef.current = ids) });
-    return [plugin as unknown as NonNullable<Options['rehypePlugins']>[number]];
+    return [tasks, plugin as unknown as Plugin];
   }, [marks]);
 
   useEffect(() => {
@@ -124,7 +138,9 @@ export const Markdown = memo(function Markdown({
   const components = useMemo<Components>(
     () => ({
       a: ({ href, children }) =>
-        href ? (
+        href?.startsWith('#/') ? (
+          <a href={href}>{children}</a>
+        ) : href ? (
           <a href={href} target="_blank" rel="noopener noreferrer nofollow">
             {children}
           </a>
@@ -146,13 +162,16 @@ export const Markdown = memo(function Markdown({
           {children}
         </CodeBlock>
       ),
+      input: ({ node, checked, 'aria-label': label }) => (
+        <input type="checkbox" checked={!!checked} aria-label={label} disabled={!onTask} readOnly={!onTask} onChange={onTask && ((e) => onTask(Number(node?.properties.dataTask), e.target.checked))} />
+      ),
       table: ({ children }) => (
         <div className="ys-md-table" tabIndex={0} role="region" aria-label="Table">
           <table>{children}</table>
         </div>
       ),
     }),
-    [onCopyCode, images],
+    [onCopyCode, images, onTask],
   );
 
   const findMark = (target: EventTarget) =>
@@ -185,10 +204,13 @@ export const Markdown = memo(function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkHtmlAsText]}
         rehypePlugins={rehypePlugins}
-        urlTransform={safeUrl}
+        urlTransform={(url) => {
+          const place = resolveLink?.(url);
+          return place?.startsWith('#/') ? place : safeUrl(url);
+        }}
         components={components}
       >
-        {source}
+        {markdown}
       </ReactMarkdown>
     </div>
   );

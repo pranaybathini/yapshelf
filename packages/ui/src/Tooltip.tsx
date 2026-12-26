@@ -24,7 +24,7 @@ export interface TooltipProps {
   describe?: boolean;
   delay?: number;
   /** Which side of the element it appears on. */
-  placement?: 'top' | 'right';
+  placement?: 'top' | 'right' | 'bottom-end';
 }
 
 /**
@@ -49,7 +49,7 @@ export function Tooltip({ label, children, describe = true, delay = 400, placeme
 
   const show = (el: HTMLElement, wait: number) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setPos(anchoredPosition(el.getBoundingClientRect(), placement)), wait);
+    timer.current = setTimeout(() => setPos(anchoredPosition(el.getBoundingClientRect(), placement, placement === 'bottom-end' ? 16 : 6)), wait);
   };
   const hide = () => {
     clearTimeout(timer.current);
@@ -82,7 +82,7 @@ export function Tooltip({ label, children, describe = true, delay = 400, placeme
       ) : null}
       {pos
         ? createPortal(
-            <span className={placement === 'right' ? 'ys-tooltip ys-tooltip--right' : 'ys-tooltip'} role="tooltip" aria-hidden="true" style={{ top: pos.top, left: pos.left }}>
+            <span className={placement === 'top' ? 'ys-tooltip' : `ys-tooltip ys-tooltip--${placement}`} role="tooltip" aria-hidden="true" style={{ top: pos.top, left: pos.left }}>
               {label}
             </span>,
             document.body,

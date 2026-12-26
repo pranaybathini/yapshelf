@@ -1,7 +1,7 @@
 /*
  * YapShelf design tokens.
  * The engineering lead set the token names; the design workstream owns the values
- * (see docs/architecture/agent-ownership.md). Keep every existing name so all surfaces
+ * (see AGENTS.md). Keep every existing name so all surfaces
  * stay in step; new tokens may be added.
  *
  * Direction: a reference-book shelf, after the banded paperbacks of Tschichold's Penguin series.
@@ -79,10 +79,22 @@
   --ys-project-plum: #74466f;
   --ys-project-sand: #7a5f30;
 
+  /* Charts and the graph. Every pair stays apart for colour-blind eyes, also next to grey. */
+  --ys-chart-sky: #6087cc;
+  --ys-chart-clay: #b23a03;
+  --ys-chart-moss: #037c5d;
+  --ys-chart-plum: #841d6b;
+  --ys-chart-sand: #ab890d;
+
   /* Source spines: one colour for where a conversation came from. */
   --ys-src-chatgpt: #2b7a5c;
   --ys-src-claude: #c4622d;
   --ys-src-claude-code: #3a3f4b;
+  --ys-src-gemini: #4a6fd0;
+  --ys-src-grok: #6b6470;
+  --ys-src-perplexity: #1f7f8c;
+  --ys-src-deepseek: #4b4fc4;
+  --ys-src-copilot: #8a4bb0;
   --ys-src-other: #7a7568;
 
   /* Status */
@@ -234,6 +246,11 @@
   --ys-src-chatgpt: #5fc29b;
   --ys-src-claude: #ee9a6a;
   --ys-src-claude-code: #b3b9c7;
+  --ys-src-gemini: #8faaf5;
+  --ys-src-grok: #c9c3ce;
+  --ys-src-perplexity: #66c3cf;
+  --ys-src-deepseek: #a5a8f7;
+  --ys-src-copilot: #cf9bef;
   --ys-src-other: #a5a89d;
   --ys-bg: #0f1318;
   --ys-surface: #171c24;
@@ -263,6 +280,11 @@
   --ys-project-sky: #8fb9dc;
   --ys-project-plum: #cf9fca;
   --ys-project-sand: #d6b77f;
+  --ys-chart-sky: #4b7ee5;
+  --ys-chart-clay: #b24601;
+  --ys-chart-moss: #077b60;
+  --ys-chart-plum: #d27bb5;
+  --ys-chart-sand: #a99c4d;
   --ys-danger: #f08a80;
   --ys-danger-soft: #3a2427;
   --ys-ok: #6fcf97;
@@ -285,6 +307,11 @@
     --ys-src-chatgpt: #5fc29b;
     --ys-src-claude: #ee9a6a;
     --ys-src-claude-code: #b3b9c7;
+    --ys-src-gemini: #8faaf5;
+    --ys-src-grok: #c9c3ce;
+    --ys-src-perplexity: #66c3cf;
+    --ys-src-deepseek: #a5a8f7;
+    --ys-src-copilot: #cf9bef;
     --ys-src-other: #a5a89d;
     --ys-bg: #0f1318;
     --ys-surface: #171c24;
@@ -314,6 +341,11 @@
     --ys-project-sky: #8fb9dc;
     --ys-project-plum: #cf9fca;
     --ys-project-sand: #d6b77f;
+    --ys-chart-sky: #4b7ee5;
+    --ys-chart-clay: #b24601;
+    --ys-chart-moss: #077b60;
+    --ys-chart-plum: #d27bb5;
+    --ys-chart-sand: #a99c4d;
     --ys-danger: #f08a80;
     --ys-danger-soft: #3a2427;
     --ys-ok: #6fcf97;

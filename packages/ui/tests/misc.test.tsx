@@ -95,3 +95,15 @@ describe('Panel', () => {
     expect(screen.queryAllByRole('region')).toHaveLength(1);
   });
 });
+
+it('positions the reader tooltip below the trailing edge of the button', async () => {
+  render(<IconButton label="Show highlights panel" icon={<span />} tooltipPlacement="bottom-end" />);
+  const button = screen.getByRole('button', { name: 'Show highlights panel' });
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 70, 28, 28));
+  fireEvent.mouseEnter(button);
+  const tip = await screen.findByRole('tooltip', { hidden: true });
+  expect(tip.style.left).toBe('328px');
+  expect(tip.style.top).toBe('114px');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(tip.isConnected).toBe(false);
+});

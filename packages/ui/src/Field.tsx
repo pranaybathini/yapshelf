@@ -112,18 +112,20 @@ export interface SelectOption {
 
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children'>, FieldChrome {
   options: readonly SelectOption[];
+  icon?: ReactNode;
   fieldClassName?: string;
 }
 
 /** A styled native select: native keyboard and screen reader behaviour for free. */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { label, hideLabel, hint, error, id, className, fieldClassName, options, ...rest },
+  { label, hideLabel, hint, error, id, className, fieldClassName, options, icon, ...rest },
   ref,
 ) {
   const ids = useFieldIds(id);
   return (
     <Chrome {...ids} label={label} hideLabel={hideLabel} hint={hint} error={error} className={fieldClassName}>
       <span className="ys-select">
+        {icon && <span className="ys-select__icon" aria-hidden="true">{icon}</span>}
         <select
           ref={ref}
           id={ids.fieldId}
@@ -138,6 +140,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
             </option>
           ))}
         </select>
+        {!rest.multiple && (rest.size ?? 1) <= 1 && (
+          <svg className="ys-select__arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </span>
     </Chrome>
   );

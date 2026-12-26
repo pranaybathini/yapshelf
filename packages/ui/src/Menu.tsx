@@ -59,7 +59,7 @@ export function Menu({ label, items, renderTrigger, placement = 'bottom-start', 
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);
-  const pos = useAnchoredPosition(trigger, open, placement);
+  const pos = useAnchoredPosition(trigger, open, placement, menu);
   const enabled = items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0);
 
   const close = useCallback((returnFocus = true) => {
@@ -166,7 +166,7 @@ export function Menu({ label, items, renderTrigger, placement = 'bottom-start', 
               aria-label={label}
               aria-labelledby={triggerId}
               tabIndex={-1}
-              className={cx('ys-menu', placement === 'bottom-end' && 'ys-menu--end')}
+              className="ys-menu"
               style={pos ? { top: pos.top, left: pos.left } : undefined}
               onKeyDown={onMenuKey}
             >

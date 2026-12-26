@@ -45,10 +45,11 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   size?: ButtonSize;
   /** Set false to drop the tooltip (for example inside a toolbar with visible text nearby). */
   tooltip?: boolean;
+  tooltipPlacement?: 'top' | 'right' | 'bottom-end';
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, icon, variant = 'ghost', size = 'md', tooltip = true, className, type = 'button', ...rest },
+  { label, icon, variant = 'ghost', size = 'md', tooltip = true, tooltipPlacement, className, type = 'button', ...rest },
   ref,
 ) {
   const button = (
@@ -63,7 +64,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     </button>
   );
   return tooltip ? (
-    <Tooltip label={label} describe={false}>
+    <Tooltip placement={tooltipPlacement} label={label} describe={false}>
       {button}
     </Tooltip>
   ) : (

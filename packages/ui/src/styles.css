@@ -3,6 +3,7 @@
  * Import tokens.css first (this file does it), and fonts.css if the host bundles fonts.
  */
 @import './tokens.css';
+@import './pickers.css';
 
 /* ------------------------------------------------------------------ base */
 
@@ -226,25 +227,58 @@
 }
 
 .ys-select {
+  display: flex;
   position: relative;
-  display: block;
-}
-.ys-select::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid var(--ys-text-2);
-  border-bottom: 1.5px solid var(--ys-text-2);
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
+  min-width: 0;
+  align-items: center;
+  color: var(--ys-text-2);
 }
 .ys-select__control {
   appearance: none;
-  padding-right: 32px;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-inline: 10px 29px;
+  font-size: var(--ys-text-md);
+  color: var(--ys-text);
+  min-width: 0;
+  min-height: 36px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  border-color: var(--ys-border-strong);
+  border-radius: 9px;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ys-text) 6%, transparent);
+}
+.ys-select__control:enabled {
   cursor: pointer;
+}
+.ys-select__control:enabled:hover {
+  border-color: var(--ys-control-border);
+}
+.ys-select__control:disabled {
+  cursor: not-allowed;
+  color: var(--ys-text-3);
+  background: var(--ys-surface-2);
+  box-shadow: none;
+}
+.ys-select__arrow,
+.ys-select__icon {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  color: var(--ys-text-2);
+  transition: color var(--ys-dur-fast), transform var(--ys-dur-fast) var(--ys-ease);
+}
+.ys-select__arrow { inset-inline-end: 10px; }
+.ys-select__icon { inset-inline-start: 9px; }
+.ys-select__icon svg { width: 15px; height: 15px; }
+.ys-select__icon + select { padding-inline-start: 31px; }
+.ys-select:focus-within .ys-select__icon,
+.ys-select__control:focus + .ys-select__arrow { color: var(--ys-accent); }
+.ys-select__control:open + .ys-select__arrow { transform: rotate(180deg); }
+.ys-select__control:enabled:is(:focus-visible, :open) {
+  border-color: var(--ys-accent);
+  box-shadow: var(--ys-focus);
 }
 
 .ys-checkbox {
@@ -574,9 +608,15 @@
   box-shadow: var(--ys-shadow-2);
 }
 .ys-menu {
-  padding: var(--ys-space-1);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(200px, 100vw - 16px);
+  max-width: min(320px, 100vw - 16px);
+  padding: 5px;
+  border-radius: 13px;
+  font-weight: 500;
+  scrollbar-width: thin;
 }
-.ys-menu--end,
 .ys-popover--end {
   transform: translateX(-100%);
 }
@@ -593,20 +633,29 @@
   align-items: center;
   gap: var(--ys-space-2);
   width: 100%;
-  min-height: 32px;
-  padding: 0 var(--ys-space-3);
+  min-height: 36px;
+  padding: 6px 10px;
   font: inherit;
   text-align: left;
   color: var(--ys-text);
   background: none;
   border: 0;
-  border-radius: var(--ys-radius-sm);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  transition: background-color var(--ys-dur-fast);
   cursor: pointer;
 }
-.ys-menu__item:hover,
+.ys-menu__item:not(.is-disabled):is(:hover, :focus-visible) {
+  background: var(--ys-accent-soft);
+  color: var(--ys-accent);
+}
 .ys-menu__item:focus-visible {
-  background: var(--ys-surface-3);
-  outline: none;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+.ys-menu__item.is-danger:not(.is-disabled):is(:hover, :focus-visible) {
+  color: var(--ys-danger);
+  background: color-mix(in srgb, currentColor 10%, var(--ys-surface));
 }
 .ys-menu__item.is-danger {
   color: var(--ys-danger);
@@ -617,7 +666,7 @@
 }
 .ys-menu__icon {
   display: inline-flex;
-  color: var(--ys-text-2);
+  opacity: .85;
 }
 .ys-menu__icon svg {
   width: 16px;
@@ -678,6 +727,11 @@
   font-family: var(--ys-font);
   pointer-events: none;
 }
+/* The buttons of a dialog are at the bottom, so a notice may not lie there. */
+body:has(.ys-dialog-layer) .ys-toasts {
+  top: var(--ys-space-5);
+  bottom: auto;
+}
 .ys-toasts__region {
   display: flex;
   flex-direction: column;
@@ -706,6 +760,8 @@
 .ys-toast__body {
   flex: 1;
   min-width: 0;
+  /* File names and links have no spaces to break at. */
+  overflow-wrap: anywhere;
 }
 .ys-toast__title {
   margin: 0;
@@ -732,6 +788,7 @@
   color: var(--ys-accent);
 }
 .ys-toast__close {
+  flex: none;
   width: 24px;
   height: 24px;
   color: var(--ys-text-2);
@@ -868,11 +925,15 @@
   background: var(--ys-bg);
 }
 .ys-shell__sidebar {
+  /* A positioned scroll area clips absolutely placed children (hidden labels, radio
+     inputs), so they cannot stretch the page below the app. */
+  position: relative;
   min-height: 0;
   overflow: auto;
   border-right: 1px solid var(--ys-border);
 }
 .ys-shell__main {
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow: auto;
@@ -1421,7 +1482,7 @@
 @keyframes ys-pop {
   from {
     opacity: 0;
-    transform: translateY(-3px) scale(0.985);
+    translate: 0 -3px;
   }
 }
 .ys-menu {
@@ -1430,7 +1491,7 @@
 .ys-menu--context {
   position: fixed;
   z-index: 1100;
-  min-width: 220px;
+  min-width: min(220px, 100vw - 16px);
 }
 
 /* Code blocks: header with language and copy, soft by default. */
@@ -1556,6 +1617,19 @@
   border-radius: 50%;
   background: var(--ys-accent-base);
 }
+.ys-markdown li.task-list-item {
+  list-style: none;
+}
+.ys-markdown li.task-list-item::before {
+  content: none;
+}
+.ys-markdown li.task-list-item input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.55rem 0 -1.55rem;
+  vertical-align: -0.12em;
+  accent-color: var(--ys-accent);
+}
 .ys-markdown ol > li::marker {
   color: var(--ys-text-3);
   font-variant-numeric: tabular-nums;
@@ -1623,4 +1697,10 @@
 .ys-vlist__row:hover,
 .ys-vlist__row.is-selected {
   background: color-mix(in srgb, var(--ys-text) 4%, transparent);
+}
+
+.ys-tooltip--bottom-end {
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  transform: translateX(-100%);
 }

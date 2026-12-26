@@ -1,0 +1,67 @@
+/* Native top-layer pickers escape scrolling panels and dialogs. Other engines keep
+   their system list, including touch and assistive technology interactions. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select.ys-select__control:not([multiple], [size]),
+  select.ys-select__control:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  .ys-select__control::picker-icon {
+    display: none;
+  }
+  .ys-select__control::picker(select) {
+    box-sizing: border-box;
+    min-inline-size: min(max(180px, anchor-size(width)), 95vw);
+    inline-size: max-content;
+    max-inline-size: min(95vw, max(360px, anchor-size(width)));
+    max-block-size: min(348px, 50dvh);
+    margin-block: 5px;
+    padding: 5px;
+    font: 500 var(--ys-text-md)/1.4 var(--ys-font);
+    color: var(--ys-text);
+    background: var(--ys-surface);
+    border: 1px solid var(--ys-border-strong);
+    border-radius: 13px;
+    box-shadow: var(--ys-shadow-2);
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .ys-select__control option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    min-height: 36px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .ys-select__control option::checkmark {
+    content: '';
+    order: 1;
+    margin-inline-start: auto;
+    flex: none;
+    width: 10px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-2px) rotate(-45deg);
+  }
+  .ys-select__control option:checked {
+    background: var(--ys-accent-soft);
+    color: var(--ys-accent);
+    font-weight: 650;
+  }
+  .ys-select__control option:enabled:hover {
+    background: var(--ys-surface-2);
+  }
+  .ys-select__control option:focus-visible {
+    outline: 2px solid var(--ys-accent);
+    outline-offset: -2px;
+  }
+  .ys-select__control option:disabled {
+    color: var(--ys-text-3);
+    cursor: not-allowed;
+  }
+}

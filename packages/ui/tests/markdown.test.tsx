@@ -102,3 +102,17 @@ describe('Markdown marks', () => {
     expect(map).toEqual([2, 3, 6]);
   });
 });
+
+it('renders saved ChatGPT images with paragraph breaks in older captions from local bytes', () => {
+  const url = 'https://images.openai.com/static-rsc-4/abc_def-123?purpose=inline';
+  const image = '![PostSyncer is not a scheduler\n\nit is a publishing platform\n\nCreator tools | Author](' + url + ')';
+  const source = '**Business:** Creator growth.\n\n' + image + '\n\n**5. PostSyncer**\n\n~~~md\n' + image + '\n~~~';
+  const { container, rerender } = render(<Markdown source={source} images={{ [url]: 'blob:local-picture' }} />);
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:local-picture');
+  expect(container.querySelector('img')?.alt).toBe('PostSyncer is not a scheduler it is a publishing platform Creator tools | Author');
+  expect(container.querySelector('a')).toBeNull();
+  expect(container.querySelector('code')?.textContent).toContain(image);
+  rerender(<Markdown source={image} />);
+  expect(container.querySelector('img')).toBeNull();
+  expect(container.textContent).not.toContain(url);
+});
