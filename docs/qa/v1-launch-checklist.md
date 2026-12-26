@@ -127,8 +127,8 @@ planned, offer a backup and restore path before the move.
 ## Working tree verification
 
 Checks on December 27, 2026 used a clean copy of the working tree, Node 22.24.0 and
-pnpm 10.28.0. Install, typecheck, lint, build and packaging passed. 1,609 unit tests passed: core
-(428), UI (373), workspace (332), extension (166), web (220) and MCP (90). Chromium passed 86
+pnpm 10.28.0. Install, typecheck, lint, build and packaging passed. 1,612 unit tests passed: core
+(428), UI (373), workspace (332), extension (166), web (223) and MCP (90). Chromium passed 86
 extension tests and 63 website tests. The ZIP built from the clean copy has the same files as the
 candidate ZIP above. No manual results are inferred from these checks.
 
