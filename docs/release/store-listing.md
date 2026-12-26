@@ -52,11 +52,10 @@ There is no YapShelf server, no analytics and no tracking. Your library lives in
 YapShelf is an independent open-source project and is not affiliated with
 OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity or Microsoft.
 
-**Screenshots (1280x800)**, in [store-images](store-images), taken from the built extension with demo data: popup on a Claude conversation
-with a project assigned; one chat in the graph with what it connects to; a note with links and to-dos; a
-diagram; a project's Decisions tab with history.
+**Screenshots (1280x800)**, in [store-images](store-images), in this order: the graph, saving a chat from the popup, notes, words and
+prompts. All of them show the sample library. `node scripts/store-images.mjs` in `apps/web` makes them again from the screens of the website.
 
-**Small promo tile (440x280):** [small-tile.png](store-images/small-tile.png), made from `apps/extension/assets/icon.svg`.
+**Small promo tile (440x280):** [small-tile.png](store-images/small-tile.png), made by the same script.
 
 ## Privacy practices tab
 
