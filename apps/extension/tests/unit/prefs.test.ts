@@ -1,4 +1,4 @@
-import { backupReminder, PREF_KEYS, readPrefs, recordBackup, setInlineHighlighter, type StorageArea } from '../../src/ui/prefs';
+import { backupReminder, PREF_KEYS, readPrefs, readReplaceIncoming, recordBackup, setInlineHighlighter, type StorageArea } from '../../src/ui/prefs';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 13);
@@ -47,4 +47,11 @@ describe('preferences in chrome.storage.local', () => {
     await area.set({[PREF_KEYS.promptLauncher]:false});
     expect(await readPrefs(area)).toEqual({ lastBackupAt: NOW, inlineHighlighter: false, promptLauncher:false });
   });
+});
+
+it('replaces a saved copy only after the person turned that on', async () => {
+  const stored = (value?: unknown): StorageArea => ({ get: async () => ({ 'ys.replaceIncoming': value }), set: async () => {} });
+  expect(await readReplaceIncoming(stored())).toBe(false);
+  expect(await readReplaceIncoming(stored(false))).toBe(false);
+  expect(await readReplaceIncoming(stored(true))).toBe(true);
 });

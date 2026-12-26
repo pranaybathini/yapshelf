@@ -1,9 +1,12 @@
+import { readReplaceIncoming, recordBackup } from '../ui/prefs';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { Repository } from '@yapshelf/core/db';
 import { HIGHLIGHT_TYPES, KNOWLEDGE_LABELS, type HighlightType } from '@yapshelf/core/model';
 import { SUPPORTED_MATCHES } from '@yapshelf/core/hosts';
 import { parseRequest, type HighlightFromPageResponse, type SaveTabResponse } from '../core/protocol';
+import { folderCopy } from '../core/folder-copy';
+import { saveNotice, type Notice } from '../core/notice';
 import { handleContentRequest, handlePageRequest, highlightFromMenu, saveSelection, saveTab, type ServiceDeps } from '../core/service';
 
 const MENU_CLIP = 'yapshelf-save-selection';
@@ -26,12 +29,18 @@ function parseHighlightMenuId(id: string | number): { mode: 'selection' | 'click
 export default defineBackground(() => {
   const deps: ServiceDeps = {
     repo: new Repository(),
+    canReadOpenAIImages: () => browser.permissions.contains({ origins: ['https://images.openai.com/*'] }),
+    replaceIncoming: () => readReplaceIncoming(browser.storage.local),
     autoFile: async()=> (await browser.storage.local.get('ys.autoFile'))['ys.autoFile']===true,
     sendToTab: (tabId, message) => browser.tabs.sendMessage(tabId, message) as Promise<never>,
     tabUrl: async (tabId) => (await browser.tabs.get(tabId)).url,
     now: () => Date.now(),
     randomId: () => crypto.randomUUID(),
   };
+
+  // A chat saved while the library is closed goes to the folder copy too, as long as the browser still
+  // allows the folder. An open library page does this itself.
+  folderCopy(deps.repo, { onSynced: (at) => void recordBackup(browser.storage.local, at).catch(() => {}) }).follow({ unless: libraryIsOpen });
 
   browser.runtime.onInstalled.addListener(() => {
     browser.contextMenus.removeAll(() => {
@@ -65,7 +74,13 @@ export default defineBackground(() => {
     void (async () => {
       const tabId = tab?.id ?? (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id;
       if (tabId === undefined) return;
-      if (command === 'save-conversation') flashBadge(tabId, await saveTab(deps, tabId));
+      if (command === 'save-conversation') {
+        // The badge is hidden when YapShelf is not pinned, so the page says it too.
+        tellPage(tabId, { tone: 'busy', text: 'Saving this chat to YapShelf…' });
+        const result = await saveTab(deps, tabId);
+        flashBadge(tabId, result);
+        tellPage(tabId, saveNotice(result));
+      }
       // The page shows its own panel; there is nothing to report if no chat page is open.
       if (command === 'highlight-selection') await browser.tabs.sendMessage(tabId, { type: 'ys:show-highlighter' }).catch(() => {});
     })();
@@ -73,9 +88,18 @@ export default defineBackground(() => {
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Extension pages (popup, library) may use every request. A content script may only
-    // save a highlight from its own tab; see classifySender for how each is recognised.
+    // request supported actions for its own tab. Automatic saves also require a stored opt-in.
     const parsed = parseRequest(message, sender, browser.runtime.id, browser.runtime.getURL('/'));
     if (!parsed) return false;
+    if (parsed.kind === 'auto-save') {
+      void browser.storage.local.get('ys.autoSave').then(async prefs => {
+        if (prefs['ys.autoSave'] !== true || sender.tab?.incognito) return false;
+        const result = await saveTab(deps,parsed.tabId,parsed.request.sourceId);
+        flashBadge(parsed.tabId,result);
+        return result.ok;
+      }).then(sendResponse,() => sendResponse(false));
+      return true;
+    }
     if (parsed.kind === 'launcher') {
       const request = parsed.request;
       const result = request.type === 'ys:prompt-menu'
@@ -93,6 +117,17 @@ export default defineBackground(() => {
     return true;
   });
 });
+
+async function libraryIsOpen(): Promise<boolean> {
+  const library = browser.runtime.getURL('/library.html');
+  const pages = await (globalThis as unknown as ServiceWorkerGlobalScope).clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return pages.some((page) => page.url.startsWith(library));
+}
+
+/** Shows a note on the page. A page without YapShelf's script cannot show one; the badge still does. */
+function tellPage(tabId: number, notice: Notice): void {
+  void browser.tabs.sendMessage(tabId, { type: 'ys:notice', notice }).catch(() => {});
+}
 
 function flashHighlight(tabId: number, type: HighlightType, result: HighlightFromPageResponse): void {
   if (!result.ok) return showBadge(tabId, 'error', result.error);

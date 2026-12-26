@@ -1,6 +1,12 @@
 /** Keeps only elements that are not inside another element of the same list. */
 export function outermost(elements: Element[]): Element[] {
-  return elements.filter((el) => !elements.some((other) => other !== el && other.contains(el)));
+  const matched = new Set(elements);
+  return elements.filter(el => {
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      if (matched.has(parent)) return false;
+    }
+    return true;
+  });
 }
 
 const BLOCK = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'PRE', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TR', 'TABLE', 'SECTION', 'ARTICLE']);

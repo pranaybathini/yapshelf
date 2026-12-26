@@ -5,7 +5,7 @@ import type { Conversation, Message } from '@yapshelf/core/schema';
  *
  * The page shows rendered text ("Use a HashMap:") while the library keeps Markdown
  * ("Use a **HashMap**:"), and tables, lists and code add their own marks. Comparing only
- * letters and digits bridges the two. When a selection matches, the passage is cut from
+ * letters and digits bridges the two; selected punctuation at either end is kept. When a selection matches, the passage is cut from
  * the saved Markdown itself, so the anchor's quote is found exactly every later time.
  */
 
@@ -32,6 +32,28 @@ export function loosen(text: string): Loose {
   return { chars, map };
 }
 
+const MARK = /^(?:\*\*|__|~~|\*|_|`)/;
+
+/**
+ * Letters and digits alone would drop what the user selected around them, such as a closing
+ * full stop or bracket. Takes those characters back from `content`, and closes Markdown marks
+ * that were opened inside the passage.
+ */
+function withEdges(content: string, start: number, end: number, selected: string): string {
+  const letters = [...selected.matchAll(/[\p{L}\p{N}]/gu)];
+  const last = letters.at(-1)!;
+  const lead = selected.slice(0, letters[0]!.index).trimStart();
+  const tail = [...selected.slice(last.index + last[0].length).trimEnd()];
+  const from = lead && content.slice(0, start).endsWith(lead) ? start - lead.length : start;
+  let to = end;
+  for (;;) {
+    const mark = MARK.exec(content.slice(to, to + 2))?.[0];
+    if (mark && content.slice(from, to).split(mark).length % 2 === 0) to += mark.length;
+    else if (tail.length && content.startsWith(tail[0]!, to)) to += tail.shift()!.length;
+    else return content.slice(from, to);
+  }
+}
+
 /**
  * The part of `content` that the selected text corresponds to, taken from `content`
  * itself, or undefined when the selection is not in it.
@@ -46,7 +68,7 @@ export function findPassage(content: string, selected: string): string | undefin
   const lastIndex = hay.map[at + needle.length - 1]!;
   // Include the whole last character (a surrogate pair counts as two code units).
   const end = lastIndex + (content.codePointAt(lastIndex)! > 0xffff ? 2 : 1);
-  return content.slice(start, end);
+  return withEdges(content, start, end, selected);
 }
 
 export interface PageTarget {
@@ -78,6 +100,23 @@ function candidates(conversation: Conversation, target: PageTarget): { message: 
 
 const PREFIX = 80;
 
+/**
+ * The same match, but only when the saved copy certainly holds what the page shows: the same message
+ * id, with the selected passage (or, for a whole message, the same letters) in it. Otherwise null,
+ * and the chat has to be read again.
+ */
+export function matchSaved(conversation: Conversation, target: PageTarget): { message: Message; passage?: string } | null {
+  const message = target.domMessageId
+    ? conversation.messages.find((m) => m.id === target.domMessageId && m.role === target.role)
+    : undefined;
+  if (!message) return null;
+  if (target.quote !== undefined) {
+    const passage = findPassage(message.content, target.quote);
+    return passage ? { message, passage } : null;
+  }
+  return loosen(target.text).chars === loosen(message.content).chars ? { message } : null;
+}
+
 /** Finds the saved message (and passage) a page selection or a right-clicked message points to. */
 export function matchTarget(conversation: Conversation, target: PageTarget): TargetMatch {
   const list = candidates(conversation, target);
@@ -88,7 +127,7 @@ export function matchTarget(conversation: Conversation, target: PageTarget): Tar
     }
     return {
       ok: false,
-      error: 'That passage could not be found in the saved copy of this chat. Select text inside one message, or highlight the whole message.',
+      error: 'That passage could not be found in the saved copy of this chat. Select text inside one message or highlight the whole message.',
     };
   }
   const byId = list.find((c) => c.byId);

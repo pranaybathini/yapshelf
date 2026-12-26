@@ -3,6 +3,7 @@ import { HIGHLIGHT_TYPES, ITEM_STATUSES, KNOWLEDGE_TYPES, LIMITS_V2, type Knowle
 import { providerForUrl } from '@yapshelf/core/hosts';
 import type { CapturedImage } from '@yapshelf/core/images';
 import type { Conversation, Provider } from '@yapshelf/core/schema';
+import type { Notice } from './notice';
 import { QUOTE_LIMIT, TARGET_TEXT_LIMIT } from '../adapters/locate';
 
 /*
@@ -16,16 +17,23 @@ import { QUOTE_LIMIT, TARGET_TEXT_LIMIT } from '../adapters/locate';
 /** Messages the background worker sends to the content script. */
 export type ContentRequest =
   | { type: 'tk:probe' }
-  | { type: 'tk:capture' }
+  | { type: 'tk:capture'; automaticId?: string }
+  /** The pictures behind these links of the open chat, for an automatic save. */
+  | { type: 'tk:pictures'; automaticId: string; urls: string[] }
   | { type: 'tk:selection' }
   /** An outline of the page's structure, with no text, for a bug report. */
   | { type: 'ys:layout' }
   /** The message under the selection, or the message last right-clicked. */
   | { type: 'ys:target'; mode: 'selection' | 'clicked' }
   /** Open the inline highlight panel for the current selection, focused (keyboard command). */
-  | { type: 'ys:show-highlighter' };
+  | { type: 'ys:show-highlighter' }
+  /** Show a short note on the page: how a save started from it went. */
+  | { type: 'ys:notice'; notice: Notice };
 
 export type ProbeResponse = { provider: Provider; conversationId: string | null; title: string } | null;
+
+/** Pictures the page could read. The others stay links. */
+export type PicturesResponse = { images: CapturedImage[] };
 
 export type CaptureResponse =
   | { ok: true; conversation: Conversation; complete?: boolean; warnings?: string[]; images?: CapturedImage[]; imagesFailed?: number }
@@ -149,6 +157,7 @@ export type SaveTabResponse =
       warnings: string[];
       /** Set when some pictures in the chat could not be kept. The text is complete either way. */
       imageNote?: string;
+      requestImageRetry?: boolean;
       receipt?: import('@yapshelf/core/recovery').Receipt;
       review?:boolean;
     }
@@ -165,6 +174,11 @@ export interface ConversationState {
   highlightCount: number;
   /** All knowledge items from this conversation, highlights included. */
   itemCount: number;
+  messageCount: number;
+  /** When the chat was last saved. Missing when it is not saved. */
+  savedAt?: number;
+  /** Web pictures of the saved chat that are not stored on this device. */
+  missingPictures: number;
 }
 
 export type HighlightResponse = Result<{ item: KnowledgeItem; duplicate: boolean }>;
@@ -238,6 +252,7 @@ const launcher = z.discriminatedUnion('type', [
 ]);
 
 export type ParsedRequest =
+  | { kind: 'auto-save'; tabId: number; request: {type:'ys:auto-save';sourceId: string} }
   | { kind: 'launcher'; request: z.infer<typeof launcher> }
   | { kind: 'extension-page'; request: PageRequest }
   | { kind: 'content-script'; tabId: number; request: ContentToWorker };
@@ -250,6 +265,8 @@ export function parseRequest(message: unknown, sender: SenderInfo, runtimeId: st
     return parsed.success ? { kind, request: parsed.data } : null;
   }
   if (kind === 'content-script') {
+    const auto = z.object({type:z.literal('ys:auto-save'),sourceId:z.string().min(1).max(200)}).strict().safeParse(message);
+    if (auto.success) return {kind:'auto-save',tabId:sender.tab!.id!,request:auto.data};
     const menu = launcher.safeParse(message);
     if (menu.success) return { kind: 'launcher', request: menu.data };
     const parsed = contentToWorkerSchema.safeParse(message);

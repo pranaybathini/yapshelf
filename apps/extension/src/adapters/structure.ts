@@ -28,7 +28,7 @@ function roleOfLabel(label: Element): 'user' | 'assistant' | null {
 }
 
 /** The turns on the page found by their screen-reader labels, in page order. Empty when there are none. */
-export function structuralMessages(doc: Document, base = doc.URL): StructuralMessage[] {
+export function structuralTurns(doc: Document) {
   const labels = Array.from(doc.querySelectorAll(LABEL_SELECTOR));
   const found: { role: 'user' | 'assistant'; element: Element }[] = [];
   for (const label of labels) {
@@ -37,9 +37,13 @@ export function structuralMessages(doc: Document, base = doc.URL): StructuralMes
     if (role && parent && parent !== doc.body) found.push({ role, element: parent });
   }
   const turns = outermost(found.map((f) => f.element));
+  const roles = new Map(found.map(f => [f.element, f.role]));
+  return turns.map(element => ({ element, role: roles.get(element)! }));
+}
+
+export function structuralMessages(doc: Document, base = doc.URL): StructuralMessage[] {
   const out: StructuralMessage[] = [];
-  for (const element of turns) {
-    const role = found.find((f) => f.element === element)!.role;
+  for (const { element, role } of structuralTurns(doc)) {
     // Read a copy without the labels themselves, which are not part of the message.
     const clean = (clone: Element) => {
       for (const label of clone.querySelectorAll(LABEL_SELECTOR)) if (roleOfLabel(label)) label.remove();
@@ -56,4 +60,4 @@ export function structuralMessages(doc: Document, base = doc.URL): StructuralMes
 }
 
 export const APPROXIMATE_WARNING =
-  'The page layout has changed, so this copy was read with a backup method. Check it against the page before relying on it.';
+  'The page layout has changed so this copy was read with a backup method. Check it against the page before relying on it.';

@@ -4,11 +4,11 @@ import { THEMES, THEME_LABELS, useTheme, type ThemeChoice } from '@yapshelf/work
 import { browser } from 'wxt/browser';
 import { getDb } from '@yapshelf/core/db';
 import { conversationId as toConversationId, PROVIDER_LABELS } from '@yapshelf/core/schema';
-import type { ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
+import type { ConversationState, ProbeTabResponse, SaveTabResponse } from '../../core/protocol';
 import { plural } from '../../ui/format';
-import { PREF_KEYS, backupReminder, readPrefs, setInlineHighlighter, type BackupReminder } from '../../ui/prefs';
+import { PREF_KEYS, backupReminder, readPrefs, readReplaceIncoming, setInlineHighlighter, type BackupReminder } from '../../ui/prefs';
 import { conversationHash, libraryHash, SETTINGS_HASH } from '../../ui/library-routes';
-import { askWorker, openLibrary } from '../../ui/runtime';
+import { askWorker, openLibrary, tryWorker } from '../../ui/runtime';
 import { ConversationPanel } from './ConversationPanel';
 
 type State =
@@ -32,6 +32,9 @@ export function Popup() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [count, setCount] = useState<number | null>(null);
   const [reminder, setReminder] = useState<BackupReminder | null>(null);
+  const [autoSave,setAutoSave] = useState(false);
+  const [replaceIncoming, setReplaceIncoming] = useState(false);
+  const [preferenceError, setPreferenceError] = useState(false);
   const [autoFile, setAutoFile] = useState(false);
   const [launcher, setLauncher] = useState(true);
   const [inline, setInline] = useState<boolean | null>(null);
@@ -44,6 +47,8 @@ export function Popup() {
         const [n, prefs] = await Promise.all([getDb().conversations.count(), readPrefs(browser.storage.local)]);
         setCount(n);
         setLauncher(prefs.promptLauncher);
+        setAutoSave((await browser.storage.local.get('ys.autoSave'))['ys.autoSave'] === true);
+        setReplaceIncoming(await readReplaceIncoming(browser.storage.local));
         setAutoFile((await browser.storage.local.get('ys.autoFile'))['ys.autoFile'] === true);
         setInline(prefs.inlineHighlighter);
         setReminder(backupReminder(n, prefs.lastBackupAt, Date.now()));
@@ -98,7 +103,7 @@ export function Popup() {
 
         <label className="popup-theme" title={`Theme · ${THEME_LABELS[theme]}`}>
           <ThemeIcon aria-hidden="true" />
-          <select aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as ThemeChoice)}>
+          <select className="ys-select__control" aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as ThemeChoice)}>
             {THEMES.map((choice) => (
               <option key={choice} value={choice}>
                 {THEME_LABELS[choice]}
@@ -141,13 +146,43 @@ export function Popup() {
             Projects
           </button>
           <button type="button" className="btn" onClick={() => openLibrary(libraryHash({ name: 'graph' }))}>
-            3D graph
+            Graph
           </button>
         </div>
       </footer>
       {reminder && count !== null && <BackupBanner reminder={reminder} count={count} />}
       <details className="popup-options">
         <summary>Chat preferences</summary>
+        {inline !== null && (
+          <label className="popup-pref">
+            <input type="checkbox" checked={replaceIncoming} aria-describedby="replace-note"
+              onChange={(event) => {
+                const on = event.currentTarget.checked;
+                setReplaceIncoming(on);
+                setPreferenceError(false);
+                void browser.storage.local.set({ 'ys.replaceIncoming': on }).catch(() => {
+                  setReplaceIncoming(!on);
+                  setPreferenceError(true);
+                });
+              }}
+            />
+            <span>Always replace with incoming copy
+              <span className="faint pref-note" id="replace-note">
+                Off: saving a chat again adds the new messages and keeps the saved ones. On: your saved copy becomes exactly what the page shows and messages missing from the page are removed without review.
+              </span>
+            </span>
+          </label>
+        )}
+        {preferenceError && <p role="alert">Couldn’t save this preference. Try again.</p>}
+        {inline !== null && <label className="faint popup-pref">
+          <input type="checkbox" checked={autoSave} onChange={event => {
+            const on = event.currentTarget.checked;
+            setAutoSave(on);
+            void browser.storage.local.set({'ys.autoSave':on}).catch(() => setAutoSave(!on));
+          }}/>
+          Automatically save visible chats a few seconds after a reply finishes, with their pictures.
+          New messages are added and saved ones are kept.
+        </label>}
         {inline !== null && (
           <label className="faint popup-pref">
             <input
@@ -191,12 +226,7 @@ export function Popup() {
           </label>
         )}
       </details>
-      <div className="popup-shortcut faint">
-        Save current chat{' '}
-        <span>
-          <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>S</kbd>
-        </span>
-      </div>
+      <SaveShortcut />
     </main>
   );
 }
@@ -241,7 +271,7 @@ function LayoutReportButton({ tabId }: { tabId: number }) {
             ? 'Could not copy the report'
             : 'Copy page layout report'}
       </button>{' '}
-      <span className="faint">Structure only: no conversation text.</span>
+      <span className="faint pref-note">Excludes chat text.</span>
     </p>
   );
 }
@@ -299,6 +329,8 @@ function CurrentTab({
   onClipSaved: (r: SaveTabResponse) => void;
   version: number;
 }) {
+  const open = state.phase !== 'loading' && state.probe.ok && state.probe.conversationId ? toConversationId(state.probe.provider, state.probe.conversationId) : undefined;
+  const saved = useSavedState(open, version);
   if (state.phase === 'loading') {
     return <section className="current muted">Checking this tab…</section>;
   }
@@ -312,7 +344,7 @@ function CurrentTab({
           </p>
         ) : (
           <>
-            <p style={{ margin: 0 }}>Open a ChatGPT or Claude conversation to save it.</p>
+            <p style={{ margin: 0 }}>Open a saved conversation on a supported chat site.</p>
             <p className="faint" style={{ margin: 0 }}>
               You can also{' '}
               <button className="popup-import" onClick={() => openLibrary(SETTINGS_HASH)}>
@@ -351,37 +383,46 @@ function CurrentTab({
         disabled={state.phase === 'saving'}
         data-testid="save-button"
       >
-        {state.phase === 'saving' ? 'Saving…' : result?.ok ? 'Save again' : 'Save this chat'}
+        {state.phase === 'saving' ? 'Saving…' : result?.ok || saved ? 'Save again' : 'Save this chat'}
       </button>
+      {!result && saved && (
+        <div className="notice save-feedback notice-ok" role="status" data-testid="saved-state">
+          <strong>Saved in YapShelf</strong>
+          <span>
+            {plural(saved.messageCount, 'message')}
+            {saved.savedAt ? `, saved ${new Date(saved.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.
+          </span>
+          {saved.missingPictures > 0 && <span>{plural(saved.missingPictures, 'picture')} not stored on this device yet.</span>}
+          <div className="save-actions">
+            <button className="btn btn-quiet" onClick={() => openLibrary(conversationHash(open!))}>
+              View saved chat
+            </button>
+          </div>
+          {saved.missingPictures > 0 && <ImageRetry onSave={onSave} />}
+        </div>
+      )}
       {result && (
-        <div className={`notice ${result.ok ? 'notice-ok' : 'notice-error'}`} role="status" data-testid="save-result">
+        <div className={`notice save-feedback ${!result.ok ? 'notice-error' : result.review ? '' : 'notice-ok'}`} role="status" data-testid="save-result">
           {result.ok ? (
             <>
               {result.review
-                ? 'Changes need review. Your saved copy is unchanged.'
+                ? <><strong>Changes need review</strong><span>Your saved chat hasn’t changed.</span></>
                 : result.status === 'unchanged'
-                  ? 'Already saved, nothing new.'
+                  ? 'Already saved. No changes found.'
                   : `${result.status === 'added' ? 'Saved' : 'Updated'}: ${plural(result.messageCount, 'message')}.`}{' '}
-              {result.receipt && (
-                <p>
-                  {result.receipt.links} Markdown links · {result.receipt.code} code blocks · {result.receipt.local} of{' '}
-                  {result.receipt.total} images stored locally · {result.receipt.bytes.toLocaleString()} bytes
-                </p>
+              {result.receipt && result.receipt.total > 0 && (
+                <span>{result.receipt.local} of {result.receipt.total} images stored locally</span>
               )}
-              {result.review && (
-                <button className="btn" onClick={() => openLibrary('#/conversations?recovery=1')}>
-                  Review changes
+              <div className="save-actions">
+                {result.review && (
+                  <button className="btn" onClick={() => openLibrary('#/conversations?recovery=1')}>
+                    Review changes
+                  </button>
+                )}
+                <button className="btn btn-quiet" onClick={() => openLibrary(conversationHash(result.id))}>
+                  View saved chat
                 </button>
-              )}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  openLibrary(conversationHash(result.id));
-                }}
-              >
-                View
-              </a>
+              </div>
             </>
           ) : (
             result.error
@@ -391,21 +432,91 @@ function CurrentTab({
       {result && !result.ok && <Alternatives tabId={state.tabId} onSaved={onClipSaved} />}
       {result?.ok && !result.complete && (
         <div className="notice notice-warn" role="alert" data-testid="partial-warning">
-          <strong>Some messages may be missing from this copy.</strong>
+          <strong>This capture may be incomplete.</strong>
           <ul className="warning-list">
             {result.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
-          <LayoutReportButton tabId={state.tabId} />
+          <details className="capture-help">
+            <summary>Report a capture issue</summary>
+            <LayoutReportButton tabId={state.tabId} />
+          </details>
         </div>
       )}
       {result?.ok && result.imageNote && (
         <div className="notice" role="status" data-testid="image-note">
           {result.imageNote}
+          {result.requestImageRetry && <ImageRetry onSave={onSave} />}
         </div>
       )}
       <ConversationPanel conversationId={toConversationId(probe.provider, probe.conversationId)} version={version} />
     </section>
+  );
+}
+
+/** What is stored for the open chat, so one saved earlier (with the shortcut, say) does not look unsaved. */
+function useSavedState(id: string | undefined, version: number): ConversationState | null {
+  const [loaded, setLoaded] = useState<{ id: string; state: ConversationState } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    tryWorker({ type: 'ys:conversation-state', conversationId: id }).then(
+      (state) => {
+        if (live && state.ok) setLoaded({ id, state });
+      },
+      // The panel below reports a library that cannot be read.
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, version]);
+  return loaded && loaded.id === id && loaded.state.saved ? loaded.state : null;
+}
+
+function ImageRetry({ onSave }: { onSave: () => void }) {
+  const [denied, setDenied] = useState(false);
+  async function retry() {
+    const granted = await browser.permissions.request({ origins: ['https://images.openai.com/*'] }).catch(() => false);
+    if (granted) onSave();
+    else setDenied(true);
+  }
+  return (
+    <div>
+      <p>Allow access to images.openai.com to retry missing pictures when you save ChatGPT chats.</p>
+      <button className="btn" onClick={() => void retry()}>Allow access and save again</button>
+      {denied && <p role="alert">Access wasn’t granted. Your saved copy is unchanged.</p>}
+    </div>
+  );
+}
+
+function SaveShortcut() {
+  const [shortcut, setShortcut] = useState<string>();
+  const [error, setError] = useState(false);
+  const firefox = browser.runtime.getURL('/').startsWith('moz-extension:');
+  useEffect(() => {
+    const refresh = () => void browser.commands.getAll().then(
+      commands => setShortcut(commands.find(command => command.name === 'save-conversation')?.shortcut ?? ''),
+      () => setError(true),
+    );
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  return (
+    <div className="popup-shortcut faint">
+      <span>Save current chat</span>
+      {shortcut && <kbd>{shortcut}</kbd>}
+      {firefox || error ? (
+        <span>{firefox ? 'Manage shortcuts in Add-ons' : 'Check browser shortcuts'}</span>
+      ) : (
+        <button className="btn btn-quiet" onClick={() => {
+          void browser.tabs.create({ url: 'chrome://extensions/shortcuts' }).catch(() => setError(true));
+        }}>
+          {shortcut ? 'Change shortcut' : 'Set shortcut'}
+        </button>
+      )}
+    </div>
   );
 }

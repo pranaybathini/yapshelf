@@ -82,10 +82,21 @@ describe('matching a page selection to saved Markdown', () => {
   it('compares letters and digits only', () => {
     expect(loosen('Use a **HashMap**: O(1)!').chars).toBe('useahashmapo1');
     expect(findPassage('Use a **HashMap**:\n\n- Fast lookups', 'HashMap: Fast')).toBe('HashMap**:\n\n- Fast');
-    expect(findPassage('| Op | Cost |\n| get | O(1) |', 'Cost get O(1)')).toBe('Cost |\n| get | O(1');
-    expect(findPassage('Café 😀 time', '😀 time')).toBe('time');
+    expect(findPassage('| Op | Cost |\n| get | O(1) |', 'Cost get O(1)')).toBe('Cost |\n| get | O(1)');
+    expect(findPassage('Café 😀 time', '😀 time')).toBe('😀 time');
     expect(findPassage('anything', '***')).toBeUndefined();
     expect(findPassage('anything', 'missing')).toBeUndefined();
+  });
+
+  it('keeps the punctuation that was selected at either end, and nothing more', () => {
+    expect(findPassage('Pick the mango tree. Water it.', 'Pick the mango tree.')).toBe('Pick the mango tree.');
+    expect(findPassage('Pick the mango tree. Water it.', 'the mango tree')).toBe('the mango tree');
+    expect(findPassage('It is yellow (when ripe). Yes.', '(when ripe).')).toBe('(when ripe).');
+    expect(findPassage('She said “go now!” twice', '“go now!”')).toBe('“go now!”');
+    // Markdown marks opened inside the passage are closed; others stay out.
+    expect(findPassage('We will use **quartz**.', 'use quartz.')).toBe('use **quartz**.');
+    expect(findPassage('We will **use quartz**.', 'use quartz')).toBe('use quartz');
+    expect(findPassage('Run `pnpm test` now', 'Run pnpm test')).toBe('Run `pnpm test`');
   });
 
   it('prefers the same message id, then the same position and author, then any message', () => {

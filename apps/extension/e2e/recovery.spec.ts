@@ -39,6 +39,6 @@ test('verifies an offline project handoff from Settings', async ({ openLibrary }
   await page.getByRole('button', { name: 'Export offline handoff' }).click();
   const path = await (await download).path();
   await openSection(page, 'Settings');
-  await page.getByLabel('Verify an offline handoff ZIP').setInputFiles(path);
-  await expect(page.getByText(/against the enclosed checksums/)).toBeVisible();
+  await page.getByLabel('Choose a handoff file').setInputFiles(path);
+  await expect(page.getByRole('status').filter({ hasText: 'The file is complete and unchanged. Nothing was imported.' })).toBeVisible();
 });

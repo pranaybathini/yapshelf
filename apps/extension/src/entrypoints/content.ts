@@ -1,11 +1,13 @@
-import { displayedPictures } from '../adapters/media';
+import { displayedPictures, waitForPictures } from '../adapters/media';
+import { createNotice, type PageNotice } from '../ui/notice';
 import { installLauncher } from '../ui/launcher';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import { autoSaveWatcher } from '../adapters/auto-save';
 import { adapterFor, capture, probe } from '../adapters/capture';
 import { fetchChatImages } from '../adapters/fetch-images';
 import { layoutReport } from '../adapters/layout-report';
-import { loadWholeChat } from '../adapters/load-all';
+import { captureLoaded } from '../adapters/capture-loaded';
 import { imageLinks, IMAGE_LIMITS } from '@yapshelf/core/images';
 import { selectionToMarkdown } from '../adapters/html-to-markdown';
 import { describeMessage, locateMessage, messageIdFromHash, selectionTarget } from '../adapters/locate';
@@ -14,13 +16,13 @@ import { createHighlighter, type Highlighter } from '../highlights/inline';
 import { jumpToMessage } from '../highlights/jump';
 import { KNOWLEDGE_LABELS } from '@yapshelf/core/model';
 import { SUPPORTED_MATCHES } from '@yapshelf/core/hosts';
-import type { CaptureResponse, ContentRequest, ContentToWorker, HighlightFromPageResponse, SelectionResponse, TargetResponse } from '../core/protocol';
+import type { CaptureResponse, ContentRequest, ContentToWorker, HighlightFromPageResponse, PicturesResponse, SelectionResponse, TargetResponse } from '../core/protocol';
 import { ValidationError } from '@yapshelf/core/schema';
 import { PREF_KEYS, readPrefs } from '../ui/prefs';
 
 /**
  * Runs on supported sites only. It reads the page when the extension asks (save,
- * highlight), and otherwise also listens for a slash in an empty chat composer, the text you select (to offer the
+ * highlight) or when automatic saving is enabled. It otherwise also listens for a slash in an empty chat composer, the text you select (to offer the
  * Highlight button), the element you right-click (for "Save this message to YapShelf"),
  * and a `#yapshelf-msg=` link (to scroll to a saved message). It never changes the
  * conversation, and it sends data only to the extension's own background worker.
@@ -37,6 +39,18 @@ export default defineContentScript({
     });
     const adapter = adapterFor(new URL(location.href));
     if (!adapter) return;
+    let automatic = false;
+    let autoTimer: ReturnType<typeof setInterval> | undefined;
+    const configureAutoSave = (enabled:boolean) => {
+      clearInterval(autoTimer);
+      automatic = enabled && !browser.extension.inIncognitoContext;
+      if (!automatic) return;
+      const tick = autoSaveWatcher(adapter, async sourceId => (await browser.runtime.sendMessage({type:'ys:auto-save',sourceId})) === true);
+      const observe = () => void tick(context()).catch(() => {});
+      observe();
+      autoTimer = setInterval(observe, 2000);
+    };
+    void browser.storage.local.get('ys.autoSave').then(p => configureAutoSave(p['ys.autoSave'] === true), () => {});
     const setLauncher = installLauncher();
 
     // The element under the last right-click, for the "Save this message" menu.
@@ -68,6 +82,19 @@ export default defineContentScript({
         },
       }));
 
+    let notice: PageNotice | null = null;
+
+    /** The pictures of the open chat, from the site itself or from the pixels already shown. */
+    const readPictures = async (urls: string[]) => {
+      // Other providers can contribute readable pixels without new network requests.
+      const images = ['chatgpt', 'claude'].includes(adapter.provider) ? (await fetchChatImages(urls)).images : [];
+      const missing = urls.slice(0, IMAGE_LIMITS.count).filter((url) => !images.some((img) => img.url === url));
+      const used = images.reduce((sum, img) => sum + Math.ceil(img.data.length * 0.75), 0);
+      await waitForPictures(document, missing);
+      return [...images, ...displayedPictures(document, missing, used)];
+    };
+    const automaticAllowed = (id: string) => automatic && !document.hidden && adapter.conversationIdFromUrl(new URL(location.href)) === id;
+
     let inlineOn = true;
     let selectionTimer: ReturnType<typeof setTimeout> | undefined;
     document.addEventListener('selectionchange', () => {
@@ -83,6 +110,7 @@ export default defineContentScript({
       () => {},
     );
     browser.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes['ys.autoSave']) configureAutoSave(changes['ys.autoSave'].newValue === true);
       if (area === 'local' && changes[PREF_KEYS.promptLauncher]) setLauncher(changes[PREF_KEYS.promptLauncher]?.newValue !== false);
       const change = changes[PREF_KEYS.inlineHighlighter];
       if (area !== 'local' || !change) return;
@@ -133,21 +161,34 @@ export default defineContentScript({
           sendResponse(response);
           return false;
         }
+        case 'tk:pictures':
+          if (!automaticAllowed(message.automaticId)) {
+            sendResponse({ images: [] } satisfies PicturesResponse);
+            return false;
+          }
+          void readPictures(message.urls).catch(() => []).then((images) => sendResponse({ images } satisfies PicturesResponse));
+          return true;
+        case 'ys:notice':
+          (notice ??= createNotice(document)).show(message.notice);
+          return false;
         case 'ys:show-highlighter':
           sendResponse(ensureHighlighter().openPanel());
           return false;
         case 'tk:capture':
-          // Older turns load as you scroll up; bring them in first so the whole chat is saved.
-          (adapter ? loadWholeChat(document, { messageSelector: adapter.messageSelector, isAtStart: adapter.isAtStart ? () => adapter.isAtStart!(document) : undefined }).catch(() => undefined) : Promise.resolve())
-            .then(() => capture(context()))
-            .then(
+          if (message.automaticId && !automaticAllowed(message.automaticId)) {
+            sendResponse({ok:false,error:'Automatic saving is paused.'});
+            return false;
+          }
+          (message.automaticId ? capture(context()) : captureLoaded(context())).then(
             async ({ conversation, complete, warnings }) => {
-              // Keep the pictures too: the page's own session can read them, the reader later cannot.
-              const urls=imageLinks(conversation.messages);
-              const {images}=await fetchChatImages(urls).catch(()=>({images:[] as import('@yapshelf/core/images').CapturedImage[]}));
-              const missing=urls.slice(0,IMAGE_LIMITS.count).filter(url=>!images.some(img=>img.url===url));
-              const used=images.reduce((sum,img)=>sum+Math.ceil(img.data.length*.75),0);
-              images.push(...displayedPictures(document,missing,used));
+              if (message.automaticId) {
+                if (!automaticAllowed(message.automaticId)) {
+                  sendResponse({ok:false,error:'Automatic saving is paused.'});
+                } else sendResponse({ok:true,conversation,complete,warnings} satisfies CaptureResponse);
+                return;
+              }
+              const urls = imageLinks(conversation.messages);
+              const images = await readPictures(urls);
               const failed=urls.length-images.length;
               sendResponse({ ok: true, conversation, complete, warnings, images, imagesFailed: failed } satisfies CaptureResponse);
             },

@@ -19,13 +19,19 @@ const CLAUDE_URL = `https://claude.ai/chat/${CLAUDE_PAGE_ID}`;
 test('the built manifest asks only for what the extension needs', async ({ worker }) => {
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.manifest_version).toBe(3);
-  expect([...(manifest.permissions ?? [])].sort()).toEqual(['contextMenus', 'storage']);
+  expect([...(manifest.permissions ?? [])].sort()).toEqual(['contextMenus', 'storage', 'unlimitedStorage']);
   expect(manifest.host_permissions ?? []).toEqual([]);
   expect(manifest.optional_permissions ?? []).toEqual([]);
   expect(manifest.content_scripts?.[0]?.matches?.sort()).toEqual([
+    'https://chat.deepseek.com/*',
     'https://chat.openai.com/*',
     'https://chatgpt.com/*',
     'https://claude.ai/*',
+    'https://copilot.com/*',
+    'https://copilot.microsoft.com/*',
+    'https://gemini.google.com/*',
+    'https://grok.com/*',
+    'https://www.perplexity.ai/*',
   ]);
   expect(manifest.web_accessible_resources ?? []).toEqual([]);
 });
@@ -124,7 +130,7 @@ test('popup explains unsupported tabs', async ({ context, extensionId }) => {
   await other.goto(`chrome-extension://${extensionId}/library.html`);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await expect(popup.getByText('Open a ChatGPT or Claude conversation to save it.')).toBeVisible();
+  await expect(popup.getByText('Open a saved conversation on a supported chat site.')).toBeVisible();
   const query=popup.getByRole('searchbox',{name:'Search saved chats'});
   await query.fill('climate & energy');
   const opened=context.waitForEvent('page');
@@ -362,6 +368,7 @@ test('Claude page data keeps rendered links and images alongside original Markdo
 });
 
 test('keeps an edited chat in review until the user accepts the replacement',async({context,extensionId,worker,openLibrary})=>{
+ await worker.evaluate(() => chrome.storage.local.set({ 'ys.replaceIncoming': false }));
  const chat=await openFakePage(context,CHATGPT_URL,chatgptPageHtml());
  const id=await tabIdFor(worker,CHATGPT_URL);
  const popup=await context.newPage();
@@ -383,4 +390,214 @@ test('keeps an edited chat in review until the user accepts the replacement',asy
  await library.keyboard.press('Escape');
  await library.getByRole('listbox',{name:'Conversations'}).getByRole('option').first().click();
  await expect(library.getByRole('article').locator('pre code').first()).toContainText('Changed code');
+});
+
+test('Gemini manual capture warns about loaded messages and opens the saved copy',async({context,worker,extensionId,openLibrary})=>{
+  const url='https://gemini.google.com/app/archive123';
+  await openFakePage(context,url,'<title>Garden plan - Gemini</title><user-query>What to sow?</user-query><model-response><message-content>Plant radishes.</message-content><button><img alt="Radishes" src="data:image/png;base64,'+PNG.toString('base64')+'"></button></model-response>');
+  const tabId=await tabIdFor(worker,url);
+  const popup=await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByText(/Experimental Gemini capture/)).toBeVisible();
+  const library=await openLibrary();
+  await openSection(library,'Library');
+  await library.getByRole('option',{name:/Garden plan/}).click();
+  await expect(library.getByRole('article')).toContainText('Plant radishes.');
+  await expect(library.getByRole('img', {name:'Radishes'})).toHaveJSProperty('naturalWidth', 1);
+  const centers = await library.locator('.ys-reader__bar-actions > *').evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect()).filter(rect => rect.height).map(rect => rect.y + rect.height / 2));
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
+  await library.getByRole('button', { name: /conversation panel/i }).hover();
+  const tip = library.locator('.ys-tooltip--bottom-end');
+  await expect(tip).toBeVisible();
+  const bar = await library.locator('.ys-reader__bar').boundingBox();
+  const box = await tip.boundingBox();
+  expect(box!.y).toBeGreaterThan(bar!.y + bar!.height);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(library.viewportSize()!.width);
+  expect(box!.height).toBeLessThan(32);
+});
+
+test('opt-in automatic capture saves the visible tab and links an offline answer to it',async({context,worker,openLibrary})=>{
+  test.setTimeout(45000);
+  await worker.evaluate(()=>chrome.storage.local.set({'ys.autoSave':true}));
+  const chat=await openFakePage(context,CHATGPT_URL,chatgptPageHtml());
+  await chat.bringToFront();
+  const library=await openLibrary();
+  await chat.bringToFront();
+  await expect(library.getByText('Counting words in Python').first()).toBeVisible({timeout:26000});
+  await library.bringToFront();
+  await openSection(library,'Search');
+  await library.getByRole('button',{name:'Ask library'}).click();
+  const dialog=library.getByRole('dialog',{name:'Ask your library'});
+  await dialog.getByLabel('Question',{exact:true}).fill('counting words');
+  await dialog.getByRole('button',{name:'Show passages'}).click();
+  await dialog.getByRole('link',{name:'Open source 1'}).click();
+  await expect(library.getByRole('heading',{level:1,name:'Counting words in Python'})).toBeVisible();
+});
+
+for(const [site,url,markup] of [
+  ['Grok','https://grok.com/c/garden-123','<div data-testid="user-message">Plant?</div><div data-testid="assistant-message">Grow peas</div>'],
+  ['DeepSeek','https://chat.deepseek.com/a/chat/s/garden-123','<div class="ds-message"><div class="ds-collapsible-text">Plant?</div></div><div class="ds-message"><div class="ds-markdown">Grow peas</div></div>'],
+  ['Perplexity','https://www.perplexity.ai/search/garden-123','<h1 class="group/query">Plant?</h1><div class="prose text-pretty">Grow peas</div>'],
+  ['Copilot','https://copilot.microsoft.com/chats/garden-123','<div data-content="user">Plant?</div><div data-content="assistant">Grow peas</div>'],
+] as const){
+  test(site+' saves a loaded conversation and warns about coverage',async({context,worker,extensionId,openLibrary})=>{
+    const image = '<img alt="Seed diagram" src="data:image/png;base64,' + PNG.toString('base64') + '">';
+    const page = await openFakePage(context,url,'<title>Vegetable plot</title><main>'+markup.replace('Grow peas','Grow peas' + image)+'</main>');
+    const tabId=await tabIdFor(worker,url);
+    const popup=await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+    await popup.getByTestId('save-button').click();
+    await expect(popup.getByText('Experimental '+site+' capture',{exact:false})).toBeVisible();
+    const library=await openLibrary();
+    await openSection(library,'Library');
+    await library.getByRole('option',{name:/Vegetable plot/}).click();
+    await expect(library.getByRole('article')).toContainText('Grow peas');
+    await page.close();
+    await library.reload();
+    const picture = library.getByRole('img', { name: 'Seed diagram' });
+    await expect(picture).toHaveAttribute('src', /^blob:/);
+    await expect(picture).toHaveJSProperty('naturalWidth', 1);
+  });
+}
+
+for (const [site, url, question, reply] of [
+  ['Gemini', 'https://gemini.google.com/app/archive123', '<user-query><div class="query-text">Plant?</div></user-query>', '<model-response><message-content><div class="markdown">Grow peas</div></message-content></model-response>'],
+  ['Grok', 'https://grok.com/c/garden-123', '<div data-testid="user-message">Plant?</div>', '<div data-testid="assistant-message">Grow peas</div>'],
+  ['DeepSeek', 'https://chat.deepseek.com/a/chat/s/garden-123', '<div class="ds-message"><div class="ds-collapsible-text">Plant?</div></div>', '<div class="ds-message"><div class="ds-markdown">Grow peas</div></div>'],
+  ['Perplexity', 'https://www.perplexity.ai/search/garden-123', '<h1 class="group/query">Plant?</h1>', '<div class="prose text-pretty">Grow peas</div>'],
+  ['Copilot', 'https://copilot.microsoft.com/chats/garden-123', '<div data-content="user">Plant?</div>', '<div data-content="assistant">Grow peas</div>'],
+] as const) {
+  test(`${site} chats are saved on their own once automatic saving is on`, async ({ context, worker, openLibrary }) => {
+    const library = await openLibrary();
+    await openSection(library, 'Library');
+    const page = await openFakePage(context, url, `<title>Vegetable plot</title><main>${question}${reply}</main>`);
+    const add = (html: string) => page.locator('main').evaluate((el, more) => el.insertAdjacentHTML('beforeend', more), html);
+    // Nothing is saved before you say so.
+    await page.waitForTimeout(4_500);
+    await expect(library.getByRole('option', { name: /Vegetable plot/ })).toHaveCount(0);
+    await worker.evaluate(() => chrome.storage.local.set({ 'ys.autoSave': true }));
+    await expect(library.getByRole('option', { name: /Vegetable plot/ })).toBeVisible({ timeout: 9_000 });
+    await library.getByRole('option', { name: /Vegetable plot/ }).click();
+    await page.bringToFront();
+    // A reply that stops for a while and then goes on is one message in the library.
+    await add(question.replace('Plant?', 'And water?') + reply.replace('Grow peas', 'Twice'));
+    await expect(library.getByText('Twice', { exact: true })).toBeVisible({ timeout: 9_000 });
+    await page.getByText('Twice', { exact: true }).evaluate((el) => (el.textContent = 'Twice a week, early.'));
+    await expect(library.getByText('Twice a week, early.', { exact: true })).toBeVisible({ timeout: 9_000 });
+    await expect(library.getByText('Twice', { exact: true })).toHaveCount(0);
+    await expect(library.getByRole('article').getByText('Grow peas', { exact: true })).toHaveCount(1);
+    // Only the end of the chat is on the page after a visit later on.
+    await page.locator('main').evaluate((el) => { while (el.children.length > 2) el.firstElementChild!.remove(); });
+    await add(question + reply.replace('Grow peas', 'Peas again'));
+    await expect(library.getByText('Peas again', { exact: true })).toBeVisible({ timeout: 9_000 });
+    const kept = await library.evaluate(() => new Promise<{ said: string[]; review: number }>((ok) => {
+      const open = indexedDB.open('threadkeep');
+      open.onsuccess = () => {
+        const tx = open.result.transaction(['conversations', 'recovery']);
+        const [chats, review] = [tx.objectStore('conversations').getAll(), tx.objectStore('recovery').count()];
+        tx.oncomplete = () => ok({ said: (chats.result[0] as { messages: { content: string }[] }).messages.map((m) => m.content), review: review.result });
+      };
+    }));
+    expect(kept).toEqual({ said: ['Plant?', 'Grow peas', 'And water?', 'Twice a week, early.', 'Plant?', 'Peas again'], review: 0 });
+  });
+}
+
+test('a changed message waits for review, unless the person chose to always replace', async ({context, extensionId, worker}) => {
+  const chat = await openFakePage(context, CHATGPT_URL, chatgptPageHtml());
+  const id = await tabIdFor(worker, CHATGPT_URL);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${id}`);
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByTestId('save-result')).toContainText('Saved:');
+  await chat.locator('pre code').first().evaluate(el => { el.textContent = 'print("Edited")'; });
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByRole('button', {name:'Review changes'})).toBeVisible();
+  await popup.getByText('Chat preferences').click();
+  const option = popup.getByRole('checkbox', {name:/Always replace/});
+  await expect(option).not.toBeChecked();
+  await expect(popup.getByRole('checkbox', {name:/Automatically save visible/})).not.toBeChecked();
+  await option.check();
+  await popup.reload();
+  await popup.getByText('Chat preferences').click();
+  await expect(option).toBeChecked();
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByTestId('save-result')).toContainText('Updated:');
+  await expect(popup.getByRole('button', {name:'Review changes'})).toHaveCount(0);
+});
+
+test('offers a manual retry when ChatGPT pictures are blocked by the page', async ({ context, worker, extensionId }) => {
+  const asset = 'https://images.openai.com/static-rsc-4/example?purpose=inline';
+  await context.route(asset, route => route.abort());
+  await openFakePage(context, CHATGPT_URL, chatgptPageHtmlV2().replace('https://images.openai.com/static/a.png', asset));
+  const tabId = await tabIdFor(worker, CHATGPT_URL);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  await popup.getByTestId('save-button').click();
+  await expect(popup.getByRole('button', { name: 'Allow access and save again' })).toBeVisible();
+  await expect(popup.getByTestId('save-result')).toContainText('0 of 1 images stored locally');
+});
+
+test('the save shortcut says so on the page, and the popup then shows the chat as saved', async ({ context, worker, extensionId, openLibrary }) => {
+  const asset = 'https://images.openai.com/static-rsc-4/example?purpose=inline';
+  await context.route(asset, route => route.abort());
+  const chat = await openFakePage(context, CHATGPT_URL, chatgptPageHtmlV2().replace('https://images.openai.com/static/a.png', asset));
+  const tabId = await tabIdFor(worker, CHATGPT_URL);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  await expect(popup.getByTestId('save-button')).toHaveText('Save this chat');
+  await expect(popup.getByTestId('saved-state')).toHaveCount(0);
+
+  await chat.bringToFront();
+  // The browser sends this event when the shortcut is pressed; a test cannot press browser shortcuts.
+  await worker.evaluate(async (id) => {
+    const event = chrome.commands.onCommand as unknown as { dispatch(command: string, tab: unknown): void };
+    event.dispatch('save-conversation', await chrome.tabs.get(id));
+  }, tabId);
+  // The note lives in a closed shadow root, so only the page's accessibility tree shows it.
+  const cdp = await context.newCDPSession(chat);
+  const spoken = async () => (await cdp.send('Accessibility.getFullAXTree')).nodes.map((n) => n.name?.value ?? '').join(' ');
+  await expect.poll(spoken).toContain('Saved to YapShelf: 2 messages.');
+
+  await popup.reload();
+  await expect(popup.getByTestId('saved-state')).toContainText('Saved in YapShelf');
+  await expect(popup.getByTestId('saved-state')).toContainText('2 messages');
+  await expect(popup.getByTestId('save-button')).toHaveText('Save again');
+  await expect(popup.getByRole('button', { name: 'Allow access and save again' })).toBeVisible();
+
+  const library = await openLibrary();
+  await openSection(library, 'Library');
+  await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+  await expect(library.getByText('1 picture is not stored on this device.')).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Load pictures' })).toBeVisible();
+});
+
+test('enabling auto-save in the popup saves an open chat and the next reply', async ({ context, worker, extensionId, openLibrary }) => {
+  const chat = await openFakePage(context, CHATGPT_URL, chatgptPageHtml());
+  const tabId = await tabIdFor(worker, CHATGPT_URL);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  const shortcut = await worker.evaluate(async () => (await chrome.commands.getAll()).find((c: { name: string }) => c.name === 'save-conversation')?.shortcut);
+  await expect(popup.locator('.popup-shortcut')).toContainText(shortcut || 'Set shortcut');
+  await popup.getByText('Chat preferences').click();
+  await popup.getByRole('checkbox', { name: /Automatically save visible/ }).check();
+  const library = await openLibrary();
+  await chat.bringToFront();
+  await expect(library.getByText('Counting words in Python').first()).toBeVisible({ timeout: 7000 });
+  await openSection(library, 'Library');
+  await library.getByRole('option', {name:/Counting words in Python/}).click();
+  await chat.bringToFront();
+  await chat.locator('main').evaluate(el => el.insertAdjacentHTML('beforeend',
+    '<div data-message-author-role="user" data-message-id="next-user">More?</div><div data-message-author-role="assistant" data-message-id="next-reply">Another settled reply</div>'));
+  await expect(library.getByText('Another settled reply', {exact:true}).first()).toBeVisible({timeout: 7000});
+
+  // An edited question takes its old version and everything after it off the page.
+  await chat.bringToFront();
+  await chat.locator('main').evaluate(el => { el.innerHTML =
+    '<div data-message-author-role="user" data-message-id="edited-user">Asked differently</div><div data-message-author-role="assistant" data-message-id="edited-reply">The newest reply</div>'; });
+  await expect(library.getByText('The newest reply', {exact:true}).first()).toBeVisible({timeout: 7000});
+  await expect(library.getByText('Another settled reply', {exact:true}).first()).toBeVisible();
+  await popup.reload();
+  await expect(popup.getByRole('button', {name:'Review changes'})).toHaveCount(0);
 });

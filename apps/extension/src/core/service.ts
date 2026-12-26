@@ -1,10 +1,12 @@
+import { keepSavedText } from '@yapshelf/core/merge';
 import { receive } from '@yapshelf/core/recovery';
 import { matchProject, fileProjects } from '@yapshelf/core/organize';
 import { firstLine } from '../adapters/dom';
-import { matchTarget } from '../highlights/match';
-import { providerForUrl } from '@yapshelf/core/hosts';
+import { matchSaved, matchTarget } from '../highlights/match';
+import { providerForUrl, siteNames } from '@yapshelf/core/hosts';
 import type { ItemPatch, Repository } from '@yapshelf/core/db';
-import { acceptImages, stabilizePictures } from '@yapshelf/core/images';
+import { fetchWebPictures } from '../adapters/fetch-images';
+import { acceptImages, isWebPicture, stabilizePictures, lastingAddresses, imageLinks, IMAGE_LIMITS } from '@yapshelf/core/images';
 import { ModelValidationError, type HighlightType } from '@yapshelf/core/model';
 import {
   captureWarningsSchema,
@@ -16,6 +18,7 @@ import {
   type LayoutResponse,
   type PageRequest,
   type PageTargetInput,
+  type PicturesResponse,
   type ProbeResponse,
   type ProbeTabResponse,
   type ResponseMap,
@@ -40,6 +43,8 @@ import {
  */
 export interface ServiceDeps {
   repo: Repository;
+  canReadOpenAIImages?: () => Promise<boolean>;
+  replaceIncoming?: () => Promise<boolean>;
   autoFile?: () => Promise<boolean>;
   /** Sends a message to the content script in a tab; rejects when none is listening. */
   sendToTab: <T>(tabId: number, message: ContentRequest) => Promise<T>;
@@ -90,19 +95,38 @@ export async function probeTab(deps: ServiceDeps, tabId: number): Promise<ProbeT
   return { ok: true, provider, conversationId, title };
 }
 
-export async function saveTab(deps: ServiceDeps, tabId: number): Promise<SaveTabResponse> {
+export async function saveTab(deps: ServiceDeps, tabId: number, automaticId?:string): Promise<SaveTabResponse> {
   const check = await checkTab(deps, tabId);
   if (!check.ok) {
-    return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : 'Open a ChatGPT or Claude conversation to save it.' };
+    return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : 'Open a saved conversation on a supported chat site.' };
   }
-  return captureAndSave(deps, tabId, check.provider);
+  if (automaticId && check.probe?.conversationId !== automaticId) {
+    return {ok:false,error:'The open conversation changed.'};
+  }
+  return captureAndSave(deps, tabId, check.provider,automaticId);
+}
+
+/**
+ * The pictures an automatic save still needs. It runs after every reply, so the page is asked only
+ * for pictures that are not stored yet. `saved` has the address each picture was saved with.
+ */
+async function newPictures(deps: ServiceDeps, tabId: number, automaticId: string, conversation: Conversation, saved: ReadonlyMap<string, string>) {
+  const onPage = new Map([...saved].map(([now, kept]) => [kept, now]));
+  const links = imageLinks(conversation.messages).slice(0, IMAGE_LIMITS.count);
+  const stored = await Promise.all(links.map((url) => deps.repo.getImage(conversation.id, url)));
+  const wanted = links.filter((_, i) => !stored[i]);
+  const urls = wanted.map((url) => onPage.get(url) ?? url);
+  const response = wanted.length
+    ? await deps.sendToTab<PicturesResponse>(tabId, { type: 'tk:pictures', automaticId, urls }).catch(() => undefined)
+    : undefined;
+  return { wanted, images: Array.isArray(response?.images) ? response.images : [] };
 }
 
 /** Asks the tab's content script for the open conversation, validates it and saves it. */
-async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provider): Promise<SaveTabResponse> {
+async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provider, automaticId?:string): Promise<SaveTabResponse> {
   let response: CaptureResponse;
   try {
-    response = await deps.sendToTab<CaptureResponse>(tabId, { type: 'tk:capture' });
+    response = await deps.sendToTab<CaptureResponse>(tabId, { type: 'tk:capture', ...(automaticId ? {automaticId} : {}) });
   } catch {
     return { ok: false, error: RELOAD_MESSAGE };
   }
@@ -119,22 +143,39 @@ async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provid
   if (conversation.provider !== provider || conversation.kind !== 'conversation') {
     return { ok: false, error: 'The captured conversation does not match this site.' };
   }
+  if (automaticId && (conversation.sourceId !== automaticId || conversation.messages.at(-1)?.role !== 'assistant')) {
+    return {ok:false,error:'The conversation changed or has an unfinished reply.'};
+  }
   const parsedWarnings = captureWarningsSchema.safeParse(response.warnings ?? []);
   const warnings = parsedWarnings.success ? parsedWarnings.data : [];
   const complete = response.complete !== false && warnings.length === 0;
   try {
     const at = deps.now();
-    const { accepted, rejected } = acceptImages(
-      conversation.id,
-      conversation.messages,
-      Array.isArray(response.images) ? response.images : [],
-      at,
-    );
-    await stabilizePictures(conversation.messages, accepted);
+    const saved = new Map([
+      ...lastingAddresses(conversation.messages),
+      ...keepSavedText(conversation.messages, (await deps.repo.get(conversation.id))?.messages ?? []),
+    ]);
+    const keptAddresses = new Set(saved.values());
+    const automatic = automaticId ? await newPictures(deps, tabId, automaticId, conversation, saved) : undefined;
+    const captured = (automatic?.images ?? (Array.isArray(response.images) ? response.images : [])).map((image) => ({ ...image, url: saved.get(image?.url) ?? image?.url }));
+    const wanted = automatic?.wanted ?? (response.imagesFailed ? imageLinks(conversation.messages).slice(0, IMAGE_LIMITS.count) : []);
+    const missing = provider === 'chatgpt'
+      ? wanted.filter(url => isWebPicture(url) && !captured.some(image => image?.url === url))
+      : [];
+    const allowed = missing.length > 0 && await deps.canReadOpenAIImages?.().catch(() => false);
+    // Retry only the provider's static image host, never a redirect or an authenticated request.
+    const recovered = allowed
+      ? (await fetchWebPictures(missing)).images
+      : [];
+    const { accepted, rejected } = acceptImages(conversation.id, conversation.messages, [...captured, ...recovered], at);
+    // A picture of a message that is already saved keeps the address that message has.
+    await stabilizePictures(conversation.messages, accepted.filter(picture => !keptAddresses.has(picture.url)));
     const notes = complete ? warnings : warnings.length ? warnings : ['The page reported a partial capture.'];
-    const summary = await receive(deps.repo, [conversation], { at, warnings: notes, pictures: accepted }).catch((error) => {
+    const replaceIncoming = !automaticId && (await deps.replaceIncoming?.().catch(() => false)) === true;
+    const appendNew = !replaceIncoming;
+    const summary = await receive(deps.repo, [conversation], { at, warnings: notes, pictures: accepted, replaceIncoming, appendNew }).catch((error) => {
       if (!accepted.length) throw error;
-      return receive(deps.repo, [conversation], { at, warnings: [...notes, 'Could not store the image files.'] });
+      return receive(deps.repo, [conversation], { at, replaceIncoming, appendNew, warnings: [...notes, 'Could not store the image files.'] });
     });
     const status = summary.added ? 'added' : summary.updated ? 'updated' : 'unchanged';
     if (status === 'added' && complete && (await deps.autoFile?.().catch(() => false))) {
@@ -146,10 +187,11 @@ async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provid
       }
     }
     const receipt = summary.receipt;
+    const savedCopy = await deps.repo.get(conversation.id);
     const missed = receipt
       ? Math.max(
           receipt.total - receipt.local,
-          rejected + (Number.isSafeInteger(response.imagesFailed) ? response.imagesFailed! : 0),
+          rejected + Math.max(0, (Number.isSafeInteger(response.imagesFailed) ? response.imagesFailed! : 0) - recovered.length),
         )
       : 0;
     const imageNote = missed
@@ -159,13 +201,14 @@ async function captureAndSave(deps: ServiceDeps, tabId: number, provider: Provid
       ok: true,
       id: conversation.id,
       title: conversation.title,
-      messageCount: conversation.messages.length,
+      messageCount: savedCopy?.messages.length ?? conversation.messages.length,
       status,
       complete,
       warnings,
       receipt,
       review: !!summary.review,
       ...(imageNote ? { imageNote } : {}),
+      ...(missing.length && !allowed && missed ? { requestImageRetry: true } : {}),
     };
   } catch {
     return { ok: false, error: 'Saving failed. Your browser may be out of storage space.' };
@@ -180,7 +223,7 @@ export async function saveSelection(
   const check = await checkTab(deps, tabId);
   // A page whose content script is gone (after an extension update) can still give us
   // the plain text the browser passed along, as long as the URL shows a supported site.
-  if (!check.ok && check.reason === 'unsupported') return { ok: false, error: 'Clips can be saved on ChatGPT and Claude pages.' };
+  if (!check.ok && check.reason === 'unsupported') return { ok: false, error: `Clips can be saved on ${siteNames()}.` };
   const { provider } = check;
   let markdown = selectionText?.trim() ?? '';
   let pageTitle = '';
@@ -232,12 +275,13 @@ export async function saveSelection(
 
 // ---------------------------------------------------------------- highlights from a page
 
-const NOT_A_CHAT = 'Highlights can be saved on ChatGPT and Claude conversations.';
+const NOT_A_CHAT = `Highlights can be saved in chats on ${siteNames()}.`;
 
 /**
- * Saves a highlight from the live page: captures and saves the conversation first (the
- * same flow as the Save button), then finds the selected passage or message in the saved
- * copy and anchors the highlight to it.
+ * Saves a highlight from the live page. When the saved copy already holds that exact message, the
+ * highlight goes straight to it: reading a long chat again takes seconds and scrolls the page.
+ * Otherwise captures and saves the conversation first (the same flow as the Save button), then
+ * finds the selected passage or message in the saved copy and anchors the highlight to it.
  */
 export async function highlightFromTarget(
   deps: ServiceDeps,
@@ -248,21 +292,37 @@ export async function highlightFromTarget(
 ): Promise<HighlightFromPageResponse> {
   const check = await checkTab(deps, tabId);
   if (!check.ok) return { ok: false, error: check.reason === 'reload' ? RELOAD_MESSAGE : NOT_A_CHAT };
+  const sourceId = check.probe?.conversationId;
+  const stored = sourceId ? await deps.repo.get(conversationId(check.provider, sourceId)) : undefined;
+  const known = stored && matchSaved(stored, target);
+  if (known) return anchorHighlight(deps, stored, known, highlightType, comment, { complete: true, warnings: [] });
+
   const saved = await captureAndSave(deps, tabId, check.provider);
   if (!saved.ok) return saved;
   const conversation = await deps.repo.get(saved.id);
   if (!conversation) return { ok: false, error: 'The conversation could not be saved.' };
   const match = matchTarget(conversation, target);
   if (!match.ok) return match;
+  return anchorHighlight(deps, conversation, match, highlightType, comment, saved);
+}
+
+async function anchorHighlight(
+  deps: ServiceDeps,
+  conversation: Conversation,
+  match: { message: { id: string }; passage?: string },
+  type: HighlightType,
+  comment: string | undefined,
+  { complete, warnings }: { complete: boolean; warnings: string[] },
+): Promise<HighlightFromPageResponse> {
   try {
     const { item, duplicate } = await deps.repo.highlight({
       conversationId: conversation.id,
       messageId: match.message.id,
-      type: highlightType,
+      type,
       passage: match.passage,
       comment: comment?.trim() || undefined,
     });
-    return { ok: true, item, duplicate, conversationId: conversation.id, complete: saved.complete, warnings: saved.warnings };
+    return { ok: true, item, duplicate, conversationId: conversation.id, complete, warnings };
   } catch (error) {
     return failure(error);
   }
@@ -382,12 +442,17 @@ export async function handlePageRequest<R extends PageRequest>(deps: ServiceDeps
           repo.projectIdsFor(request.conversationId),
           repo.listItems({ conversationId: request.conversationId }),
         ]);
+        const pictures = imageLinks(conversation?.messages ?? []).filter(isWebPicture);
+        const kept = await Promise.all(pictures.map((url) => repo.getImage(request.conversationId, url)));
         return {
           ok: true,
           saved: !!conversation,
           projectIds,
           highlightCount: items.filter((i) => i.origin === 'highlight').length,
           itemCount: items.length,
+          messageCount: conversation?.messages.length ?? 0,
+          savedAt: conversation?.savedAt,
+          missingPictures: kept.filter((picture) => !picture).length,
         };
       }
       case 'ys:highlight-create': {

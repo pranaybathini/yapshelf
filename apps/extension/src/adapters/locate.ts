@@ -25,6 +25,7 @@ export interface MessageTarget {
 }
 
 export function messageElements(adapter: ProviderAdapter, doc: Document): Element[] {
+  if (adapter.messageElements) return adapter.messageElements(doc);
   return outermost(Array.from(doc.querySelectorAll(adapter.messageSelector)));
 }
 
@@ -73,6 +74,7 @@ export function selectionTarget(adapter: ProviderAdapter, doc: Document, selecti
  */
 export function findMessageElement(adapter: ProviderAdapter, doc: Document, messageId: string, sourceId: string | null): Element | null {
   const all = messageElements(adapter, doc);
+  if (adapter.findLoadedMessage) return adapter.findLoadedMessage(doc,messageId);
   if (adapter.messageIdOf) {
     const byId = all.find((el) => adapter.messageIdOf!(el) === messageId);
     if (byId) return byId;

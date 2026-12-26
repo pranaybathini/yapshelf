@@ -1,6 +1,7 @@
 import { Repository, YapShelfDB } from '@yapshelf/core/db';
 import { claudeConversationToModel, type ClaudeConversation } from '@yapshelf/core/import/claude';
 import { claudePageConversation, CLAUDE_PAGE_ID } from '@yapshelf/core/testing/data';
+import { stableHash } from '@yapshelf/core/model';
 import type { ContentRequest, PageRequest, ResponseMap } from '../../src/core/protocol';
 import { handleContentRequest, handlePageRequest, highlightFromMenu, saveTab, type ServiceDeps } from '../../src/core/service';
 
@@ -96,6 +97,9 @@ describe('highlights, items and memory through the worker', () => {
       saved: true,
       highlightCount: 2,
       itemCount: 2,
+      messageCount: conversation.messages.length,
+      savedAt: expect.any(Number),
+      missingPictures: 0,
     });
 
     const updated = ok(await ask(d, { type: 'ys:item-update', itemId: second.item.id, patch: { comment: '', title: 'Check the plan' } }));
@@ -134,6 +138,114 @@ describe('highlights, items and memory through the worker', () => {
   });
 });
 
+describe('automatic saves of a chat with an uploaded picture', () => {
+  const withPicture = (key: string, question = 'What is this?') => ({
+    ...conversation,
+    messages: conversation.messages.map((m, i) => (i ? m : { ...m, content: `![sun.png](https://local.yapshelf.invalid/${key})\n\n${question}` })),
+  });
+  const automatic = async (incoming: typeof conversation) => {
+    const d = deps(() => ({ ok: true, conversation: incoming }));
+    await d.repo.save([withPicture('saved-picture')]);
+    const result = ok(await saveTab(d, 3, CLAUDE_PAGE_ID));
+    return { status: result.status, reviews: await d.repo.database.recovery.count(), first: (await d.repo.get(conversation.id))!.messages[0]!.content };
+  };
+
+  it('does not take the new temporary address of the same picture for an edit', async () => {
+    expect(await automatic(withPicture('another-visit'))).toEqual({
+      status: 'unchanged',
+      reviews: 0,
+      first: '![sun.png](https://local.yapshelf.invalid/saved-picture)\n\nWhat is this?',
+    });
+  });
+
+  it('adds the new messages after an edited question instead of asking or replacing', async () => {
+    const edited = { ...conversation, messages: ['e-q', 'e-a'].map((id, i) => ({ ...conversation.messages[i]!, id, content: id })) };
+    const d = { ...deps(() => ({ ok: true, conversation: edited })), replaceIncoming: async () => true };
+    await d.repo.save([conversation]);
+    expect(ok(await saveTab(d, 3, CLAUDE_PAGE_ID))).toMatchObject({ status: 'updated', review: false });
+    expect((await d.repo.get(conversation.id))!.messages.map((m) => m.id)).toEqual([...conversation.messages.map((m) => m.id), 'e-q', 'e-a']);
+  });
+
+  it('adds the new messages for the Save button too, unless the person chose to replace', async () => {
+    const edited = { ...conversation, messages: ['e-q', 'e-a'].map((id, i) => ({ ...conversation.messages[i]!, id, content: id })) };
+    const saved = async (replace: boolean) => {
+      const d = { ...deps(() => ({ ok: true, conversation: edited })), replaceIncoming: async () => replace };
+      await d.repo.save([conversation]);
+      const result = ok(await saveTab(d, 3));
+      const ids = (await d.repo.get(conversation.id))!.messages.map((m) => m.id);
+      // The count people read is what is saved, not what the page still shows.
+      expect(result).toMatchObject({ status: 'updated', review: false, messageCount: ids.length });
+      return ids;
+    };
+    expect(await saved(false)).toEqual([...conversation.messages.map((m) => m.id), 'e-q', 'e-a']);
+    expect(await saved(true)).toEqual(['e-q', 'e-a']);
+  });
+
+  it('still asks for a review when the words changed too', async () => {
+    expect(await automatic(withPicture('another-visit', 'And this?'))).toMatchObject({ reviews: 1 });
+  });
+});
+
+describe('automatic saves on a site that gives messages no id', () => {
+  const chat = (visit: number, more: string[] = [], picture = `![A cat](https://pictures.example/a?visit=${visit})`) => ({
+    ...conversation,
+    id: 'gemini:garden-123',
+    provider: 'gemini' as const,
+    sourceId: 'garden-123',
+    url: 'https://gemini.google.com/app/garden-123',
+    messages: ['Draw a cat', `Here it is.\n\n${picture}`, ...more].map((content, i) => {
+      const role = i % 2 ? ('assistant' as const) : ('user' as const);
+      return { id: `${role}-${stableHash(content)}-1`, role, content };
+    }),
+  });
+  function site() {
+    let now = chat(1);
+    let data = 'iVBORw0KGgo=';
+    const asked: string[][] = [];
+    const d: ServiceDeps = {
+      ...deps((m) => {
+        if (m.type === 'tk:capture') return { ok: true, conversation: now, complete: false, warnings: ['Loaded messages only.'] };
+        if (m.type !== 'tk:pictures') return undefined;
+        asked.push(m.urls);
+        return { images: m.urls.map((url) => ({ url, type: 'image/png', data })) };
+      }),
+      tabUrl: async () => 'https://gemini.google.com/app/garden-123',
+    };
+    const send = d.sendToTab;
+    d.sendToTab = async <T,>(tab: number, m: ContentRequest) => (m.type === 'tk:probe' ? ({ provider: 'gemini', conversationId: 'garden-123', title: 'Cat' } as T) : send<T>(tab, m));
+    return { d, asked, draw: (next: string) => void (data = next), visit: (next: typeof now) => ((now = next), saveTab(d, 3, 'garden-123')) };
+  }
+
+  it('saves the chat and its picture once, however often the address of the picture changes', async () => {
+    const { d, asked, visit } = site();
+    expect(ok(await visit(chat(1)))).toMatchObject({ status: 'added', messageCount: 2 });
+    expect(ok(await visit(chat(2)))).toMatchObject({ status: 'unchanged' });
+    expect(ok(await visit(chat(3, ['Its name?', 'Miso'])))).toMatchObject({ status: 'updated', messageCount: 4, review: false });
+    expect(asked).toEqual([['https://pictures.example/a?visit=1']]);
+    expect(await d.repo.database.images.count()).toBe(1);
+  });
+
+  it('compares a picture that only exists in the tab by its pixels, not by its description', async () => {
+    const { d, asked, visit, draw } = site();
+    const tab = (id: string, about: string) => `![${about}](https://local.yapshelf.invalid/${id})`;
+    expect(ok(await visit(chat(1, [], tab('one', ', AI generated'))))).toMatchObject({ status: 'added' });
+    // The next visit has the full description and a new address.
+    expect(ok(await visit(chat(1, [], tab('two', 'A ginger cat asleep on a mat'))))).toMatchObject({ messageCount: 2, review: false });
+    expect((await d.repo.get('gemini:garden-123'))!.messages[1]!.content).toContain('![A ginger cat asleep on a mat](');
+    // A picture that was read in this visit is not read again.
+    expect(ok(await visit(chat(1, ['Its name?', 'Miso'], tab('two', 'A ginger cat asleep on a mat'))))).toMatchObject({ messageCount: 4 });
+    expect(asked).toHaveLength(2);
+    draw('R0lGODlhAQABAAAAACw=');
+    expect(ok(await visit(chat(1, [], tab('three', 'A ginger cat asleep on a mat'))))).toMatchObject({ messageCount: 5 });
+    expect(await d.repo.database.images.count()).toBe(2);
+  });
+
+  it('does not save another chat than the one that asked', async () => {
+    const { d } = site();
+    expect(await saveTab(d, 3, 'other-chat')).toMatchObject({ ok: false });
+  });
+});
+
 describe('highlighting on the live page', () => {
   const passageTarget = { index: 1, role: 'assistant' as const, text: 'Add an index: CREATE INDEX ON orders (user_id);', quote: 'CREATE INDEX ON orders' };
 
@@ -144,6 +256,43 @@ describe('highlighting on the live page', () => {
     expect(r).toMatchObject({ conversationId: conversation.id, complete: true, warnings: [], duplicate: false });
     expect(r.item.anchor).toMatchObject({ messageId: 'p-a1', scope: 'passage', quote: 'CREATE INDEX ON orders' });
     expect(r.item.comment).toBe('why');
+  });
+
+  describe('when the chat is already saved', () => {
+    const asked: string[] = [];
+    const saved = async (extra: Partial<typeof conversation> = {}) => {
+      asked.length = 0;
+      const d = deps((m) => (asked.push(m.type), { ok: true, conversation }));
+      await d.repo.save([{ ...conversation, ...extra }]);
+      return d;
+    };
+    const highlight = async (d: ServiceDeps, target: object) =>
+      await handleContentRequest(d, 3, { type: 'ys:highlight-from-page', highlightType: 'idea', target: { ...passageTarget, ...target } });
+
+    it('attaches to that message at once, without reading the whole chat again', async () => {
+      const r = ok(await highlight(await saved(), { domMessageId: 'p-a1' }));
+      expect(r.item.anchor).toMatchObject({ messageId: 'p-a1', scope: 'passage', quote: 'CREATE INDEX ON orders' });
+      expect(asked).not.toContain('tk:capture');
+    });
+
+    it('reads the chat again when the message changed since, is new, or the page gives no message id', async () => {
+      const old = conversation.messages.map((m) => (m.id === 'p-a1' ? { ...m, content: 'Something else' } : m));
+      await highlight(await saved({ messages: old }), { domMessageId: 'p-a1' });
+      expect(asked).toContain('tk:capture');
+      await highlight(await saved({ messages: conversation.messages.slice(0, 1) }), { domMessageId: 'p-a1' });
+      expect(asked).toContain('tk:capture');
+      await highlight(await saved(), {});
+      expect(asked).toContain('tk:capture');
+    });
+
+    it('reads the chat again for a whole message whose saved text is different', async () => {
+      const whole = { index: 2, role: 'user', domMessageId: 'p-u2', text: 'Thanks, it is fast now', quote: undefined };
+      expect(ok(await highlight(await saved(), whole)).item.anchor).toMatchObject({ scope: 'message', messageId: 'p-u2' });
+      expect(asked).not.toContain('tk:capture');
+      const old = conversation.messages.map((m) => (m.id === 'p-u2' ? { ...m, content: 'Thanks' } : m));
+      await highlight(await saved({ messages: old }), whole);
+      expect(asked).toContain('tk:capture');
+    });
   });
 
   it('matches rendered text against Markdown marks', async () => {

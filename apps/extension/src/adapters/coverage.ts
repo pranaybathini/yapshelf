@@ -60,5 +60,5 @@ export function coverageWarning(doc: Document, messageSelector: string, conversa
   // The page can hold more than the messages (timestamps, labels), so only a large shortfall counts.
   if (saved >= onPage * MIN_COVERAGE) return null;
   const percent = Math.round((saved / onPage) * 100);
-  return `The saved copy holds only about ${percent}% of the text on this page, so some of it was probably not read (the site may have changed its layout). Check it before relying on it.`;
+  return `The saved copy holds only about ${percent}% of the text on this page so some of it was probably not read (the site may have changed its layout). Check it before relying on it.`;
 }

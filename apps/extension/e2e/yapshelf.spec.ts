@@ -62,6 +62,63 @@ test('creates a project from the popup and adds the chat to it', async ({ contex
   await chat.close();
 });
 
+// Some sites want the keyboard back after any key or click outside their message box.
+for (const [name, habit] of [
+  ['moves every key to its message box', "addEventListener('keydown', (e) => { if (e.target !== box) box.focus(); }, true)"],
+  [
+    'writes every key into its message box',
+    "document.addEventListener('keydown', (e) => { if (e.target !== box && e.key.length === 1) { e.preventDefault(); box.textContent += e.key; } }, true)",
+  ],
+  [
+    'returns to its message box on clicks outside the chat',
+    "document.addEventListener('click', (e) => { if (!e.target.closest('main')) box.focus(); })",
+  ],
+  ['keeps Escape for its own menus', "document.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.stopPropagation(); }, true)"],
+] as const) {
+  test(`keeps the comment of a highlight on a site that ${name}`, async ({ context, openLibrary }) => {
+    const html = chatgptPageHtml().replace(
+      '</main>',
+      `</main><div id="box" contenteditable="true" role="textbox"></div><script>const box = document.getElementById('box'); ${habit};</script>`,
+    );
+    const page = await openFakePage(context, CHATGPT_URL, html);
+    const cdp = await context.newCDPSession(page);
+    const find = async (label: string) =>
+      (await cdp.send('Accessibility.getFullAXTree')).nodes.find((n) => n.name?.value === label && n.role?.value !== 'StaticText');
+    const click = async (label: string) => {
+      await expect.poll(() => find(label)).toBeTruthy();
+      const { model } = await cdp.send('DOM.getBoxModel', { backendNodeId: (await find(label))!.backendDOMNodeId });
+      await page.mouse.click(model.content[0]! + 8, model.content[1]! + 8);
+    };
+    const passage = page.locator('.markdown li').first();
+
+    await passage.click({ clickCount: 3 });
+    await click('Save this passage to YapShelf');
+    await expect.poll(() => find('Save highlight to YapShelf')).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => find('Save highlight to YapShelf')).toBeFalsy();
+
+    await passage.click({ clickCount: 3 });
+    await click('Save this passage to YapShelf');
+    await click('Idea');
+    await click('Comment (optional)');
+    await page.keyboard.type('Use this at work');
+    await click('Save');
+    await expect.poll(() => find('Save highlight to YapShelf'), { timeout: 10_000 }).toBeFalsy();
+    await expect(page.locator('#box')).toHaveText('');
+
+    const library = await openLibrary();
+    await openSection(library, 'Library');
+    await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
+    const panelToggle = library.getByRole('button', { name: /conversation panel/ });
+    if ((await panelToggle.getAttribute('aria-pressed')) !== 'true') await panelToggle.click();
+    const aside = library.getByRole('complementary', { name: 'Conversation panel' });
+    await aside.getByRole('tab', { name: /Highlights/ }).click();
+    await expect(aside.getByRole('listitem')).toContainText('Idea');
+    await aside.getByRole('listitem').getByRole('link').click();
+    await expect(library.getByText('Use this at work')).toBeVisible();
+  });
+}
+
 // Playwright cannot open the browser's own right-click menu. This drives both halves of the
 // menu path separately: the page half (finding the selected passage, as the menu asks the
 // content script) and saving through the same panel the keyboard command opens.
@@ -103,9 +160,16 @@ test('saves a selected passage as a decision and jumps back to it in the library
   await openSection(library, 'Library');
   await library.getByRole('listbox', { name: 'Conversations' }).getByRole('option').first().click();
   // Narrow windows keep the side panel closed until it is asked for.
-  const panelToggle = library.getByRole('button', { name: /highlights panel/ });
+  const panelToggle = library.getByRole('button', { name: /conversation panel/ });
   if ((await panelToggle.getAttribute('aria-pressed')) !== 'true') await panelToggle.click();
   const aside = library.getByRole('complementary', { name: 'Conversation panel' });
+  await expect(aside.getByRole('tab', { name: /Contents/ })).toHaveAttribute('aria-selected', 'true');
+  const main = await library.locator('.ys-reader__main').boundingBox();
+  const panel = await aside.boundingBox();
+  const bar = await library.locator('.ys-reader__bar').boundingBox();
+  expect(panel!.x).toBeGreaterThan(main!.x + main!.width);
+  expect(panel!.y).toBeGreaterThan(bar!.y + bar!.height);
+  await aside.getByRole('tab', { name: /Highlights/ }).click();
   await expect(aside.getByRole('listitem')).toHaveCount(1);
   await expect(aside.getByRole('listitem')).toContainText('Decision');
   await aside.getByRole('listitem').getByRole('link').click();
@@ -167,7 +231,7 @@ test('shows backup and local folder sync settings', async ({ openLibrary }) => {
   await openSection(library, 'Settings');
   await expect(library).toHaveURL(/#\/settings$/);
   await expect(library.getByRole('region', { name: 'Backup and import' })).toBeVisible();
-  const sync = library.getByRole('region', { name: 'Folder sync for AI apps (MCP)' });
+  const sync = library.getByRole('region', { name: 'Backup folder' });
   await expect(sync).toContainText('yapshelf-library.json');
   await expect(sync).toContainText('yapshelf-inbox.json');
   await expect(sync.getByRole('button', { name: 'Choose a folder' })).toBeVisible();
@@ -176,6 +240,15 @@ test('shows backup and local folder sync settings', async ({ openLibrary }) => {
 
 test('opens the old settings address in the workspace', async ({ extensionId, context }) => {
   const library = await context.newPage();
+  const errors: string[] = [];
+  library.on('pageerror', (error) => errors.push(error.message));
+  library.on('console', (message) => {
+    if (message.type() === 'error' || /on-device AI is disabled|flag gating model execution/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
   await library.goto(`chrome-extension://${extensionId}/library.html#/settings`);
   await expect(library.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(library.getByText(/Turn this on to check for an installed model/)).toBeVisible();
+  expect(errors).toEqual([]);
 });

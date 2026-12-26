@@ -68,3 +68,8 @@ export async function fetchChatImages(urls: string[], fetchFn: typeof fetch = fe
   );
   return { images, failed };
 }
+
+/** Downloads web pictures from their public host: without cookies, and never through a redirect. */
+export function fetchWebPictures(urls: string[]): Promise<FetchImagesResult> {
+  return fetchChatImages(urls, (url, init) => fetch(url, { ...init, credentials: 'omit', redirect: 'error' }));
+}

@@ -5,6 +5,26 @@ import path from 'node:path';
 
 const EXTENSION_PATH = path.resolve(import.meta.dirname, '../.output/chrome-mv3');
 
+/** Starts Chromium on a profile with the built extension in it. The tour of a new library is off unless a test asks for it. */
+export async function launch(userDataDir: string, { tour = false } = {}): Promise<BrowserContext> {
+  const context = await chromium.launchPersistentContext(userDataDir, {
+    channel: process.env.CHROME_PATH ? undefined : 'chromium',
+    executablePath: process.env.CHROME_PATH || undefined,
+    headless: process.env.HEADED ? false : true,
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+    args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking'],
+  });
+  // Block every real network request: tests must not reach any site.
+  await context.route(/^https?:\/\//, (route) => route.abort('blockedbyclient'));
+  if (!tour) {
+    await context.addInitScript(() => {
+      if (location.protocol === 'chrome-extension:') localStorage.setItem('yapshelf.tour', '1');
+    });
+  }
+  return context;
+}
+
 /**
  * Loads the built extension into a fresh Chromium profile. Set CHROME_PATH to use a
  * specific Chrome for Testing binary; otherwise Playwright's Chromium is used.
@@ -20,16 +40,7 @@ export const test = base.extend<{
   // eslint-disable-next-line no-empty-pattern
   context: async ({}, use) => {
     const userDataDir = mkdtempSync(path.join(tmpdir(), 'yapshelf-e2e-'));
-    const context = await chromium.launchPersistentContext(userDataDir, {
-      channel: process.env.CHROME_PATH ? undefined : 'chromium',
-      executablePath: process.env.CHROME_PATH || undefined,
-      headless: process.env.HEADED ? false : true,
-      viewport: { width: 1280, height: 800 },
-      acceptDownloads: true,
-      args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking'],
-    });
-    // Block every real network request: tests must not reach any site.
-    await context.route(/^https?:\/\//, (route) => route.abort('blockedbyclient'));
+    const context = await launch(userDataDir);
     await use(context);
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });

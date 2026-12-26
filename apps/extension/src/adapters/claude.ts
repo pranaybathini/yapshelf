@@ -3,6 +3,7 @@ import {
   currentBranch,
   renderClaudeContent,
   type ClaudeConversation,
+  type ClaudeMessage,
 } from '@yapshelf/core/import/claude';
 import { cleanTitle, conversationId, type Conversation, type Message } from '@yapshelf/core/schema';
 import { firstLine, outermost, stripTitleSuffix } from './dom';
@@ -86,7 +87,7 @@ export function claudeDomGaps(messages: Pick<Message, 'role'>[]): string[] {
   }
   if (missing === 0) return [];
   return [
-    `${missing === 1 ? '1 message seems' : `${missing} messages seem`} to be missing from the page, so this copy is incomplete. Scroll through the whole chat and save again, or import your Claude export for a full copy.`,
+    `${missing === 1 ? '1 message seems' : `${missing} messages seem`} to be missing from the page so this copy is incomplete. Scroll through the whole chat and save again or import your Claude export for a full copy.`,
   ];
 }
 
@@ -105,6 +106,7 @@ async function fromPageData(ctx: PageContext): Promise<StrategyResult | null> {
     if (!Array.isArray(raw.chat_messages)) continue;
     // Attach rendered sources before parsing so an image-only turn keeps its UUID.
     const branch = currentBranch(raw.chat_messages, raw.current_leaf_message_uuid ?? undefined);
+    branch.forEach(showUploads);
     const turns = outermost(Array.from(ctx.document.querySelectorAll(SELECTORS.user + ', ' + SELECTORS.assistant)));
     const aligned =
       branch.length === turns.length &&
@@ -137,6 +139,29 @@ async function fromPageData(ctx: PageContext): Promise<StrategyResult | null> {
     return { conversation, warnings: claudeDroppedMessages(raw, conversation.messages.length) };
   }
   return null;
+}
+
+const PREVIEW_PATH = /^\/api\/(?:organizations\/)?[\da-f-]{36}\/files\/[\da-f-]{36}\/preview$/i;
+
+/**
+ * Puts uploaded pictures into the message as image links. The page draws them outside the message
+ * from a temporary address, so the chat data is the only place with a lasting one. Only Claude's
+ * own preview address is accepted; any other file stays listed by name.
+ */
+function showUploads(msg: ClaudeMessage) {
+  const isPicture = (f: NonNullable<ClaudeMessage['files']>[number] | null) =>
+    f?.file_kind === 'image' && typeof f.preview_url === 'string' && PREVIEW_PATH.test(f.preview_url);
+  const files = Array.isArray(msg.files) ? msg.files : [];
+  const pictures = files.filter(isPicture);
+  if (!pictures.length) return;
+  const body = renderClaudeContent({ ...msg, files: [], attachments: [] });
+  const links = pictures.map((f) => {
+    const name = String(f.file_name ?? '').replace(/[[\]\\]/g, '').replace(/\s+/g, ' ').trim() || 'image';
+    return `![${name}](https://${HOST}${f.preview_url})`;
+  });
+  msg.text = [...links, body].filter(Boolean).join('\n\n');
+  msg.content = [];
+  msg.files = files.filter((f) => !isPicture(f));
 }
 
 function fromPageDom(ctx: PageContext): StrategyResult | null {
@@ -172,13 +197,13 @@ function fromPageDom(ctx: PageContext): StrategyResult | null {
     const isUser = el.matches(SELECTORS.user);
     const content = turnMarkdown(el, ctx.url.href, isUser);
     if (!content.trim()) {
-      throw new CaptureError(`Message ${i + 1} came out empty, so the conversation was not saved.`, 'empty-message');
+      throw new CaptureError(`Message ${i + 1} came out empty so the conversation was not saved.`, 'empty-message');
     }
     return { id: `${sourceId}-${i + 1}`, role: isUser ? 'user' : 'assistant', content } satisfies Message;
   });
   if (!messages.some((m) => m.role === 'user') || !messages.some((m) => m.role === 'assistant')) {
     throw new CaptureError(
-      'Only part of this conversation could be read from the page, so it was not saved. Scroll to load it and try again.',
+      'Only part of this conversation could be read from the page so it was not saved. Scroll to load it and try again.',
       'page-changed',
     );
   }

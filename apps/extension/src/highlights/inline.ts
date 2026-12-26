@@ -1,6 +1,7 @@
 import { HIGHLIGHT_TYPES, KNOWLEDGE_LABELS, type HighlightType } from '@yapshelf/core/model';
 import { selectionTarget, type MessageTarget } from '../adapters/locate';
 import type { ProviderAdapter } from '../adapters/types';
+import { ownKeys } from '../ui/own-keys';
 
 /**
  * The small "Highlight" button that appears next to a text selection inside a chat
@@ -12,6 +13,8 @@ import type { ProviderAdapter } from '../adapters/types';
  * - Clicks and keys must be real user input (`isTrusted`); a page cannot save on its own.
  * - Nothing is shown unless the selection sits inside one message. Escape, scrolling or
  *   clearing the selection hides it. It takes no focus unless the user opens it.
+ * - The open panel is a modal dialog and keeps its own keys. Some sites move the focus or every
+ *   key to their message box, and the comment would be typed into the chat instead.
  */
 
 export interface SaveOutcome {
@@ -43,11 +46,13 @@ const STYLE = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 .wrap { --surface: #fff; --ink: #15223a; --line: #becbe0; --subtle: #edf2fa; position: fixed; z-index: 2147483646; color: var(--ink); font-size: 13px; line-height: 1.45; }
+dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: inherit; background: transparent; }
+dialog::backdrop { background: transparent; }
 .trigger, .panel { border: 1px solid #314363; border-radius: 13px; box-shadow: 0 7px 24px #101c3540; }
 .trigger { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; cursor: pointer; color: #fff; background: #16233a; font-weight: 650; }
 .trigger:hover { background: #283d61; }
 .dot { width: 10px; height: 12px; border-inline: 3px solid #aac8ff; transform: skew(-9deg); }
-.panel { width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 14px; background: var(--surface); display: grid; gap: 10px; }
+.panel { position: absolute; width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 14px; background: var(--surface); display: grid; gap: 10px; }
 .title { margin: -14px -14px 0; padding: 12px 14px; background: linear-gradient(115deg,#101b30,#304a79); color: white; font-size: 16px; font-weight: 650; }
 .quote { margin: 0; padding-inline-start: 9px; border-inline-start: 3px solid #88a8d9; font-size: 12px; max-height: 3em; overflow: hidden; overflow-wrap: anywhere; }
 .types { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -90,21 +95,22 @@ export function createHighlighter(options: HighlighterOptions): Highlighter {
   let type: HighlightType = 'note';
   let panelOpen = false;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let keys: AbortController | undefined;
 
   const mount = () => {
     if (!host.isConnected) (doc.body ?? doc.documentElement).appendChild(host);
   };
 
-  const place = (rect: { left: number; bottom: number; top: number; right: number } | null) => {
+  const place = (box: HTMLElement, rect: { left: number; bottom: number; top: number; right: number } | null) => {
     const view = doc.defaultView;
     const width = view?.innerWidth ?? 1024;
     const height = view?.innerHeight ?? 768;
-    const bounds = wrap.getBoundingClientRect();
+    const bounds = box.getBoundingClientRect();
     const left = Math.max(8, Math.min((rect?.right ?? width / 2) - 40, width - bounds.width - 8));
     const below = (rect?.bottom ?? height / 3) + 8;
     const top = below + bounds.height + 8 <= height ? below : Math.max(8, Math.min((rect?.top ?? height) - bounds.height - 8, height - bounds.height - 8));
-    wrap.style.left = `${left}px`;
-    wrap.style.top = `${top}px`;
+    box.style.left = `${left}px`;
+    box.style.top = `${top}px`;
   };
 
   const selectionRect = () => {
@@ -118,6 +124,7 @@ export function createHighlighter(options: HighlighterOptions): Highlighter {
     panelOpen = false;
     target = null;
     clearTimeout(hideTimer);
+    keys?.abort();
     wrap.replaceChildren();
     wrap.setAttribute('hidden', '');
   };
@@ -135,14 +142,16 @@ export function createHighlighter(options: HighlighterOptions): Highlighter {
     });
     wrap.replaceChildren(button);
     wrap.removeAttribute('hidden');
-    place(selectionRect());
+    place(wrap, selectionRect());
   };
 
   const showPanel = (focus: boolean) => {
     if (!target) return;
     mount();
     panelOpen = true;
-    const panel = el(doc, 'div', { class: 'panel', role: 'dialog', 'aria-label': 'Save highlight to YapShelf' });
+    const dialog = el(doc, 'dialog', { 'aria-label': 'Save highlight to YapShelf' });
+    const panel = el(doc, 'div', { class: 'panel' });
+    dialog.append(panel);
     const title = el(doc, 'p', { class: 'title' }, 'Save to YapShelf as');
     const group = el(doc, 'div', { class: 'types', role: 'radiogroup', 'aria-label': 'Highlight type' });
     const radios = HIGHLIGHT_TYPES.map((t) => {
@@ -163,14 +172,19 @@ export function createHighlighter(options: HighlighterOptions): Highlighter {
         if (on && moveFocus) r.focus();
       }
     };
-    group.addEventListener('keydown', (e) => {
-      if (!e.isTrusted) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hide();
+        return;
+      }
+      if (!group.contains(root.activeElement)) return;
       const i = HIGHLIGHT_TYPES.indexOf(type);
       const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
       if (!step) return;
       e.preventDefault();
       select(HIGHLIGHT_TYPES[(i + step + HIGHLIGHT_TYPES.length) % HIGHLIGHT_TYPES.length]!, true);
-    });
+    };
     group.append(...radios);
     const label = el(doc, 'label', {}, 'Comment (optional)');
     const textarea = el(doc, 'textarea', { maxlength: '5000', rows: '2' });
@@ -203,25 +217,27 @@ export function createHighlighter(options: HighlighterOptions): Highlighter {
     const actions = el(doc, 'div', { class: 'actions' });
     actions.append(cancel, submit);
     panel.append(title, el(doc, 'blockquote', { class: 'quote' }, target.quote?.slice(0, 160)), group, label, status, actions);
-    panel.addEventListener('keydown', (e) => {
-      if (e.isTrusted && e.key === 'Escape') {
-        e.stopPropagation();
-        hide();
-      }
+    dialog.addEventListener('cancel', hide);
+    dialog.addEventListener('pointerdown', (e) => {
+      if (e.isTrusted && e.target === dialog) hide();
     });
-    wrap.replaceChildren(panel);
+    // Opening the dialog can move the page's selection, so its place is read first.
+    const rect = selectionRect();
+    wrap.replaceChildren(dialog);
     wrap.removeAttribute('hidden');
+    keys?.abort();
+    keys = new AbortController();
+    ownKeys(host, onKey, keys.signal);
+    dialog.showModal();
     select(type, focus);
-    place(selectionRect());
+    place(panel, rect);
   };
 
-  const focusInside = () => host.matches(':focus-within') || root.activeElement !== null;
-
   const refresh = () => {
-    if (panelOpen && focusInside()) return;
+    if (panelOpen) return;
     const next = selectionTarget(adapter, doc, doc.getSelection());
     if (!next || !next.quote || next.quote.length < minLength) {
-      if (!panelOpen || !focusInside()) hide();
+      hide();
       return;
     }
     target = next;

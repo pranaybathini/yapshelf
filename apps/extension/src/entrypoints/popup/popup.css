@@ -255,3 +255,35 @@ body {
 .popup-options summary{cursor:pointer;padding:5px 0;font-weight:550}
 .popup-options .popup-pref{padding:9px 2px;align-items:center}
 .popup-shortcut{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:13px;font-size:12px}
+
+.popup .save-feedback {
+  display: grid;
+  gap: 4px;
+  line-height: 1.45;
+}
+.save-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.save-actions .btn {
+  min-height: 32px;
+  font-size: 12.5px;
+}
+.capture-help {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.capture-help summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.pref-note {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.popup-options .popup-pref:has(.pref-note) {
+  align-items: flex-start;
+}

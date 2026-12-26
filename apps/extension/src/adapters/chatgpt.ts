@@ -18,7 +18,8 @@ const CONVERSATION_PATH = /\/(c|share)\/([A-Za-z0-9-]{8,100})(?:\/|$)/;
 const LEGACY_MESSAGE = '[data-message-author-role][data-message-id]';
 /** Current layout: a user turn carries `data-accepted-prompt-id`, a reply carries `data-chatgpt-assistant-response`. */
 const USER_MESSAGE = '[data-accepted-prompt-id]';
-const ASSISTANT_MESSAGE = '[data-chatgpt-assistant-response]';
+/** A reply that is only a picture ChatGPT made has a body without that mark. */
+const ASSISTANT_MESSAGE = '[data-chatgpt-assistant-response], [data-response-body]:not([data-chatgpt-assistant-response] *)';
 
 export const SELECTORS = {
   message: `${LEGACY_MESSAGE}, ${USER_MESSAGE}, ${ASSISTANT_MESSAGE}`,
@@ -27,13 +28,14 @@ export const SELECTORS = {
   userBubble: '[data-user-message-bubble]',
   responseBody: '[data-response-body]',
   stop: '[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"]',
-  streaming: '.result-streaming',
+  /** The turn state does not depend on the page language; the message box covers the moment before the turn starts. */
+  streaming: '.result-streaming, [data-talvt-turn-state="in_progress"], form button[aria-label="Stop"]',
   markdown: '.markdown',
   /** Each exchange sits in a turn numbered by ChatGPT, e.g. `conversation-turn-3`. */
   turn: '[data-testid^="conversation-turn-"]',
 } as const;
 
-const TURN_NUMBER = /^conversation-turn-(\d{1,6})$/;
+export const TURN_NUMBER = /^conversation-turn-(\d{1,6})$/;
 
 /**
  * Signs that part of the chat is missing from the page: gaps in ChatGPT's turn numbers
@@ -49,16 +51,18 @@ export function chatgptGaps(doc: Document): string[] {
     if (n !== undefined) numbers.push(Number(n));
     if (!turn.querySelector(SELECTORS.message) && !turn.matches(SELECTORS.message)) unreadable++;
   }
+  const outOfOrder = numbers.some((n, i) => i > 0 && n <= numbers[i - 1]!);
   numbers.sort((a, b) => a - b);
-  let missing = 0;
+  let missing = Math.max(0, (numbers[0] ?? 1) - 1);
   for (let i = 1; i < numbers.length; i++) {
     const gap = numbers[i]! - numbers[i - 1]! - 1;
     if (gap > 0) missing += gap;
   }
   const warnings: string[] = [];
+  if (outOfOrder) warnings.push('The page repeated or reordered turn numbers. Check the saved message order.');
   if (missing > 0) {
     warnings.push(
-      `${missing === 1 ? '1 part' : `${missing} parts`} of this chat were not loaded on the page, so they were not saved. Scroll through the whole chat and save again, or import your ChatGPT export for a full copy.`,
+      `${missing === 1 ? '1 part' : `${missing} parts`} of this chat were not loaded on the page so they were not saved. Scroll through the whole chat and save again or import your ChatGPT export for a full copy.`,
     );
   }
   if (unreadable > 0) {
@@ -71,7 +75,7 @@ export function chatgptGaps(doc: Document): string[] {
 
 /**
  * True when the first turn is on the page. ChatGPT numbers turns from the start of the chat, so a
- * lowest number of 1 or 2 means nothing older is waiting to load.
+ * lowest number of 0 or 1 means nothing older is waiting to load.
  */
 export function chatgptAtStart(doc: Document): boolean {
   let lowest = Infinity;
@@ -79,7 +83,7 @@ export function chatgptAtStart(doc: Document): boolean {
     const n = TURN_NUMBER.exec(turn.getAttribute('data-testid') ?? '')?.[1];
     if (n !== undefined) lowest = Math.min(lowest, Number(n));
   }
-  return lowest <= 2;
+  return lowest <= 1;
 }
 
 type Role = Message['role'];
@@ -105,8 +109,11 @@ function readStructural(doc: Document, base: string): Message[] {
   return structuralMessages(doc, base).map((m, i) => ({ id: `message-${i + 1}`, role: m.role, content: m.content }));
 }
 
-function readMessages(doc: Document, base: string): { messages: Message[]; approximate: boolean } {
-  const elements = outermost(Array.from(doc.querySelectorAll(SELECTORS.message)));
+export function readMessages(
+  doc: Document,
+  base: string,
+  elements = outermost(Array.from(doc.querySelectorAll(SELECTORS.message))),
+): { messages: Message[]; approximate: boolean } {
   if (elements.length === 0) {
     const fallback = readStructural(doc, base);
     if (fallback.length > 0) return { messages: fallback, approximate: true };
@@ -127,10 +134,10 @@ function readMessages(doc: Document, base: string): { messages: Message[]; appro
     const single = roots.length === 1 ? roots[0] : undefined;
     const outside =
       single &&
-      Array.from(el.querySelectorAll('img,a[href],pre,[data-markdown-copy="rich-block"]')).some((n) => !single.contains(n));
+      Array.from(el.querySelectorAll('img,a[href],pre,table,ul,ol,blockquote,math,.katex,h1,h2,h3,h4,h5,h6,[data-markdown-copy="rich-block"]')).some((n) => !single.contains(n));
     const content = turnMarkdown(single && !outside ? single : el, base, role === 'user');
     if (!content.trim()) {
-      throw new CaptureError(`Message ${i + 1} came out empty, so the conversation was not saved.`, 'empty-message');
+      throw new CaptureError(`Message ${i + 1} came out empty so the conversation was not saved.`, 'empty-message');
     }
     return {
       id,

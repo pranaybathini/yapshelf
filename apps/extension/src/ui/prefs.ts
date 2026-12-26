@@ -8,6 +8,11 @@ export interface StorageArea {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
+/** Whether the Save button replaces the saved copy. Off by default: new messages are added instead. */
+export async function readReplaceIncoming(storage: StorageArea): Promise<boolean> {
+  return (await storage.get(['ys.replaceIncoming']))['ys.replaceIncoming'] === true;
+}
+
 export const PREF_KEYS = {
   lastBackupAt: 'ys.lastBackupAt',
   inlineHighlighter: 'ys.inlineHighlighter',

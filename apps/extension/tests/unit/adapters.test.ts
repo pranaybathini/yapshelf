@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { captureConversation, probe } from '../../src/adapters/capture';
+import { elementToMarkdown } from '../../src/adapters/html-to-markdown';
 import { CaptureError, type PageContext } from '../../src/adapters/types';
 import {
   chatgptPageHtml,
@@ -35,6 +36,15 @@ function claudeFetch(routes: Record<string, unknown>): { fetch: typeof fetch; ca
 
 const CHATGPT_URL = 'https://chatgpt.com/c/6759e1a2-3b4c-8000-9d1e-0f1a2b3c4d5e';
 const CLAUDE_URL = `https://claude.ai/chat/${CLAUDE_PAGE_ID}`;
+
+it('leaves out the small site icons ChatGPT shows beside its sources', () => {
+  const el = document.createElement('div');
+  el.innerHTML = '<p>The oldest lighthouse.</p><img alt="Tower" src="https://images.openai.com/static-rsc-4/a"><span role="button"><span data-d-component="favicon"><img src="https://www.google.com/s2/favicons?domain=https://example.com"></span>Celebrity Cruises</span>';
+  const text = elementToMarkdown(el);
+  expect(text).toContain('![Tower](https://images.openai.com/static-rsc-4/a)');
+  expect(text).toContain('Celebrity Cruises');
+  expect(text).not.toContain('favicons');
+});
 
 describe('ChatGPT page capture (2026 layout)', () => {
   it('reads messages without the old author-role attributes', async () => {
@@ -197,6 +207,38 @@ it('keeps multiple Markdown blocks, relative links, image-only turns and query p
  expect(body).toContain('[Manual](https://chatgpt.com/docs/test%28a%29?x=2&y=4)');
  expect(body).toContain('![Map](https://chatgpt.com/map%20one.png)');
  expect(body).not.toContain('javascript:');
+});
+
+it('links a picture uploaded to Claude, which the page only shows from a temporary address',async()=>{
+ const org='11111111-2222-4333-8444-555555555555', file='66666666-7777-4888-9999-000000000000';
+ const preview=`/api/${org}/files/${file}/preview`;
+ const image=(file_name:string,preview_url:string)=>({file_kind:'image',file_name,preview_url});
+ const {fetch}=claudeFetch({
+ '/api/organizations':claudeOrganizations,
+ [`/api/organizations/${CLAUDE_ORG}/chat_conversations/${CLAUDE_PAGE_ID}`]:{
+ uuid:CLAUDE_PAGE_ID,chat_messages:[
+ {uuid:'q',sender:'human',text:'',content:[{type:'text',text:'What is this?'}],files:[image('my [sun].png',preview),image('away.png','https://example.com/x.png'),image('odd.png','/api/../logout'),{file_kind:'document',file_name:'notes.pdf',preview_url:preview}]},
+ {uuid:'a',sender:'assistant',text:'A sun.'},
+ {uuid:'q2',sender:'human',text:'And this?',files:[image('two.png',preview)]},
+ {uuid:'a2',sender:'assistant',text:'Two.'}]}
+ });
+ const chat=await captureConversation(pageContext(CLAUDE_URL,'<div data-testid="user-message">What is this?</div><div data-is-streaming="false">A sun.</div>',fetch));
+ expect(chat.messages.map(m=>m.content)).toEqual([
+ `![my sun.png](https://claude.ai${preview})\n\nWhat is this?\n\n*Attached: away.png, odd.png, notes.pdf*`,'A sun.',
+ `![two.png](https://claude.ai${preview})\n\nAnd this?`,'Two.']);
+});
+
+it.each([
+ ['the turn is marked as in progress','<div data-talvt-turn-state="in_progress">TURNS</div>'],
+ ['the message box shows Stop','<div data-talvt-turn-state="complete">TURNS</div><form><button aria-label="Stop"></button></form>'],
+])('refuses a ChatGPT reply that is still being written when %s',async(_name,layout)=>{
+ const turns='<div data-accepted-prompt-id="q">Story?</div><div data-chatgpt-assistant-response data-message-id="a"><div class="markdown">Once upon</div></div>';
+ await expect(captureConversation(pageContext(CHATGPT_URL,layout.replace('TURNS',turns)))).rejects.toThrow('still writing');
+});
+
+it('saves a finished ChatGPT reply while another Stop button, such as read aloud, is on the page',async()=>{
+ const chat=await captureConversation(pageContext(CHATGPT_URL,'<div data-talvt-turn-state="complete"><div data-accepted-prompt-id="q">Story?</div><div data-chatgpt-assistant-response data-message-id="a"><div class="markdown">The end</div></div><button aria-label="Stop"></button></div>'));
+ expect(chat.messages.map(m=>m.content)).toEqual(['Story?','The end']);
 });
 
 it('restores a Claude image-only reply and its outer link while retaining the provider ID',async()=>{

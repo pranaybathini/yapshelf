@@ -1,4 +1,5 @@
 import { YapShelfDB, Repository } from '@yapshelf/core/db';
+import type { Conversation } from '@yapshelf/core/schema';
 import { importFromJson } from '@yapshelf/core/import/files';
 import { claudeExport } from '@yapshelf/core/testing/data';
 import { parseHash } from '@yapshelf/workspace/router';
@@ -7,7 +8,8 @@ import type { SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
 import { liveMessageUrl } from '../../src/highlights/live-link';
 import { conversationHash, libraryHash, SETTINGS_HASH, translateLegacyHash } from '../../src/ui/library-routes';
 import { PREF_KEYS, type StorageArea } from '../../src/ui/prefs';
-import { createExtensionBackend, EXTENSION_SETTINGS_DB_NAME, providerLink } from '../../src/workspace-backend';
+import { EXTENSION_SETTINGS_DB_NAME } from '../../src/core/folder-copy'
+import { createExtensionBackend, providerLink } from '../../src/workspace-backend';
 
 function memoryArea(): StorageArea & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = {};
@@ -50,6 +52,41 @@ describe('library routes', () => {
     }
     // A damaged old link opens the list instead of failing.
     expect(translateLegacyHash('#/c/%E0%A4%A')).toBe('#/conversations');
+  });
+});
+
+describe('loading the web pictures of a saved chat', () => {
+  const web = (n: number) => `https://images.openai.com/static-rsc-4/${n}?purpose=inline`;
+  const png = new Uint8Array([137, 80, 78, 71, 9, 9]);
+  const chat: Conversation = {
+    id: 'chatgpt:c1', provider: 'chatgpt', sourceId: 'c1', kind: 'conversation', title: 'Maps', savedAt: 1, capturedVia: 'page-dom', schemaVersion: 1,
+    messages: [{ id: 'a', role: 'assistant', content: `![one](${web(1)}) ![two](${web(2)}) ![x](https://evil.example/x.png)` }],
+  };
+  const answer = (ok: boolean) =>
+    ({ ok, headers: new Headers({ 'content-type': 'image/png' }), arrayBuffer: async () => png.buffer }) as unknown as Response;
+
+  it('asks first, then downloads only the missing web pictures without cookies and keeps them', async () => {
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => answer(String(url) === web(1)));
+    try {
+      let allowed = false;
+      const { backend: b } = backend({ askForPictures: async () => allowed });
+      await b.repo.save([chat]);
+      expect(await b.loadPictures!(chat)).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+
+      allowed = true;
+      expect(await b.loadPictures!(chat)).toEqual({ loaded: 1, failed: 1 });
+      expect(request.mock.calls.map(([url]) => url)).toEqual([web(1), web(2)]);
+      expect(request).toHaveBeenCalledWith(web(1), expect.objectContaining({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' }));
+      expect((await b.getImage!(chat.id, web(1)))?.bytes).toEqual(png);
+
+      request.mockClear();
+      request.mockImplementation(async () => answer(true));
+      expect(await b.loadPictures!(chat)).toEqual({ loaded: 1, failed: 0 });
+      expect(request.mock.calls.map(([url]) => url)).toEqual([web(2)]);
+    } finally {
+      request.mockRestore();
+    }
   });
 });
 

@@ -31,6 +31,25 @@ export function pictureKey(img: HTMLImageElement, base: string) {
   return url.startsWith('https:') ? url : '';
 }
 
+/** Give images already loading on the page a shared deadline. Never assign a source. */
+export async function waitForPictures(doc: Document, urls: string[]) {
+  if (!urls.length) return;
+  const wanted = new Set(urls);
+  const pending: Promise<void>[] = [];
+  for (const img of doc.querySelectorAll('img')) {
+    if (img.complete || !img.currentSrc || !wanted.delete(pictureKey(img, doc.URL))) continue;
+    pending.push(img.decode().catch(() => undefined));
+    if (!wanted.size) break;
+  }
+  if (!pending.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(pending),
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, 1500); }),
+  ]);
+  clearTimeout(timer);
+}
+
 /** Recover already decoded pixels when a provider URL expires or only exists in this tab. */
 export function displayedPictures(doc: Document, urls: string[], used: number): CapturedImage[] {
   const wanted = new Set(urls);

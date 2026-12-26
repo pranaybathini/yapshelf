@@ -1,27 +1,25 @@
 import { browser } from 'wxt/browser';
 import { Repository } from '@yapshelf/core/db';
 import { providerForUrl } from '@yapshelf/core/hosts';
-import { IMAGE_HOSTS } from '@yapshelf/core/images';
+import { acceptImages, IMAGE_HOSTS, imageLinks, isWebPicture } from '@yapshelf/core/images';
 import { discardSafetyCopy, readSafetyCopy } from '@yapshelf/core/safety-copy';
 import type { ImportResult } from '@yapshelf/core/import/files';
 import { safeHttpsUrl } from '@yapshelf/core/schema';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
 import { noteBackup } from '@yapshelf/workspace/data/actions';
-import { browserDirectoryPicker, FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
-import { dexieSyncStore, SyncSettingsDB, type SyncStore } from '@yapshelf/workspace/sync/store';
+import { browserDirectoryPicker, browserFolderWindow, type FolderSync, type SyncDirectoryHandle } from '@yapshelf/workspace/sync/folder';
+import type { SyncStore } from '@yapshelf/workspace/sync/store';
+import { fetchWebPictures } from './adapters/fetch-images';
+import { folderCopy } from './core/folder-copy';
 import { liveMessageUrl } from './highlights/live-link';
 import { downloadBytes } from './ui/format';
 import { parseImportBytes } from './ui/importFile';
 import { recordBackup, type StorageArea } from './ui/prefs';
 
-/**
- * The extension's own settings database. Earlier versions kept the MCP sync folder here,
- * under the same keys the shared store uses, so a connected folder survives the update.
- */
-export const EXTENSION_SETTINGS_DB_NAME = 'yapshelf-extension';
-
-/** Where chat images live. Asked for only when someone exports a chat with its images. */
-export const IMAGE_ORIGINS = ['https://images.openai.com/*', 'https://chatgpt.com/*', 'https://claude.ai/*'];
+/** Where ChatGPT keeps the pictures an answer took from the web. */
+const WEB_PICTURES = 'https://images.openai.com/*';
+/** Where chat images live. Export requests all three hosts. Loading missing web pictures uses only the first. */
+export const IMAGE_ORIGINS = [WEB_PICTURES, 'https://chatgpt.com/*', 'https://claude.ai/*'];
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 /** Only https links to the supported chat sites, the ones conversations come from. */
@@ -39,6 +37,8 @@ export interface ExtensionBackendOptions {
   /** The folder picker for MCP sync. Default: the browser's own; `null` turns folder sync off. */
   pickDirectory?: (() => Promise<SyncDirectoryHandle>) | null;
   syncStore?: SyncStore;
+  /** Asks for access to the host of web pictures. Default: the browser's own question. */
+  askForPictures?: () => Promise<boolean>;
   /** How import files are parsed. Default: in a Web Worker. */
   parse?: (bytes: Uint8Array, fileName: string) => Promise<ImportResult>;
 }
@@ -60,14 +60,15 @@ export function createExtensionBackend(options: ExtensionBackendOptions = {}): E
   const pickDirectory =
     options.pickDirectory === null ? undefined : (options.pickDirectory ?? (typeof window === 'undefined' ? undefined : browserDirectoryPicker(window)));
   const folderSync = pickDirectory
-    ? new FolderSync({
-        repo,
-        store: options.syncStore ?? dexieSyncStore(new SyncSettingsDB(EXTENSION_SETTINGS_DB_NAME)),
+    ? folderCopy(repo, {
+        store: options.syncStore,
         pickDirectory,
+        showDirectory: typeof window === 'undefined' ? undefined : browserFolderWindow(window),
         // A write to the folder is a full copy of the library, so it counts as a backup.
         onSynced: (at) => noteBackup(at, { onBackup }),
       })
     : undefined;
+  const askForPictures = options.askForPictures ?? (() => browser.permissions.request({ origins: [WEB_PICTURES] }));
   return {
     repo,
     platform: 'extension',
@@ -96,6 +97,17 @@ export function createExtensionBackend(options: ExtensionBackendOptions = {}): E
     async getImage(conversationId, url) {
       const stored = await repo.getImage(conversationId, url);
       return stored ? { bytes: stored.bytes, type: stored.type } : null;
+    },
+    async loadPictures(conversation) {
+      // The browser only asks straight from a click, so nothing may be awaited before this.
+      if (!(await askForPictures().catch(() => false))) return null;
+      const links = imageLinks(conversation.messages).filter(isWebPicture);
+      const kept = await Promise.all(links.map((url) => repo.getImage(conversation.id, url)));
+      const missing = links.filter((_, i) => !kept[i]);
+      const { images } = await fetchWebPictures(missing);
+      const { accepted } = acceptImages(conversation.id, conversation.messages, images, Date.now());
+      await repo.saveImages(conversation.id, accepted);
+      return { loaded: accepted.length, failed: missing.length - accepted.length };
     },
     async fetchImage(url) {
       const u = new URL(url);

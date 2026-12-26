@@ -1,10 +1,13 @@
 import { validateConversation, ValidationError, type Conversation } from '@yapshelf/core/schema';
+import { manualAdapter } from './manual';
+import { geminiAdapter } from './gemini';
 import { chatgptAdapter } from './chatgpt';
 import { coverageWarning } from './coverage';
 import { claudeAdapter } from './claude';
 import { CaptureError, type CaptureResult, type PageContext, type ProbeResult, type ProviderAdapter, type StrategyResult } from './types';
 
-export const ADAPTERS: ProviderAdapter[] = [chatgptAdapter, claudeAdapter];
+export const ADAPTERS: ProviderAdapter[] = [chatgptAdapter, claudeAdapter, geminiAdapter,
+  manualAdapter('grok'), manualAdapter('deepseek'), manualAdapter('perplexity'), manualAdapter('copilot')];
 
 export function adapterFor(url: URL): ProviderAdapter | undefined {
   return ADAPTERS.find((a) => a.matches(url));
@@ -49,7 +52,7 @@ export async function capture(ctx: PageContext): Promise<CaptureResult> {
       const warnings = [...result.warnings];
       const first = conversation.messages.find((m) => m.role !== 'system');
       if (conversation.kind === 'conversation' && first && first.role !== 'user') {
-        warnings.push('This chat starts with a reply, so its first messages were probably not loaded on the page. Scroll to the top and save again.');
+        warnings.push('This copy starts with a reply. Scroll to the top, wait for earlier messages to load, then save again.');
       }
       // A check that needs no knowledge of the site's markup: did the copy keep what the page shows?
       if (conversation.capturedVia === 'page-dom') {

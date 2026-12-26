@@ -22,6 +22,8 @@ export interface LoadAllOptions {
    * it the loop cannot tell a finished chat from one that is still fetching, and waits `patienceMs`.
    */
   isAtStart?: () => boolean;
+  /** Leave the first window mounted for a caller that will scan downward. */
+  keepAtTop?: boolean;
   maxRounds?: number;
   /** The longest the whole load may take. Default 3 minutes; it stops sooner when nothing more arrives. */
   maxMs?: number;
@@ -83,11 +85,11 @@ export async function loadWholeChat(doc: Document, opts: LoadAllOptions): Promis
       // Older turns come from the network, so keep waiting while the page is still at the top.
       const height = scroller.scrollHeight;
       let waited = 0;
-      while (waited < patienceMs && count() <= last && scroller.scrollHeight === height && !opts.signal?.aborted) {
+      while (waited < patienceMs && !opts.isAtStart?.() && count() <= last && scroller.scrollHeight === height && !opts.signal?.aborted) {
         await wait(POLL_MS);
         waited += POLL_MS;
       }
-      if (count() <= last && scroller.scrollHeight === height) break; // nothing arrived in time: this is the top
+      if (!opts.isAtStart?.() && count() <= last && scroller.scrollHeight === height) break; // nothing arrived in time: this is the top
       // Something arrived: let the whole batch land before counting.
       await wait(settleMs);
       if (opts.isAtStart?.()) {
@@ -100,7 +102,7 @@ export async function loadWholeChat(doc: Document, opts: LoadAllOptions): Promis
     }
   } finally {
     // Back to where the reader was, measured from the bottom because older turns were added above.
-    scroller.scrollTop = Math.max(0, scroller.scrollHeight - fromBottom);
+    if (!opts.keepAtTop) scroller.scrollTop = Math.max(0, scroller.scrollHeight - fromBottom);
   }
   return { before, after: count(), rounds, stopped };
 }

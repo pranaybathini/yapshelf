@@ -2,7 +2,7 @@ import { destination, pictureKey } from './media';
 import { plainText } from './dom';
 import TurndownService from 'turndown';
 // @ts-expect-error: the GFM plugin ships without types.
-import { gfm } from 'turndown-plugin-gfm';
+import { strikethrough } from 'turndown-plugin-gfm';
 
 let service: TurndownService | undefined;
 
@@ -63,7 +63,50 @@ function getService(): TurndownService {
     bulletListMarker: '-',
     emDelimiter: '*',
   });
-  td.use(gfm);
+  td.use(strikethrough);
+  td.addRule('task', {
+    filter: (node) => node.nodeName === 'INPUT' && (node as HTMLInputElement).type === 'checkbox' && !!node.closest('li'),
+    replacement: (_content, node) => ((node as HTMLInputElement).checked ? '[x] ' : '[ ] '),
+  });
+  // Turndown processes children first. Preserve their inline Markdown but never
+  // let paragraph boundaries or literal pipes split a GFM row into new cells.
+  const cells = new WeakMap<Node, string>();
+  td.addRule('cell', {
+    filter: ['th', 'td'],
+    replacement(content, node) {
+      cells.set(node, content.trim().replace(/[ \t]*[\r\n]+[ \t]*/g, ' ').replace(/\|/g, '\\|'));
+      return '';
+    },
+  });
+  td.addRule('table', {
+    filter: 'table',
+    replacement(_content, node) {
+      const table = node as HTMLTableElement;
+      const rows = Array.from(table.querySelectorAll('tr'))
+        .filter(row => row.closest('table') === table)
+        .map(row => Array.from(row.children).filter(c => c.matches('th,td')));
+      const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+      if (!width) return _content;
+      const header = rows[0]!;
+      const line = (value: (i: number) => string) =>
+        '| ' + Array.from({ length: width }, (_, i) => value(i)).join(' | ') + ' |';
+      const lines = rows.map(row => line(i => cells.get(row[i]!) ?? ''));
+      if (!header.some(c => c.matches('th') || c.closest('thead'))) lines.unshift(line(() => ''));
+      lines.splice(1, 0, line(i => {
+        const align = header[i]?.getAttribute('align')?.toLowerCase();
+        return align === 'right' ? '---:' : align === 'center' ? ':---:' : align === 'left' ? ':---' : '---';
+      }));
+      return '\n\n' + [_content.trim(), lines.join('\n')].filter(Boolean).join('\n\n') + '\n\n';
+    },
+  });
+  td.addRule('tex', {
+    filter: node => node.matches('.katex, math') && !!node.querySelector('annotation[encoding="application/x-tex"]'),
+    replacement(_content, node) {
+      const el = node as Element;
+      const tex = el.querySelector('annotation[encoding="application/x-tex"]')!.textContent!.trim();
+      return el.closest('.katex-display, math[display="block"]') ? '\n\n$$\n' + tex + '\n$$\n\n' : '$' + tex + '$';
+    },
+  });
   // Page chrome that sits inside message bubbles: copy buttons, icons, hidden labels.
   td.remove(['style', 'script', 'noscript', 'template', 'textarea', 'input', 'select']);
   // Buttons are controls, except when an image is wrapped in one (click to enlarge).
@@ -128,13 +171,37 @@ function getService(): TurndownService {
     filter: 'img',
     replacement: (_content, node) => {
       const img = node as HTMLImageElement;
-      const alt = (img.getAttribute('alt') ?? '').replace(/[[\]]/g, '').trim() || 'image';
-      const src = img.getAttribute('src') ?? '';
-      return src.startsWith('https://') ? `![${alt}](${src})` : `*[${alt}]*`;
+      return pictureMarkdown(img, img.getAttribute('src') ?? '');
     },
   });
   service = td;
   return td;
+}
+
+export function pictureMarkdown(img: HTMLImageElement, src: string) {
+  const alt = (img.getAttribute('alt') ?? '').replace(/[[\]\\]/g, '').replace(/\s+/g, ' ').trim() || 'image';
+  return src.startsWith('https://') ? `![${alt}](${src})` : `*[${alt}]*`;
+}
+
+/**
+ * ChatGPT draws code blocks as an editor made of plain blocks, so spaces and blank lines would be
+ * lost as if it were text. Swaps each one for a normal <pre>. The page also carries the full code
+ * in an attribute, which has the lines the editor has not drawn; a selection must not use it,
+ * because it may cover only some of the lines.
+ */
+function plainCodeBlocks(clone: Element, whole: boolean) {
+  for (const block of clone.querySelectorAll('[data-markdown-copy="code-block"]')) {
+    if (block.closest('pre') || block.querySelector('pre')) continue;
+    const holder = block.closest('[data-chatgpt-copy-code]') ?? block;
+    const full = whole ? holder.getAttribute('data-chatgpt-copy-code') : null;
+    const code = clone.ownerDocument.createElement('code');
+    code.textContent = full ?? codeText(block.querySelector('.cm-content') ?? block);
+    const language = block.getAttribute('data-language') ?? '';
+    if (/^[\w+-]{1,20}$/.test(language)) code.className = `language-${language}`;
+    const pre = clone.ownerDocument.createElement('pre');
+    pre.append(code);
+    block.replaceWith(pre);
+  }
 }
 
 /** Converts a message element to Markdown without changing the page. */
@@ -142,13 +209,15 @@ export function elementToMarkdown(element: Element): string {
   return richMarkdown(element, element.ownerDocument.URL);
 }
 
-export function richMarkdown(element: Element, base: string, clean?: (clone: Element) => void): string {
+export function richMarkdown(element: Element, base: string, clean?: (clone: Element) => void, whole = true): string {
   const inert = element.ownerDocument.implementation.createHTMLDocument('');
   const clone = inert.importNode(element, true) as Element;
   const originals = element.querySelectorAll('img');
   clone.querySelectorAll('img').forEach((img, i) => {
     img.setAttribute('src', pictureKey(originals[i]!, base));
   });
+  // ChatGPT shows the site icon of each source next to its name. It is not part of the answer.
+  clone.querySelectorAll('[data-d-component="favicon"], img[src^="https://www.google.com/s2/favicons"]').forEach((icon) => icon.remove());
   clean?.(clone);
   for (const a of clone.querySelectorAll('a')) {
     const url = destination(a.getAttribute('href') ?? '', base);
@@ -164,6 +233,7 @@ export function richMarkdown(element: Element, base: string, clean?: (clone: Ele
   ))
     node.remove();
   for (const node of clone.querySelectorAll('button')) node.replaceWith(...node.childNodes);
+  plainCodeBlocks(clone, whole);
   return getService()
     .turndown(clone as HTMLElement)
     .trim();
@@ -176,7 +246,7 @@ export function selectionToMarkdown(selection: Selection | null): string | null 
   for (let i = 0; i < selection.rangeCount; i++) {
     container.appendChild(selection.getRangeAt(i).cloneContents());
   }
-  const md = getService().turndown(container).trim();
+  const md = richMarkdown(container, document.URL, undefined, false);
   return md || selection.toString().trim() || null;
 }
 
