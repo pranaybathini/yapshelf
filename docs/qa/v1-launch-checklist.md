@@ -139,7 +139,7 @@ duration and any skipped checks here. Save previous results with the correspondi
 
 | Check | Candidate result |
 | --- | --- |
-| `pnpm install --frozen-lockfile`, then typecheck, lint, test and build | Working tree, December 27: passed on a clean copy, Node 22.24.0. 1,559 tests. Repeat on the release commit. |
+| `pnpm install --frozen-lockfile`, then typecheck, lint, test and build | December 27: passed on a fresh clone of `9e0573f`, Node 22.24.0. 1,559 tests. The ZIP from the clone has the same SHA-256. |
 | `pnpm e2e` with local Chromium | Working tree, December 27: 84 extension tests (seven parallel parts) and 63 website tests passed. |
 | `pnpm --filter @yapshelf/core bench` | December 25: passed. Context package with full transcripts 9.91 ms (26.62 ms in docs/testing.md), extraction over 1,000 chats 161 ms (384 ms). |
 | Chrome ZIP, manifest, notices, SHA-256 and fresh install | SHA-256 above. Permissions are `contextMenus`, `storage` and `unlimitedStorage`; site list matches docs/permissions.md. Loaded in Chromium by command, not with Load unpacked. |
