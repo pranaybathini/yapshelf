@@ -29,6 +29,7 @@ import { DiagramsView } from './views/diagrams/Diagrams';
 import { ProjectPage } from './views/ProjectPage';
 import { ProjectsView } from './views/Projects';
 import { SearchView } from './views/Search';
+import { HelpLinks } from './components/HelpLinks';
 import { SettingsView } from './views/Settings';
 import './workspace.css';
 import './editorial.css';
@@ -281,6 +282,7 @@ function Shell() {
           items={[]}
           groups={groups}
           secondaryItems={secondary}
+          footer={collapsed ? undefined : <HelpLinks />}
         >
           {phone && launcher}
           {!phone && !collapsed && recentProjects.length > 0 && (

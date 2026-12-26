@@ -9,7 +9,7 @@ observation. Record failures before retesting. Record automated results separate
 | Test run | Record before starting |
 | --- | --- |
 | Candidate | 0.1.0 working tree based on `3c56de3`. Replace with release commit when selected. |
-| Chrome ZIP SHA-256 | `b49c4ec4416af606c583e8d945c4e47f6590c6a51895b8dee94ca79333b85d03` |
+| Chrome ZIP SHA-256 | `25a02dfd385fff640864db241fe36e0ce7aa7508e9d2e1ab72a7385dce006d59` |
 | Tester, date, OS, Chrome version | Pending |
 | Device B, file service and MCP client versions | Pending |
 
@@ -127,8 +127,8 @@ planned, offer a backup and restore path before the move.
 ## Working tree verification
 
 Checks on December 27, 2026 used a clean copy of the working tree, Node 22.24.0 and
-pnpm 10.28.0. Install, typecheck, lint, build and packaging passed. 1,615 unit tests passed: core
-(428), UI (373), workspace (335), extension (166), web (223) and MCP (90). Chromium passed 87
+pnpm 10.28.0. Install, typecheck, lint, build and packaging passed. 1,614 unit tests passed: core
+(428), UI (373), workspace (334), extension (166), web (223) and MCP (90). Chromium passed 88
 extension tests and 63 website tests. The ZIP built from the clean copy has the same files as the
 candidate ZIP above. No manual results are inferred from these checks.
 
@@ -140,7 +140,7 @@ duration and any skipped checks here. Save previous results with the correspondi
 | Check | Candidate result |
 | --- | --- |
 | `pnpm install --frozen-lockfile`, then typecheck, lint, test and build | December 27: passed on a fresh clone of `fcc5614`, Node 22.24.0. 1,603 tests. The later Copilot fix was checked on a clean copy. |
-| `pnpm e2e` with local Chromium | Working tree, December 27: 87 extension tests (in parallel parts) and 63 website tests passed. |
+| `pnpm e2e` with local Chromium | Working tree, December 27: 88 extension tests (in parallel parts) and 63 website tests passed. |
 | `pnpm --filter @yapshelf/core bench` | December 25: passed. Context package with full transcripts 9.91 ms (26.62 ms in docs/testing.md), extraction over 1,000 chats 161 ms (384 ms). |
 | Chrome ZIP, manifest, notices, SHA-256 and fresh install | SHA-256 above. Permissions are `contextMenus`, `storage` and `unlimitedStorage`; site list matches docs/permissions.md. Loaded in Chromium by command, not with Load unpacked. |
 | Update in place from an older build (A9) | December 25: same extension ID, 101 chats. Chats, highlights, projects, prompts and settings identical before and after. |

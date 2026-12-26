@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { makeBackend, newRepo, renderApp, seedFixtures } from './helpers';
+import { go, makeBackend, newRepo, renderApp } from './helpers';
 
 const PLACES = [
   ['Support', 'https://yapshelf.pranaybathini.com/support/'],
@@ -8,17 +9,28 @@ const PLACES = [
   ['Blog', 'https://yapshelf.pranaybathini.com/blog/'],
 ];
 
-for (const [where, hash, filled] of [
-  ['an empty library', '#/', false],
-  ['Home', '#/', true],
-  ['Settings', '#/settings', true],
-] as const) {
-  it(`has the support, GitHub and blog links in ${where}`, async () => {
-    const repo = newRepo();
-    if (filled) await seedFixtures(repo);
-    await renderApp(makeBackend(repo), hash);
-    const links = within(await screen.findByRole('list', { name: 'YapShelf on the web' })).getAllByRole('link');
-    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(PLACES);
-    for (const a of links) expect([a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['_blank', 'noreferrer']);
-  });
-}
+const placesIn = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole('link')
+    .map((a) => {
+      expect([a.getAttribute('target'), a.getAttribute('rel')]).toEqual(['_blank', 'noreferrer']);
+      return [a.textContent, a.getAttribute('href')];
+    });
+
+it('keeps the support, GitHub and blog links in the sidebar on every page', async () => {
+  const repo = newRepo();
+  await renderApp(makeBackend(repo), '#/');
+  const nav = screen.getByRole('navigation', { name: 'Workspace' });
+  for (const hash of ['#/', '#/notes', '#/settings']) {
+    await go(hash);
+    expect(placesIn(await within(nav).findByRole('list', { name: 'YapShelf on the web' }))).toEqual(PLACES);
+  }
+});
+
+it('has the same links in Settings, for a sidebar that is folded', async () => {
+  await renderApp(makeBackend(newRepo()), '#/settings');
+  expect(placesIn(await screen.findByRole('list', { name: 'Help and links' }))).toEqual(PLACES);
+  await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expect(screen.queryByRole('list', { name: 'YapShelf on the web' })).toBeNull();
+  expect(screen.getByRole('list', { name: 'Help and links' })).toBeTruthy();
+});

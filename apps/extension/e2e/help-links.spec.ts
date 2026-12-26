@@ -20,3 +20,20 @@ test('the popup and the library lead to support, GitHub and the blog', async ({ 
     }
   }
 });
+
+test('the links stay inside the sidebar in a short window', async ({ openLibrary }) => {
+  const library = await openLibrary();
+  for (const [height, scrolls] of [
+    [860, false],
+    [760, false],
+    [600, true],
+  ] as const) {
+    await library.setViewportSize({ width: 1280, height });
+    const sidebar = library.getByRole('navigation', { name: 'Workspace' });
+    const blog = library.getByRole('list', { name: 'YapShelf on the web' }).getByRole('link', { name: 'Blog' });
+    if (scrolls) await blog.scrollIntoViewIfNeeded();
+    await expect(blog).toBeInViewport({ ratio: 1 });
+    const [inner, outer] = [await blog.boundingBox(), await sidebar.boundingBox()];
+    expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height);
+  }
+});

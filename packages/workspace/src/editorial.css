@@ -458,21 +458,44 @@ a.ys-shelf__row:hover {
 .ys-help-links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ys-space-2) var(--ys-space-5);
+  gap: var(--ys-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--ys-text-sm);
 }
-.ys-help-links a {
-  display: inline-block;
-  padding-block: 4px;
-}
-.ys-page > .ys-help-links {
-  justify-content: center;
-  margin-top: var(--ys-space-8);
-  padding-top: var(--ys-space-4);
+/* Under Connections and Settings, which are pushed to the bottom of the sidebar. */
+.ys-workspace .ys-sidebar__footer {
+  order: 100;
+  margin-top: -8px;
+  padding-top: 10px;
   border-top: 1px solid var(--ys-border);
+}
+/* Less air between the groups on a laptop, so the last row still fits. */
+@media (min-width: 861px) and (max-height: 960px) {
+  .ys-workspace .ys-shell__sidebar .ys-sidebar:not(.is-collapsed) {
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .ys-workspace .ys-sidebar__footer {
+    margin-top: 0;
+    padding-top: 8px;
+  }
+}
+.ys-sidebar__footer .ys-help-links {
+  gap: 2px;
+  padding-inline: 3px;
+}
+.ys-workspace .ys-sidebar__footer .ys-help-links a {
+  display: block;
+  padding: 5px 9px;
+  border-radius: 8px;
+  color: var(--ys-text-2);
+  font-size: 13px;
+  text-decoration: none;
+}
+.ys-workspace .ys-sidebar__footer .ys-help-links a:hover {
+  color: var(--ys-text);
+  background: color-mix(in srgb, var(--ys-text) 6%, transparent);
 }
 .ys-welcome__steps {
   display: grid;

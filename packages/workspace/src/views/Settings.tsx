@@ -116,7 +116,7 @@ export function SettingsView() {
         <Panel title="Help and links">
           <div className="ys-stack">
             <p>Ask a question, report a problem, read the code or find tips on the blog. These pages open in a new tab.</p>
-            <HelpLinks />
+            <HelpLinks label="Help and links" buttons />
           </div>
         </Panel>
 

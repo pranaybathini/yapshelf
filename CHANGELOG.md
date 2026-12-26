@@ -13,7 +13,7 @@ into a memory you can work from.
 
 - Saving, automatic saving, highlights and the `/` menu work on the Copilot pages you get when you are signed in
   (`copilot.com/chat/conversation/…`), with the pictures Copilot makes.
-- Links to support, GitHub and the blog in the popup, at the end of Home and in Settings.
+- Links to support, GitHub and the blog in the popup, at the bottom of the sidebar and in Settings.
 - The website shows the YapShelf icon in browser tabs and search results, with a `favicon.ico` for the places that need one.
 - The website has a blog with twenty posts that show what each part of YapShelf is for.
 - **Notes** page: a full-size editor that saves as you write, with links to chats, notes and diagrams. Type `[[` to
