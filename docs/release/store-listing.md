@@ -1,14 +1,5 @@
 # Chrome Web Store listing draft
 
-Experimental manual capture, highlights and message links run on
-`https://gemini.google.com/*`, `https://grok.com/*`, `https://chat.deepseek.com/*`,
-`https://www.perplexity.ai/*`, `https://copilot.microsoft.com/*` and `https://copilot.com/*`. These adapters read
-loaded messages on saved chat pages. They do not call provider APIs or download image files.
-Automatic saving is optional, off by default and limited to the chat that is visible on a supported site.
-When enabled, it reads settled replies and saves text locally, including via Claude’s existing
-same-site conversation request. Turn it off in Chat preferences. Existing saves are retained.
-The optional browser model runs locally on selected chats or matching search results.
-
 Draft text for the Chrome Web Store Developer Dashboard. Nothing here has been submitted;
 submitting is the owner's decision. Keep it in step with the manifest
 (`apps/extension/wxt.config.ts`), [docs/permissions.md](../permissions.md) and
@@ -18,9 +9,9 @@ submitting is the owner's decision. Keep it in step with the manifest
 
 **Name** (from the manifest): YapShelf: save and organize your AI chats
 
-**Summary** (129 of 132 characters):
+**Summary** (132 of 132 characters):
 
-Save AI chats locally, find them later and reuse prompts across ChatGPT, Claude, Gemini, Grok, DeepSeek, Perplexity and Copilot.
+A second brain from your AI chats. Save ChatGPT, Claude, Gemini and more on your computer, see how they connect and find them again.
 
 **Category:** Productivity
 
@@ -28,29 +19,35 @@ Save AI chats locally, find them later and reuse prompts across ChatGPT, Claude,
 
 **Description:**
 
-YapShelf keeps your saved AI conversations in one place, on your own device and turns
-them into something you can work from.
+YapShelf turns the AI chats you already have into a second brain. It saves them on your own computer, connects the ones that belong together and keeps your notes and diagrams beside them. It is free, open source and works without an account.
 
-- Save the conversation you have open with one click or press Alt+Shift+S (⌘⇧Y on Mac).
-- Save reusable prompts with variables. Type `/` in an empty supported composer to insert a prompt without sending it.
-- Import your full history from the official ChatGPT or Claude data export.
-- Right-click a passage or a message and save it as a decision, idea, question or note. Jump back
-  to it later, in YapShelf or on the original site.
-- Group conversations from any AI into projects, with a project memory that keeps every
-  revision.
-- Keep a history of decisions: a replaced decision stays linked to the one that replaced it.
-- Search every conversation, message, highlight and note.
-- See how your chats connect in a graph and add links and groups of your own.
-- Write notes and draw diagrams. They stand on their own or link to a chat when that helps.
-- Copy a project's context (memory, current decisions, open questions, excerpts) into a new chat.
-- Export Markdown, download a backup or exchange encrypted copies using a folder you control.
-- Optional: keep a copy of your library in a folder on your computer. Choose that folder again after
-  a reinstall and everything comes back.
-- Optional: let AI apps read that folder through the YapShelf MCP server. They can search your
-  chats and follow the connections. Anything an AI app saves waits for your approval.
+SAVE
+- Save the chat you have open with one click or press Alt+Shift+S (⌘⇧Y on Mac).
+- Turn on automatic saving and the chats you have open keep themselves up to date.
+- Import your whole history from the export file of ChatGPT or Claude.
+- Works on ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and Copilot. On sites other than ChatGPT and Claude it saves the messages the page has loaded so scroll to the top of a long chat first.
 
-Private by design: there is no account and no YapShelf server, no analytics and no tracking.
-Your primary library lives in your browser. You can save manually on ChatGPT, Claude, Gemini, Grok, DeepSeek, Perplexity and Copilot. Saving is experimental on every site except ChatGPT and Claude. Automatic saving works on all of them and is off until you turn it on.
+CONNECT AND FIND
+- See your chats as a graph, grouped by topic. Choose one to see what it connects to and why.
+- Add links and groups of your own.
+- Search every chat, note and diagram by word or by meaning.
+- See the words you use most and turn your chats into a picture or a video.
+
+WRITE AND DECIDE
+- Write Markdown notes and draw diagrams. They stand on their own or link to a chat.
+- Highlight a passage as a decision, an idea or a question and jump back to it later.
+- Keep prompts with blanks and type / in an empty message box to insert one. YapShelf never sends it for you.
+- Compare two answers side by side.
+
+USE IT WITH YOUR AI APPS
+- Optional: let Claude, Codex, Cursor and other apps read your library through the YapShelf connector (MCP). They can search it, follow the connections and tidy up when you ask. Every change can be undone, new notes and decisions wait for your approval and nothing can be deleted by an AI app.
+
+KEEP IT
+- Choose a backup folder and your library comes back after a reinstall.
+- Export to Markdown, PDF, Word, HTML, CSV or JSON.
+- Share a library between two computers through your own cloud drive, locked with your passphrase.
+
+There is no YapShelf server, no analytics and no tracking. Your library lives in your browser.
 
 YapShelf is an independent open-source project and is not affiliated with
 OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity or Microsoft.

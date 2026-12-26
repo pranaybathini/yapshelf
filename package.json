@@ -2,7 +2,7 @@
   "name": "yapshelf",
   "version": "0.1.0",
   "private": true,
-  "description": "YapShelf: your memory, every AI, one place. A local-first memory layer for your AI conversations.",
+  "description": "YapShelf: a second brain from your AI chats. A local-first Chrome extension, web app and MCP connector.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {

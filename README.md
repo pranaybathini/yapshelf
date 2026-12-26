@@ -1,92 +1,140 @@
+<div align="center">
+
+<img src="apps/extension/assets/icon.svg" alt="" width="72" height="72">
+
 # YapShelf
 
-A second brain from the chats you already have. YapShelf is a free Chrome extension that saves your chats from ChatGPT, Claude, Gemini, Grok, Perplexity,
-DeepSeek and Copilot in one library on your own device. See how they connect, add your own notes and diagrams and let any AI app pick up where you left off.
-YapShelf works without an account and your library stays on your device unless you choose to share or export it.
+**A second brain from the AI chats you already have.**
 
-[Try the web workspace](https://yapshelf.pranaybathini.com/app/) · [Install from source](#install-from-source) · [Privacy](PRIVACY.md) · [Blog](https://yapshelf.pranaybathini.com/blog/) · [Roadmap](docs/roadmap.md)
+YapShelf is a free Chrome extension that saves your chats from ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and Copilot<br>
+on your own computer, shows how they connect and lets your AI apps read them.
 
-![The graph of a sample library: chats as dots in the colours of their topics, with lines between those that belong together](apps/web/public/shots/graph-light.webp)
+[![Licence GPL 3.0](https://img.shields.io/badge/licence-GPL--3.0-2457c5)](LICENSE)
+[![Chrome 120 or newer](https://img.shields.io/badge/Chrome-120%2B-2457c5?logo=googlechrome&logoColor=white)](#install)
+[![Works with MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Cursor-2457c5)](apps/mcp/README.md)
+[![No account](https://img.shields.io/badge/account-none-2457c5)](PRIVACY.md)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-c2255c)](https://github.com/sponsors/pranaybathini)
 
-## Try it
+[Try the demo](https://yapshelf.pranaybathini.com/app/) · [Install](#install) · [Guides](https://yapshelf.pranaybathini.com/docs/) · [Blog](https://yapshelf.pranaybathini.com/blog/) · [Support the project](#support-the-project)
 
-Open the web workspace and load the demo: 28 sample chats with projects, notes, diagrams and decisions. Look at the
-graph, search for a phrase or save a passage as a decision. The web workspace has its own browser storage. To capture an open chat, use the
-extension.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/graph-dark.webp">
+  <img src="apps/web/public/shots/graph-light.webp" alt="The graph of a library. One chat is selected, the chats it connects to are in colour and the rest are grey." width="880">
+</picture>
 
-| Task | Where to start |
-| --- | --- |
-| Reuse a prompt | In **Prompts**, save a template such as `Plan a {{days}}-day visit to {{city}}`. Type `/` in an empty supported composer to fill and insert it. You decide when to send. |
-| Save a conversation | Click **Save this chat** in the popup or press **Alt+Shift+S (⌘⇧Y on Mac)**. Reopen it offline in **Library**. |
-| Organize a project | Highlight a passage, review suggested decisions and build a Markdown brief with sources. |
-| Write and draw | **Notes** and **Diagrams** stand on their own. Type `[[` in a note to link to a chat, another note or a diagram, when that helps. |
-| Explore the library | In **Graph**, choose a chat to see what it connects to and why and add links and groups of your own. **Insights** shows your words. **Export** saves a chart as a picture, a video, a diagram or data. |
-| Give it to your AI | Under **Connections**, set up the local [MCP server](apps/mcp/README.md) for Claude, Codex, Cursor and others. They can search the library and follow its connections and link, tag, group and draw when you ask. Every such step can be undone. |
-| Keep a backup | In **Settings → Backup and import**, export JSON. Store it privately. For encrypted files, use **Encrypted copies**. |
+</div>
 
-![A note with links to two chats and a diagram and a to-do list](apps/web/public/shots/note-light.webp)
+## Why
 
-## Supported sources
+You work things out with AI every day and then the chat disappears into a long history that belongs to one app. The next
+app knows nothing about it.
 
-| Provider | Capture from an open chat | Import |
-| --- | --- | --- |
-| ChatGPT and Claude | Saved by you or automatically if you turn that on; with pictures | Official exports or labeled transcripts |
-| Gemini, Grok, Perplexity, DeepSeek and Microsoft Copilot | Saved by you or automatically if you turn that on: the messages the page has loaded (newer) | Labeled transcripts |
+YapShelf keeps those chats in one library that is yours. You do not have to file anything or write links. It is useful from the
+first import and it gets better while you go on chatting.
 
-The extension supports clips, highlights and links back to messages. Site layouts can change.
-Check long conversations for missing turns. If capture fails, import a supported file and
-report the problem with a synthetic example. Claude Code session files also import as JSONL.
+## What it does
 
-## Install from source
+**Saves your chats.** Click once, press a shortcut or let new chats save themselves. You can also import the whole export file
+from ChatGPT or Claude.
 
-The extension is not in the Chrome Web Store yet. With Node 22 and pnpm 10 installed, run these commands
-from the root of your checkout.
+**Connects them.** Chats about the same thing find each other in a graph. Choose one to see what it belongs to and why. You can add
+links and groups of your own and turn the whole thing into a sphere, a heart or your name.
+
+**Finds the answer again.** Search every chat, note and diagram at once, by word or by meaning. You can also ask a
+question and get the passages that answer it.
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/note-dark.webp"><img src="apps/web/public/shots/note-light.webp" alt="A note with links to two chats and a to-do list"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/words-dark.webp"><img src="apps/web/public/shots/words-light.webp" alt="The words of a library as a cloud"></picture></td>
+</tr>
+<tr>
+<td align="center">Markdown notes and Excalidraw diagrams beside your chats</td>
+<td align="center">The words that you and the AI use most</td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/prompt-dark.webp"><img src="apps/web/public/shots/prompt-light.webp" alt="A saved prompt with two blanks filled in"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/heart-dark.webp"><img src="apps/web/public/shots/heart-light.webp" alt="28 chats arranged as a heart"></picture></td>
+</tr>
+<tr>
+<td align="center">Prompts with blanks that you insert by typing <code>/</code></td>
+<td align="center">A year of chats as a picture or a video</td>
+</tr>
+</table>
+
+There is more, such as projects with a history of decisions, comparing two answers, backups that survive a reinstall and export to
+Markdown, PDF or Word. The [guides](https://yapshelf.pranaybathini.com/docs/) and the [blog](https://yapshelf.pranaybathini.com/blog/) show how
+each of them works.
+
+## Give your AI apps a memory
+
+YapShelf comes with a small [MCP](https://modelcontextprotocol.io) connector. Claude, Codex, Cursor and other apps can use it to look things up in your
+library, follow the connections and tidy up when you ask.
+
+> What did we decide about offline maps and why?
+
+> Put my baking chats in one group.
+
+Every change can be undone, new notes wait for your approval and no AI app can delete a chat. The
+[connector guide](apps/mcp/README.md) has the setup for each app.
+
+## Install
+
+YapShelf is not in the Chrome Web Store yet. You can build it with Node 22 and pnpm 10.
 
 ```sh
+git clone https://github.com/pranaybathini/yapshelf.git
+cd yapshelf
 pnpm install --frozen-lockfile
 pnpm --filter @yapshelf/extension build
 ```
 
-In Chrome 120 or later, open `chrome://extensions`, enable **Developer mode**, click
-**Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin YapShelf and reload any
-open chat tabs. To update, back up your library, rebuild in the same directory and click
-**Reload** on the existing extension. Removing it erases the library in the browser so choose a
-folder under **Settings → Backup folder** first; **Bring back my library** takes it from there.
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the folder `apps/extension/.output/chrome-mv3`.
+3. Pin YapShelf and reload the chat tabs you have open.
 
-## Storage and integrations
+Then open **Settings → Backup folder** and choose a folder. Chrome deletes the data of an extension when you remove it and this
+folder is how you get your library back.
 
-- **Two computers.** There is no hosted YapShelf cloud. **Encrypted copies → Share with another computer** uses a private
-  folder that your own cloud drive syncs ([how it works](docs/architecture/overview.md#encrypted-copies)).
-  Keep YapShelf open on both. Deletions can reappear after a merge. Image bytes are excluded.
-- **Local intelligence.** Search and extraction work offline. An installed browser model is
-  optional. [Review suggestions and sources](docs/architecture/overview.md#search-and-summaries)
-  before using an answer.
-- **MCP.** The [local stdio server](apps/mcp/README.md) reads your backup folder.
-  That folder and the browser database are readable in plaintext. Connected AI clients can send
-  retrieved data to their providers even in read-only mode.
+To look around first, open the [demo](https://yapshelf.pranaybathini.com/app/) and load the 28 sample chats.
 
-See [permissions](docs/permissions.md) and the [privacy policy](PRIVACY.md) for site access,
-image requests and what happens when you insert a prompt or export data.
+## Your chats stay with you
 
-## Development
+There is no account, no YapShelf server and no tracking. Your library is stored in your browser and in the folder you choose. Neither
+of the two is encrypted so keep that folder private. If you connect an AI app then the passages it reads go to the company behind it.
+
+Read the [privacy policy](PRIVACY.md), what each [permission](docs/permissions.md) is for and how to [report a security problem](SECURITY.md).
+
+## Support the project
+
+YapShelf is free and has no paid version. If it is useful to you then a star helps other people find it and a small sponsorship helps me
+spend more time on it.
+
+[GitHub Sponsors](https://github.com/sponsors/pranaybathini) · [Ko-fi](https://ko-fi.com/pranaybathini) · [Buy Me a Coffee](https://buymeacoffee.com/pranaybathini)
+
+## Contribute
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and please leave private chats out of issues.
 
 ```sh
-pnpm --filter @yapshelf/web dev
-pnpm check
-pnpm e2e
+pnpm --filter @yapshelf/web dev   # the website and the demo
+pnpm check                        # types, lint, unit tests and builds
+pnpm e2e                          # browser tests
 ```
 
-The first command starts the website. Run the checks in another terminal. Browser tests need
-Chromium. See [Contributing](CONTRIBUTING.md), [Testing](docs/testing.md) and the
-[launch checklist](docs/qa/v1-launch-checklist.md).
+| Folder | What is in it |
+| --- | --- |
+| [`packages/core`](packages/core) | Storage, import and export, search and connections |
+| [`packages/ui`](packages/ui) | Design tokens and shared components |
+| [`packages/workspace`](packages/workspace) | The screens of the library |
+| [`apps/extension`](apps/extension) | The Chrome extension |
+| [`apps/mcp`](apps/mcp) | The connector for AI apps |
+| [`apps/web`](apps/web) | The website, the guides and the demo |
 
-Start with the [architecture](docs/architecture/overview.md), [data model](docs/architecture/data-model.md)
-and [package contracts](docs/architecture/contracts.md). The [UI guide](packages/ui/README.md)
-covers components and accessibility. See the [changelog](CHANGELOG.md) for release history.
+The [architecture overview](docs/architecture/overview.md) explains how they fit together. What comes next is on the
+[roadmap](docs/roadmap.md) and what changed is in the [changelog](CHANGELOG.md).
 
-Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities [privately](SECURITY.md).
-Keep personal conversation content out of issues and pull requests.
+## Licence
 
-## License
-
-[GPL-3.0-or-later](LICENSE) · [Third-party notices](docs/licenses/third-party.md)
+[GPL-3.0-or-later](LICENSE), with [notices](docs/licenses/third-party.md) for the libraries it uses. Made by
+[Pranay Bathini](https://pranaybathini.com).

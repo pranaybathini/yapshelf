@@ -11,6 +11,7 @@ into a memory you can work from.
 
 ### Added
 
+- The website has a blog with twenty posts that show what each part of YapShelf is for.
 - **Notes** page: a full-size editor that saves as you write, with links to chats, notes and diagrams. Type `[[` to
   add one. The notes about a chat are listed beside it.
 - **Diagrams** page: an Excalidraw board that works offline. Diagrams are saved as you draw, are in your backups, open

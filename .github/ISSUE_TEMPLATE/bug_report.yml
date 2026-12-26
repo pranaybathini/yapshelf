@@ -12,15 +12,18 @@ body:
     attributes:
       label: Which part of YapShelf?
       options:
-        - Extension — saving a chat (popup or shortcut)
-        - Extension — highlights, context menu or jump to message
-        - Workspace — projects, knowledge, decisions, memory
-        - Workspace — search or context packages
-        - Import, export or backup
-        - Folder sync
-        - MCP server
-        - Web workspace (/app)
-        - Website
+        - Saving a chat (popup, shortcut or automatic)
+        - Highlights, right-click menu or jump to message
+        - Prompts or the slash menu
+        - Notes or diagrams
+        - Graph, Insights or Studio
+        - Search or Ask library
+        - Projects, knowledge or memory
+        - Import or export
+        - Backup folder or encrypted copies
+        - Connecting an AI app (MCP)
+        - Demo on the website (/app)
+        - Website, guides or blog
         - Other
     validations:
       required: true
@@ -30,9 +33,13 @@ body:
       label: AI site involved
       options:
         - Not related to a site
-        - ChatGPT (chatgpt.com)
-        - ChatGPT (chat.openai.com)
-        - Claude (claude.ai)
+        - ChatGPT
+        - Claude
+        - Gemini
+        - Grok
+        - Perplexity
+        - DeepSeek
+        - Microsoft Copilot
   - type: textarea
     id: steps
     attributes:
