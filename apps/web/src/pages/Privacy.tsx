@@ -2,7 +2,7 @@ import { Route } from '../components/diagrams';
 import { TextPage, type Heading } from '../components/Layout';
 import { GITHUB } from '../site/config';
 
-export const PRIVACY_UPDATED = '26 December 2026';
+export const PRIVACY_UPDATED = '27 December 2026';
 
 const HEADINGS: Heading[] = [
   { id: 'short', title: 'The short version' },
@@ -158,6 +158,10 @@ export default function Privacy() {
       <p>
         YapShelf does not sell, share or transfer your data. The developer receives nothing: there are no network requests to the
         developer from the extension, the web workspace or the MCP server.
+      </p>
+      <p>
+        YapShelf’s use of information received from Google APIs adheres to the Chrome Web Store User Data Policy, including the
+        Limited Use requirements.
       </p>
 
       <h2 id="website">This website</h2>

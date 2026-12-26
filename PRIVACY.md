@@ -9,7 +9,7 @@ When enabled, it reads settled replies and saves text locally, including via Cla
 same-site conversation request. Turn it off in Chat preferences. Existing saves are retained.
 The optional browser model runs locally on selected chats, recap excerpts or matching search results.
 
-Last updated: December 26, 2026
+Last updated: December 27, 2026
 
 This policy covers the YapShelf browser extension (formerly Threadkeep), the web workspace at
 `/app` on the YapShelf website, folder sync, the YapShelf MCP server that runs on your computer
@@ -92,6 +92,9 @@ and is never loaded from its link. On the other sites YapShelf keeps only pictur
 
 YapShelf does not sell, share or transfer your data. The developer receives nothing: there are
 no network requests to the developer from the extension, the web workspace or the MCP server.
+
+YapShelf’s use of information received from Google APIs adheres to the Chrome Web Store User Data
+Policy, including the Limited Use requirements.
 
 ## The website
 
