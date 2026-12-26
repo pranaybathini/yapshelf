@@ -44,8 +44,7 @@ pnpm e2e                             # Playwright; needs a local Chromium (see d
 
 ## Ownership
 
-Work is split so two streams never edit the same files
-([docs/architecture/agent-ownership.md](docs/architecture/agent-ownership.md)):
+Each area has one owner. Coordinate changes to shared files before editing.
 
 | Area | Owner |
 | --- | --- |
@@ -55,10 +54,12 @@ Work is split so two streams never edit the same files
 | `packages/ui/**`, `packages/workspace/**` except `backend.ts` | Design and workspace |
 | `apps/web/**` | Website |
 | `apps/mcp/**` | MCP |
+| QA plans and reports under `docs/qa/` | QA and security |
 | Root docs, `.github/` templates, `docs/` guides | Docs |
 
 Rules:
 
+- Keep existing token names stable. Core intelligence also owns its synthetic fixtures and tests.
 - Edit only what your task owns. If you need a change elsewhere, ask its owner with the exact
   change instead of making it.
 - The contracts in [docs/architecture/contracts.md](docs/architecture/contracts.md)

@@ -31,7 +31,7 @@ Load unpacked: `chrome://extensions` → Developer mode → Load unpacked →
 `apps/extension/.output/chrome-mv3`.
 
 Check the manifest after every build: `permissions` must be exactly
-`["contextMenus", "storage"]`, no `host_permissions`, content-script matches
+`["contextMenus", "storage", "unlimitedStorage"]`, no `host_permissions`, content-script matches
 `chatgpt.com`, `chat.openai.com`, `claude.ai` only. If that changes, update
 `apps/extension/PERMISSIONS.md`, `docs/permissions.md` and `PRIVACY.md`.
 

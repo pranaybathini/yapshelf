@@ -36,7 +36,7 @@ people go to stderr.
 The server reads `yapshelf-library.json`, a v2 backup (`"format": "yapshelf-backup"`,
 `"version": 2`) with an optional `appliedInbox` array. Either:
 
-- turn on Settings → Folder sync for MCP in the extension or in the web app (`/app`, load demo
+- turn on Settings → Folder sync in the extension or in the web app (`/app`, load demo
   data first), or
 - export a backup from the workspace and save it in an empty folder as `yapshelf-library.json`.
 

@@ -10,7 +10,7 @@ description: Use before changing or explaining how YapShelf is structured - wher
 1. `docs/architecture/overview.md` — packages, sources of truth, privacy modes.
 2. `docs/architecture/data-model.md` — tables, migration, items, anchors, backups, inbox.
 3. `docs/architecture/contracts.md` — shapes shared between packages (binding).
-4. `docs/architecture/agent-ownership.md` — who may edit what.
+4. `AGENTS.md` — who may edit what.
 
 ## Where code goes
 

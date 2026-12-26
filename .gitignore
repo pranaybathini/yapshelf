@@ -19,9 +19,18 @@ coverage/
 /PRODUCT.md
 .yapshelf-canary-profile/
 
+*.ysafe
+
 # Private library exports and MCP sync data
 yapshelf-backup*.json
 yapshelf-library.json*
 yapshelf-inbox.json*
 /conversations.json
 /conversations.zip
+
+# Local documentation history and machine-specific skill installs
+/.yapshelf-local/
+/.agents/
+/skills-lock.json
+/.claude/skills/*
+!/.claude/skills/yapshelf-*/

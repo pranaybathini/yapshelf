@@ -37,7 +37,7 @@ filled in. Or confirm the owner ran it for this commit.
 
 ## 2. License chosen
 
-- A `LICENSE` file exists at the root (see `docs/license-decision.md`). If not: **no-go** for any
+- A `LICENSE` file exists at the root (see `docs/licenses/third-party.md`). If not: **no-go** for any
   public release.
 - Every `package.json` has a matching `"license"` field.
 - README "License" section and `apps/web/src/pages/OpenSource.tsx` name the same license.
@@ -65,7 +65,7 @@ grep -n '"version"' package.json packages/*/package.json apps/*/package.json
 From the built `manifest.json`:
 
 - `permissions` equals the list in `apps/extension/PERMISSIONS.md`, `docs/permissions.md` and
-  `docs/store-listing.md` (today: `contextMenus`, `storage`).
+  `docs/release/store-listing.md` (today: `contextMenus`, `storage`, `unlimitedStorage`).
 - No `host_permissions`, `optional_permissions`, `externally_connectable` or
   `web_accessible_resources` unless the docs explain them.
 - `content_scripts[].matches` equals `SUPPORTED_MATCHES` in `packages/core/src/hosts.ts` and the
@@ -92,8 +92,8 @@ git grep -nIE '(api[_-]?key|secret|token|password)\s*[:=]\s*["'"'"'][^"'"'"']{8,
 - `apps/web/src/site/config.ts`: `url` is the real site (or `YAPSHELF_SITE_URL` is set for the
   build), `githubUrl` is the real repository; `.github/ISSUE_TEMPLATE/config.yml` points at it.
 - `SECURITY.md` supported-versions table is current.
-- README test counts match the run from step 1; `docs/roadmap.md` statuses are current.
-- `docs/store-listing.md` text still matches what the extension does.
+- Record test counts in `docs/qa/v1-launch-checklist.md`; `docs/roadmap.md` statuses are current.
+- `docs/release/store-listing.md` text still matches what the extension does.
 
 ## 7. Report
 
