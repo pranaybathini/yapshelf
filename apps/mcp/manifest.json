@@ -1,0 +1,126 @@
+{
+  "manifest_version": "0.3",
+  "name": "yapshelf",
+  "display_name": "YapShelf",
+  "version": "0.1.0",
+  "description": "Search, read and arrange your saved AI chats, notes, decisions and projects. Everything stays on this computer.",
+  "long_description": "YapShelf keeps your chats with ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and Copilot in a library on your own computer. This connector lets your AI app search that library, read chats and notes and pick up a project where you left it.\n\nIt reads the backup folder that you choose in YapShelf. It opens no network port and sends nothing anywhere itself; what it returns goes to the AI app you ask. What the app writes down waits in YapShelf until you approve it. Links, tags, projects and diagrams it makes for you are listed there, each with an Undo. Choose read-only and it can do neither.",
+  "author": {
+    "name": "YapShelf"
+  },
+  "license": "GPL-3.0-or-later",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.mjs",
+        "--library",
+        "${user_config.library}"
+      ],
+      "env": {
+        "YAPSHELF_READ_ONLY": "${user_config.read_only}"
+      }
+    }
+  },
+  "user_config": {
+    "library": {
+      "type": "directory",
+      "title": "Your YapShelf backup folder",
+      "description": "The folder you chose in YapShelf. It has the file yapshelf-library.json in it.",
+      "required": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read only",
+      "description": "The app can search and read and can neither save nor arrange anything.",
+      "default": false
+    }
+  },
+  "tools": [
+    {
+      "name": "library_overview",
+      "description": "What is in your library: chats per app and month, projects, topics, common words"
+    },
+    {
+      "name": "list_conversations",
+      "description": "Chats of a period, a project, a topic, an app or a tag"
+    },
+    {
+      "name": "search_conversations",
+      "description": "Search every message"
+    },
+    {
+      "name": "get_conversation",
+      "description": "Read a chat"
+    },
+    {
+      "name": "search_knowledge",
+      "description": "Search decisions, notes, tasks and other knowledge"
+    },
+    {
+      "name": "get_knowledge",
+      "description": "Read a note, a decision or the words in a diagram"
+    },
+    {
+      "name": "get_connections",
+      "description": "What a chat, note, decision, diagram or project is connected to and why"
+    },
+    {
+      "name": "get_project",
+      "description": "A project with its memory, decisions and open questions"
+    },
+    {
+      "name": "get_project_context",
+      "description": "A brief to pick up work on a project"
+    },
+    {
+      "name": "get_project_decisions",
+      "description": "Decisions in force and what they replaced"
+    },
+    {
+      "name": "save_knowledge",
+      "description": "Suggest a decision, task or other item. It waits for your review"
+    },
+    {
+      "name": "create_note",
+      "description": "Suggest a note. It waits for your review"
+    },
+    {
+      "name": "create_project",
+      "description": "Create a project"
+    },
+    {
+      "name": "link_items",
+      "description": "Link two chats or a note with a chat, a note or a diagram"
+    },
+    {
+      "name": "organize_chats",
+      "description": "Tag, group, star or file chats in a project, up to 100 at once"
+    },
+    {
+      "name": "create_diagram",
+      "description": "Draw a diagram from boxes and arrows"
+    },
+    {
+      "name": "save_prompt",
+      "description": "Add a prompt to your prompt library"
+    },
+    {
+      "name": "update_knowledge",
+      "description": "Change an item that an AI app suggested"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20"
+    }
+  }
+}

@@ -17,7 +17,7 @@ Usage:
 
 Options:
   --library <folder>      The folder YapShelf syncs your library to
-                          (YapShelf → Settings → Folder sync for AI apps (MCP)). Or set YAPSHELF_LIBRARY.
+                          (YapShelf → Settings → Backup folder). Or set YAPSHELF_LIBRARY.
   --read-only             Only read; the save tools are not offered.
   --max-library-mb <n>    Refuse library files larger than this (default ${DEFAULT_MAX_LIBRARY_BYTES / (1024 * 1024)}).
   -h, --help              Show this help.

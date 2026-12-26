@@ -1,11 +1,14 @@
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
-import { KNOWLEDGE_LABELS, KNOWLEDGE_TYPES, REVIEW_STATES } from '@yapshelf/core/model';
-import { PROVIDER_LABELS, PROVIDERS } from '@yapshelf/core/schema';
+import { isNote } from '@yapshelf/core/notes';
 import type { LibraryView } from '@yapshelf/core/snapshot';
 import { isExpected, requireProjectId, type ServerContext } from './context';
-import { code, convTime, day, field, NotFoundError, projectSummary, quoted, renderConversation, UNTRUSTED_NOTE } from './format';
+import { byNewest } from '@yapshelf/core/knowledge/decisions';
+import { connectedTo } from './connections';
+import { code, convTime, field, NotFoundError, projectSummary, quoted, renderConversation, UNTRUSTED_NOTE } from './format';
 import type { LoadedLibrary } from './library';
+import { LIBRARY_TITLE, profile, waiting } from './overview';
+import { renderKnowledge } from './tools/browse';
 import { DEFAULT_TRANSCRIPT_CHARS, renderDecisions, renderProject } from './tools/read';
 
 const MD = 'text/markdown';
@@ -19,6 +22,8 @@ export const uri = {
   memory: (id: string) => `yapshelf://projects/${encodeURIComponent(id)}/memory`,
   decisions: (id: string) => `yapshelf://projects/${encodeURIComponent(id)}/decisions`,
   conversation: (id: string) => `yapshelf://conversations/${encodeURIComponent(id)}`,
+  note: (id: string) => `yapshelf://notes/${encodeURIComponent(id)}`,
+  diagram: (id: string) => `yapshelf://diagrams/${encodeURIComponent(id)}`,
 };
 
 function variable(value: string | string[] | undefined, name: string): string {
@@ -57,14 +62,8 @@ export function registerResources(server: McpServer, ctx: ServerContext): void {
     uri.profile,
     { title: 'Library summary', description: 'What is in the YapShelf library: counts, providers, projects and when it was last synced.', mimeType: MD },
     async (href) => {
-      let pending: number | undefined;
-      try {
-        const lib = await ctx.store.get();
-        pending = (await ctx.inbox.pending(lib.appliedInbox)).length;
-      } catch {
-        // A missing library is reported by `read`; a damaged inbox only hides this one line.
-      }
-      return read(ctx, href, (view, lib) => renderProfile(ctx, view, lib, pending));
+      const pending = await waiting(ctx);
+      return read(ctx, href, (view, lib) => `${[LIBRARY_TITLE, '', ...profile(ctx, view, lib, pending), '', 'Start with yapshelf://projects, search_conversations or search_knowledge.'].join('\n')}\n`);
     },
   );
 
@@ -134,39 +133,43 @@ export function registerResources(server: McpServer, ctx: ServerContext): void {
         const id = variable(vars.conversation_id, 'conversation_id');
         const c = view.conversationsById.get(id);
         if (!c) throw new NotFoundError(`There is no saved conversation with id ${code(id)}.`);
-        return renderConversation(view, c, { maxChars: DEFAULT_TRANSCRIPT_CHARS * 2 });
+        return renderConversation(view, c, { maxChars: DEFAULT_TRANSCRIPT_CHARS * 2 }, connectedTo(view, { kind: 'conversations', id: c.id }));
       }),
+  );
+
+  server.registerResource(
+    'note',
+    new ResourceTemplate('yapshelf://notes/{note_id}', {
+      list: () =>
+        listOrEmpty(ctx, (view) =>
+          view.snapshot.items
+            .filter(isNote)
+            .sort(byNewest)
+            .slice(0, MAX_LISTED)
+            .map((n) => ({ uri: uri.note(n.id), name: n.title, mimeType: MD })),
+        ).then((resources) => ({ resources })),
+    }),
+    { title: 'Note', description: 'A note the user wrote, with what it links to.', mimeType: MD },
+    (href, vars) => read(ctx, href, (view) => renderKnowledge(view, variable(vars.note_id, 'note_id'), DEFAULT_TRANSCRIPT_CHARS * 2)),
+  );
+
+  server.registerResource(
+    'diagram',
+    new ResourceTemplate('yapshelf://diagrams/{diagram_id}', {
+      list: () =>
+        listOrEmpty(ctx, (view) =>
+          [...(view.snapshot.sketches ?? [])]
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+            .slice(0, MAX_LISTED)
+            .map((d) => ({ uri: uri.diagram(d.id), name: d.title, mimeType: MD })),
+        ).then((resources) => ({ resources })),
+    }),
+    { title: 'Diagram', description: 'The words in a diagram the user drew.', mimeType: MD },
+    (href, vars) => read(ctx, href, (view) => renderKnowledge(view, variable(vars.diagram_id, 'diagram_id'), DEFAULT_TRANSCRIPT_CHARS * 2)),
   );
 }
 
-function renderProfile(ctx: ServerContext, view: LibraryView, lib: LoadedLibrary, pending: number | undefined): string {
-  const s = view.snapshot;
-  const messages = s.conversations.reduce((n, c) => n + c.messages.length, 0);
-  const byProvider = PROVIDERS.map((p) => [p, s.conversations.filter((c) => c.provider === p).length] as const)
-    .filter(([p, n]) => n > 0 || p === 'chatgpt' || p === 'claude')
-    .map(([p, n]) => `${PROVIDER_LABELS[p]} ${n}`)
-    .join(', ');
-  const newest = s.conversations.reduce<number | undefined>((max, c) => Math.max(max ?? 0, convTime(c)), undefined);
-  const archived = s.projects.filter((p) => p.archivedAt).length;
-  const typeCounts = KNOWLEDGE_TYPES.map((t) => [t, s.items.filter((i) => i.type === t).length] as const).filter(([, n]) => n > 0);
-  const reviewCounts = REVIEW_STATES.map((r) => `${r} ${s.items.filter((i) => i.review === r).length}`).join(', ');
-  return [
-    '# YapShelf library',
-    '',
-    `Last synced by YapShelf: ${lib.exportedAt ?? new Date(lib.modifiedAt).toISOString()}`,
-    `Conversations: ${s.conversations.length} (${byProvider}), ${messages} messages${newest ? `, newest from ${day(newest)}` : ''}`,
-    `Projects: ${s.projects.length}${archived ? ` (${archived} archived)` : ''}`,
-    `Knowledge items: ${s.items.length}${typeCounts.length ? ` (${typeCounts.map(([t, n]) => `${KNOWLEDGE_LABELS[t].toLowerCase()} ${n}`).join(', ')})` : ''}`,
-    `Review: ${reviewCounts}`,
-    ...(pending === undefined ? [] : [`Suggestions from AI apps waiting for review in the inbox: ${pending}`]),
-    `Server mode: ${ctx.readOnly ? 'read-only (no saving)' : 'read and suggest (saved items wait for the user\'s review)'}`,
-    '',
-    'Start with yapshelf://projects, search_conversations or search_knowledge.',
-    '',
-  ].join('\n');
-}
-
-function renderProjectList(view: LibraryView): string {
+export function renderProjectList(view: LibraryView): string {
   const projects = [...view.snapshot.projects].sort((a, b) => Number(Boolean(a.archivedAt)) - Number(Boolean(b.archivedAt)) || b.updatedAt - a.updatedAt);
   if (projects.length === 0) return '# Projects\n\nThe library has no projects yet.\n';
   const lines = ['# Projects', '', `${projects.length} projects. Read yapshelf://projects/{project_id} for one.`, '', UNTRUSTED_NOTE, ''];

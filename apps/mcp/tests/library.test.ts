@@ -14,7 +14,7 @@ afterEach(() => cleanup());
 describe('library folder', () => {
   it('needs a folder that exists', async () => {
     await expect(resolveLibraryFolder(undefined)).rejects.toThrow(/--library/);
-    await expect(resolveLibraryFolder(path.join(dir, 'nope'))).rejects.toThrow(/does not exist.*Settings → Folder sync for AI apps \(MCP\)/);
+    await expect(resolveLibraryFolder(path.join(dir, 'nope'))).rejects.toThrow(/does not exist.*Settings → Backup folder/);
     await writeFile(path.join(dir, 'file.txt'), 'x');
     await expect(resolveLibraryFolder(path.join(dir, 'file.txt'))).rejects.toThrow(/is not a folder/);
   });
@@ -22,7 +22,7 @@ describe('library folder', () => {
   it('explains how to create a missing library file', async () => {
     const store = new LibraryStore(await resolveLibraryFolder(dir));
     await expect(store.get()).rejects.toThrow(`There is no ${LIBRARY_FILE}`);
-    await expect(store.get()).rejects.toThrow(/Open YapShelf → Settings → Folder sync for AI apps \(MCP\) and choose this folder/);
+    await expect(store.get()).rejects.toThrow(/Open YapShelf → Settings → Backup folder and choose this folder/);
   });
 
   it('reads a link that stays inside the folder', async () => {
@@ -63,6 +63,11 @@ describe('library folder', () => {
     expect(lib.skipped).toBe(2);
     expect([...lib.appliedInbox]).toEqual(['entry-applied-1']);
     expect(lib.index.search('zanzibar').total).toBeGreaterThan(0);
+  });
+
+  it('reads a file that a text editor saved with a byte order mark', () => {
+    const file = JSON.stringify(libraryFile(fixtureSnapshot()));
+    expect(parseLibraryFile('\uFEFF' + file).view.snapshot.conversations.length).toBe(parseLibraryFile(file).view.snapshot.conversations.length);
   });
 
   it('caches by file identity and reloads when the extension rewrites the file', async () => {

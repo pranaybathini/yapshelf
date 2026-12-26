@@ -5,7 +5,7 @@ import { INBOX_FILE, LIBRARY_FILE } from '@yapshelf/core/inbox';
 /** The audit log of MCP writes, next to the inbox. It holds times, tool names and ids, never content. */
 export const AUDIT_FILE = 'yapshelf-mcp-audit.log';
 
-export const SETUP_HINT = 'Open YapShelf → Settings → Folder sync for AI apps (MCP) and choose this folder.';
+export const SETUP_HINT = 'Open YapShelf → Settings → Backup folder and choose this folder.';
 
 /** A problem the user can fix (wrong folder, missing file). Its message is safe to show as is. */
 export class FolderError extends Error {
@@ -75,7 +75,7 @@ export async function checkLibraryFile(folder: LibraryFolder): Promise<string> {
       throw new FolderError(`${LIBRARY_FILE} in ${folder.dir} is a broken link. ${SETUP_HINT}`);
     }
     if (!isInside(folder.dir, target)) {
-      throw new FolderError(`${LIBRARY_FILE} is a link to a file outside ${folder.dir}, so it was not read.`);
+      throw new FolderError(`${LIBRARY_FILE} is a link to a file outside ${folder.dir} so it was not read.`);
     }
   }
   const real = await stat(target);
@@ -90,8 +90,8 @@ export async function checkLibraryFile(folder: LibraryFolder): Promise<string> {
 export async function assertWritableTarget(filePath: string): Promise<void> {
   try {
     const info = await lstat(filePath);
-    if (info.isSymbolicLink()) throw new FolderError(`${path.basename(filePath)} is a link, so the server will not write to it.`);
-    if (!info.isFile()) throw new FolderError(`${path.basename(filePath)} is not a file, so the server will not write to it.`);
+    if (info.isSymbolicLink()) throw new FolderError(`${path.basename(filePath)} is a link so the server will not write to it.`);
+    if (!info.isFile()) throw new FolderError(`${path.basename(filePath)} is not a file so the server will not write to it.`);
   } catch (error) {
     if (error instanceof FolderError) throw error;
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;

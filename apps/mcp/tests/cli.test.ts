@@ -64,7 +64,7 @@ describe('built CLI over stdio', () => {
     try {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['search_conversations', 'save_knowledge', 'get_project_context']));
-      expect(tools).toHaveLength(10);
+      expect(tools).toHaveLength(18);
       const res = (await client.callTool({ name: 'search_conversations', arguments: { query: 'zanzibar' } })) as CallToolResult;
       expect(res.content[0]).toMatchObject({ type: 'text' });
       expect(JSON.stringify(res.content)).toContain(EVENT_CONV);
@@ -77,7 +77,7 @@ describe('built CLI over stdio', () => {
   it('offers only read tools with --read-only', async () => {
     const { client } = await connectCli(['--library', dir, '--read-only']);
     try {
-      expect((await client.listTools()).tools).toHaveLength(6);
+      expect((await client.listTools()).tools).toHaveLength(10);
     } finally {
       await client.close();
     }
@@ -90,6 +90,6 @@ describe('built CLI over stdio', () => {
     } catch (error) {
       message = String((error as { stderr: Buffer }).stderr);
     }
-    expect(message).toMatch(/does not exist\. Open YapShelf → Settings → Folder sync for AI apps \(MCP\)/);
+    expect(message).toMatch(/does not exist\. Open YapShelf → Settings → Backup folder/);
   });
 });

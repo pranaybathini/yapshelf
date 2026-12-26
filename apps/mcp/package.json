@@ -2,7 +2,7 @@
   "name": "@yapshelf/mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "YapShelf MCP server: lets local AI apps search your saved AI conversations, projects and knowledge, and suggest new items for you to review.",
+  "description": "YapShelf MCP server: lets local AI apps search your saved AI conversations, projects and knowledge and suggest new items for you to review.",
   "type": "module",
   "bin": {
     "yapshelf-mcp": "./dist/index.js"
@@ -15,7 +15,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "rolldown -c rolldown.config.ts",
+    "build": "rolldown -c rolldown.config.ts && node -e \"require('node:fs').copyFileSync('../../LICENSE','dist/LICENSE')\"",
+    "connector": "node scripts/connector.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -87,7 +87,8 @@ function mb(bytes: number): number {
 export function parseLibraryFile(text: string, modifiedAt = Date.now(), bytes = text.length): LoadedLibrary {
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    // Some editors put a byte order mark in front, which JSON.parse refuses.
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     // The extension writes through a temporary file and a rename, so a half-written file is unlikely;
     // a hand-edited or damaged one is not.

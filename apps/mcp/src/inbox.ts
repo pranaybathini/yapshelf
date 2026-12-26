@@ -134,7 +134,7 @@ export class InboxWriter {
     await assertWritableTarget(this.folder.inboxPath);
     try {
       const info = await stat(this.folder.inboxPath);
-      if (info.size > MAX_INBOX_BYTES * 2) throw new InboxError(`${INBOX_FILE} is unexpectedly large, so the server will not touch it. Move it out of the folder and try again.`);
+      if (info.size > MAX_INBOX_BYTES * 2) throw new InboxError(`${INBOX_FILE} is unexpectedly large so the server will not touch it. Move it out of the folder and try again.`);
       fp = { mtimeMs: info.mtimeMs, size: info.size, ino: info.ino };
       text = await readFile(this.folder.inboxPath, 'utf8');
     } catch (error) {
@@ -193,7 +193,7 @@ async function unchanged(file: string, before: Fingerprint | undefined): Promise
 
 function corrupt(): InboxError {
   return new InboxError(
-    `${INBOX_FILE} is damaged or not in a format this server understands, so nothing was saved and the file was left as it is. ` +
+    `${INBOX_FILE} is damaged or not in a format this server understands so nothing was saved and the file was left as it is. ` +
       'Ask the user to open YapShelf (which applies what it can), then move the file out of the folder.',
   );
 }

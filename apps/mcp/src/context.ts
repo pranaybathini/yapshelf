@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ModelValidationError, normalizeText, type Project } from '@yapshelf/core/model';
 import type { LibraryView } from '@yapshelf/core/snapshot';
 import type { AuditLog } from './audit';
-import { code, field, NotFoundError } from './format';
+import { code, field, InvalidDateError, NotFoundError } from './format';
 import type { InboxWriter } from './inbox';
 import type { LibraryStore } from './library';
 import { FolderError } from './paths';
@@ -29,7 +29,7 @@ export function errorResult(text: string): CallToolResult {
 
 /** Errors whose message is written for the user or the model and is safe to return as is. */
 export function isExpected(error: unknown): error is Error {
-  return error instanceof FolderError || error instanceof NotFoundError || error instanceof ModelValidationError;
+  return error instanceof FolderError || error instanceof NotFoundError || error instanceof InvalidDateError || error instanceof ModelValidationError;
 }
 
 /** Runs a tool handler and turns failures into a readable tool error instead of a protocol error. */
@@ -64,11 +64,15 @@ export function findProject(view: LibraryView, idOrName: string): Project {
   throw new NotFoundError(`No project matches ${code(key)}. Read yapshelf://projects to see the projects and their ids.`);
 }
 
+/** For resource addresses, which carry an id. Tools take a name as well: see `findProject`. */
 export function requireProjectId(view: LibraryView, id: string): Project {
   const p = view.projectsById.get(id);
   if (!p) throw new NotFoundError(`There is no project with id ${code(id)}. Read yapshelf://projects (or call get_project with its name) to find it.`);
   return p;
 }
+
+/** Says that the hits below are close rather than exact, so an assistant does not take them for the answer. */
+export const PARTIAL_NOTE = 'No message has all of these words. These have at least half of them, closest first.';
 
 export function paging(total: number, offset: number, shown: number): string {
   if (total === 0) return 'No matches.';

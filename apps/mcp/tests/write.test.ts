@@ -56,6 +56,15 @@ describe('save_knowledge', () => {
     });
   });
 
+  it('files under a project given by name, and says which one', async () => {
+    const name = fixtureSnapshot().projects.find((p) => p.id === EVENT_PROJECT)!.name;
+    const r = await call(s.client, 'create_note', { content: 'Filed by name', projectId: name.toLowerCase() });
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain(`in project “${name}”`);
+    expect((await inbox())[0]).toMatchObject({ item: { projectId: EVENT_PROJECT } });
+    expect(await call(s.client, 'create_note', { content: 'Nowhere', projectId: 'Nowhere' })).toMatchObject({ isError: true });
+  });
+
   it('reports a second identical save as already saved, against the inbox and the library', async () => {
     await call(s.client, 'create_note', { content: 'Remember to rotate keys.' });
     const again = await call(s.client, 'create_note', { content: '  Remember to rotate keys.  ' });
@@ -69,7 +78,7 @@ describe('save_knowledge', () => {
 
   it('validates references and quotes against the library', async () => {
     const bad = [
-      [{ type: 'note', content: 'x', projectId: 'proj-missing-01' }, /no project with id/],
+      [{ type: 'note', content: 'x', projectId: 'proj-missing-01' }, /No project matches/],
       [{ type: 'note', content: 'x', conversationId: 'claude:missing' }, /no saved conversation/],
       [{ type: 'note', content: 'x', messageId: 'evt-0001-m1' }, /needs conversationId/],
       [{ type: 'note', content: 'x', conversationId: EVENT_CONV, messageId: 'nope' }, /no message/],
@@ -96,7 +105,7 @@ describe('save_knowledge', () => {
 
 describe('create_project', () => {
   it('queues a project and dedupes by name', async () => {
-    expect((await call(s.client, 'create_project', { name: 'Billing v2', description: 'Rewrite' })).text).toMatch(/^Saved for review: project “Billing v2”/);
+    expect((await call(s.client, 'create_project', { name: 'Billing v2', description: 'Rewrite' })).text).toMatch(/^Saved: project “Billing v2” will be created the next time YapShelf syncs/);
     expect((await call(s.client, 'create_project', { name: 'billing V2' })).text).toMatch(/already waiting/);
     expect((await call(s.client, 'create_project', { name: 'EVENT STORE' })).text).toMatch(/already exists: Event store \(`proj-event-0001`\)/);
     expect(await inbox()).toMatchObject([{ op: 'create_project', project: { name: 'Billing v2', description: 'Rewrite' } }]);
@@ -125,6 +134,12 @@ describe('update_knowledge', () => {
 });
 
 describe('audit log', () => {
+  it('leaves out a project name that matches nothing, since it is not an id', async () => {
+    expect(await call(s.client, 'create_note', { content: 'x', projectId: 'SECRET PLAN' })).toMatchObject({ isError: true });
+    expect(await auditLines()).toMatchObject([{ tool: 'create_note', outcome: 'refused' }]);
+    expect(await readFile(path.join(dir, AUDIT_FILE), 'utf8')).not.toContain('SECRET');
+  });
+
   it('records every write with ids and outcome, never content', async () => {
     await call(s.client, 'save_knowledge', { type: 'idea', content: 'SECRET IDEA TEXT', projectId: EVENT_PROJECT });
     await call(s.client, 'save_knowledge', { type: 'idea', content: 'SECRET IDEA TEXT', projectId: EVENT_PROJECT });

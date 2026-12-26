@@ -14,12 +14,12 @@ import {
 } from '@yapshelf/core/model';
 import { z } from 'zod';
 import type { AuditRecord } from '../audit';
-import { guarded, requireProjectId, textResult, type ServerContext } from '../context';
+import { findProject, guarded, textResult, type ServerContext } from '../context';
 import { code, field, NotFoundError } from '../format';
 import type { LoadedLibrary } from '../library';
 
 const REVIEW_SENTENCE =
-  'Nothing is written to the library directly: the server leaves an entry in the YapShelf inbox, and the user reviews it in YapShelf, where it appears as a suggestion.';
+  'Nothing is written to the library directly: the server leaves an entry in the YapShelf inbox and the user reviews it in YapShelf, where it appears as a suggestion.';
 
 const tags = z
   .array(z.string().trim().min(1).max(LIMITS_V2.tagLength))
@@ -28,11 +28,11 @@ const tags = z
   .describe('Short labels.');
 
 /** Entry ids follow core's id rule (8–64 of [A-Za-z0-9_-]). */
-function entryId(): string {
+export function entryId(): string {
   return `mcp-${randomUUID()}`;
 }
 
-function clientField(ctx: ServerContext): string | undefined {
+export function clientField(ctx: ServerContext): string | undefined {
   const name = ctx.clientName()?.replace(/[^\p{L}\p{N} ._()-]/gu, '').trim();
   return name ? name.slice(0, 80) : undefined;
 }
@@ -44,7 +44,7 @@ function readable(error: z.ZodError): string {
   return `The input is not valid${at ? ` (${at}: ${first.message})` : ` (${first.message})`}.`;
 }
 
-function parseEntry(raw: unknown): InboxEntry {
+export function parseEntry(raw: unknown): InboxEntry {
   const r = inboxEntrySchema.safeParse(raw);
   if (!r.success) throw new ModelValidationError(readable(r.error));
   return r.data;
@@ -83,10 +83,14 @@ interface SaveInput {
 export function registerWriteTools(server: McpServer, ctx: ServerContext): void {
   const audit = (record: Omit<AuditRecord, 'client'>): Promise<void> => ctx.audit.record({ ...record, client: clientField(ctx) });
 
-  async function saveItem(tool: string, input: SaveInput): Promise<CallToolResult> {
+  async function saveItem(tool: string, asked: SaveInput): Promise<CallToolResult> {
     const lib = await ctx.store.get();
-    const ids = { projectId: input.projectId, conversationId: input.conversationId, messageId: input.messageId };
+    // Filled in once the project is found: the log keeps ids, never what someone typed as a name.
+    const ids = { projectId: undefined as string | undefined, conversationId: asked.conversationId, messageId: asked.messageId };
     try {
+      const project = asked.projectId ? findProject(lib.view, asked.projectId) : undefined;
+      const input = { ...asked, projectId: project?.id };
+      ids.projectId = project?.id;
       const content = composeContent(lib, input);
       const entry = parseEntry({
         id: entryId(),
@@ -117,7 +121,7 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
       if (outcome.status === 'duplicate') {
         return textResult(`Already saved: the same ${KNOWLEDGE_LABELS[input.type].toLowerCase()} is already waiting for the user's review in the YapShelf inbox (entry ${code(outcome.id)}). Nothing new was saved.`);
       }
-      return textResult(queuedText(`${KNOWLEDGE_LABELS[input.type].toLowerCase()} “${field(entry.op === 'create_item' ? (entry.item.title ?? entry.item.content) : '', 120)}”`, outcome.id));
+      return textResult(queuedText(`${KNOWLEDGE_LABELS[input.type].toLowerCase()} “${field(entry.op === 'create_item' ? (entry.item.title ?? entry.item.content) : '', 120)}”${project ? ` in project “${field(project.name)}”` : ''}`, outcome.id));
     } catch (error) {
       await audit({ tool, outcome: 'refused', ...ids });
       throw error;
@@ -136,7 +140,7 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
         type: z.enum(KNOWLEDGE_TYPES).describe('What kind of knowledge this is.'),
         title: z.string().trim().min(1).max(LIMITS_V2.itemTitleLength).optional().describe('A short title. Derived from the content when left out.'),
         content: z.string().trim().min(1).max(LIMITS_V2.itemContentLength).describe('The item itself, in Markdown. State it so it makes sense on its own.'),
-        projectId: z.string().min(8).max(64).optional().describe('Project id to file it under.'),
+        projectId: z.string().trim().min(1).max(200).optional().describe('Project to file it under: its id or name.'),
         conversationId: z.string().min(3).max(260).optional().describe('Saved conversation it came from.'),
         messageId: z.string().min(1).max(200).optional().describe('Message it came from (needs conversationId).'),
         quote: z.string().trim().min(1).max(4_000).optional().describe('Exact passage from that message (or conversation) to cite.'),
@@ -153,9 +157,9 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
       title: 'Save a note for review',
       description: `Suggests a note for the user's YapShelf library (a shortcut for save_knowledge with type "note"). ${REVIEW_SENTENCE}`,
       inputSchema: {
-        content: z.string().trim().min(1).max(LIMITS_V2.itemContentLength).describe('The note, in Markdown.'),
+        content: z.string().trim().min(1).max(LIMITS_V2.itemContentLength).describe('The note, in Markdown. To point at something in the library, write a link with its id, such as [Name](yapshelf://conversations/ID), yapshelf://notes/ID or yapshelf://diagrams/ID.'),
         title: z.string().trim().min(1).max(LIMITS_V2.itemTitleLength).optional().describe('A short title. Derived from the note when left out.'),
-        projectId: z.string().min(8).max(64).optional().describe('Project id to file it under.'),
+        projectId: z.string().trim().min(1).max(200).optional().describe('Project to file it under: its id or name.'),
         conversationId: z.string().min(3).max(260).optional().describe('Saved conversation it relates to.'),
         tags,
       },
@@ -167,15 +171,16 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
   server.registerTool(
     'create_project',
     {
-      title: 'Suggest a new project',
+      title: 'Create a new project',
       description:
-        'Suggests a new project in YapShelf. A project with the same name (ignoring case) that exists or is already waiting is reported instead of ' +
-        `creating a second one. The new project gets an id only after YapShelf applies it, so it cannot be used as projectId until then. ${REVIEW_SENTENCE}`,
+        'Creates an empty project in YapShelf. A project with the same name (ignoring case) that exists or is already waiting is reported instead of ' +
+        `creating a second one. The new project gets an id only after YapShelf applies it so it cannot be used as projectId until then but organize_chats takes its name right away. ` +
+        'YapShelf creates it the next time it syncs this folder, without asking the user. What you save in it still waits for their review.',
       inputSchema: {
         name: z.string().trim().min(1).max(LIMITS_V2.nameLength).describe('Project name.'),
         description: z.string().trim().max(LIMITS_V2.descriptionLength).optional().describe('What the project is about.'),
       },
-      annotations: { ...WRITE_ANNOTATIONS, title: 'Suggest a new project' },
+      annotations: { ...WRITE_ANNOTATIONS, title: 'Create a new project' },
     },
     (args) =>
       guarded(ctx, 'create_project', async () => {
@@ -197,9 +202,9 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
           const outcome = await ctx.inbox.append(lib.appliedInbox, entry, (e) => e.op === 'create_project' && normalizeText(e.project.name) === wanted);
           await audit({ tool: 'create_project', outcome: outcome.status, entryId: outcome.id });
           if (outcome.status === 'duplicate') {
-            return textResult(`Already saved: a project with that name is already waiting for the user's review (entry ${code(outcome.id)}). Nothing new was saved.`);
+            return textResult(`Already saved: a project with that name is already waiting in the YapShelf inbox (entry ${code(outcome.id)}) and will be created at the next sync. Nothing new was saved.`);
           }
-          return textResult(queuedText(`project “${field(args.name)}”`, outcome.id));
+          return textResult(`Saved: project “${field(args.name)}” will be created the next time YapShelf syncs this folder (inbox entry ${code(outcome.id)}). Tell the user it will appear in their project list.`);
         } catch (error) {
           await audit({ tool: 'create_project', outcome: 'refused' });
           throw error;
@@ -214,7 +219,7 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
       description:
         'Changes a knowledge item that an AI app saved through this server (origin "mcp"). Items the user wrote, highlighted or extracted can never be ' +
         'changed. Once the user has approved an item, only its status (open/done) can be changed; to correct an approved item, save a new one instead. ' +
-        'The change is applied the next time YapShelf syncs this folder, and the user sees it in YapShelf.',
+        'The change is applied the next time YapShelf syncs this folder and the user sees it in YapShelf.',
       inputSchema: {
         itemId: z.string().min(8).max(64).describe('Id of the item (from search_knowledge).'),
         title: z.string().trim().min(1).max(LIMITS_V2.itemTitleLength).optional(),
@@ -236,8 +241,8 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
         try {
           const item = lib.view.itemsById.get(args.itemId);
           if (!item) throw new NotFoundError(`There is no item ${code(args.itemId)} in the library. Items saved recently get an id only after YapShelf applies them.`);
-          if (item.origin !== 'mcp') throw new ModelValidationError('That item was not saved through MCP, so it cannot be changed here. Save a new item instead.');
-          if (item.review === 'rejected') throw new ModelValidationError('The user rejected that item, so it cannot be changed. Save a new item if it is still useful.');
+          if (item.origin !== 'mcp') throw new ModelValidationError('That item was not saved through MCP so it cannot be changed here. Save a new item instead.');
+          if (item.review === 'rejected') throw new ModelValidationError('The user rejected that item so it cannot be changed. Save a new item if it is still useful.');
           const patch = {
             ...(args.title !== undefined && args.title !== item.title ? { title: args.title } : {}),
             ...(args.content !== undefined && args.content !== item.content ? { content: args.content } : {}),
@@ -249,7 +254,7 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
             return textResult('Nothing to change: the item already says that.');
           }
           if (item.review === 'approved' && Object.keys(patch).some((k) => k !== 'status')) {
-            throw new ModelValidationError('The user has approved that item, so only its status can be changed. Save a new item with the correction instead.');
+            throw new ModelValidationError('The user has approved that item so only its status can be changed. Save a new item with the correction instead.');
           }
           const entry = parseEntry({ id: entryId(), at: ctx.now(), op: 'update_item', client: clientField(ctx), itemId: item.id, patch });
           const key = entry.op === 'update_item' ? JSON.stringify(entry.patch) : '';
@@ -281,7 +286,6 @@ export function registerWriteTools(server: McpServer, ctx: ServerContext): void 
  */
 function composeContent(lib: LoadedLibrary, input: SaveInput): string {
   const { view } = lib;
-  if (input.projectId) requireProjectId(view, input.projectId);
   const conversation = input.conversationId ? view.conversationsById.get(input.conversationId) : undefined;
   if (input.conversationId && !conversation) {
     throw new NotFoundError(`There is no saved conversation ${code(input.conversationId)}. Find one with search_conversations.`);
@@ -292,7 +296,7 @@ function composeContent(lib: LoadedLibrary, input: SaveInput): string {
   if (input.quote) {
     const haystack = message ? [message.content] : conversation ? conversation.messages.map((m) => m.content) : [];
     if (haystack.length > 0 && !haystack.some((t) => normalizeText(t).includes(normalizeText(input.quote!)))) {
-      throw new ModelValidationError(`The quote does not appear in that ${message ? 'message' : 'conversation'}. Copy the passage exactly, or leave quote out.`);
+      throw new ModelValidationError(`The quote does not appear in that ${message ? 'message' : 'conversation'}. Copy the passage exactly or leave quote out.`);
     }
   }
   const parts = [input.content.trim()];
