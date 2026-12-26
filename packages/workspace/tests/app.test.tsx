@@ -181,6 +181,26 @@ describe('knowledge review', () => {
   });
 });
 
+describe('where an item came from', () => {
+  it('says You for what a person wrote and names the maker of the rest', async () => {
+    const repo = newRepo();
+    const mine = await repo.createItem({ type: 'decision', title: 'Fly with TAP', content: 'Fly with TAP', origin: 'user' });
+    const { unmount } = await renderApp(makeBackend(repo), `#/knowledge/${mine.item.id}`);
+    expect((await screen.findByText('Made by')).nextElementSibling?.textContent).toBe('You');
+    unmount();
+
+    const found = await repo.createItem({
+      type: 'idea',
+      title: 'Try Redis',
+      content: 'Try Redis',
+      origin: 'extractor',
+      extractor: { kind: 'rules', name: 'rules', version: '3' },
+    });
+    await renderApp(makeBackend(repo), `#/knowledge/${found.item.id}`);
+    expect((await screen.findByText('Made by')).nextElementSibling?.textContent).toBe('rules 3 (rules)');
+  });
+});
+
 describe('project pages', () => {
   async function projectWithDecision() {
     const repo = newRepo();

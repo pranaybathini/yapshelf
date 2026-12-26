@@ -120,8 +120,7 @@ export function ItemDetail({ id, onDeleted }: { id: string; onDeleted?: () => vo
             <div>
               <dt>Made by</dt>
               <dd>
-                {item.extractor.name} {item.extractor.version}
-                {item.extractor.kind !== 'manual' ? ` (${item.extractor.kind})` : ''}
+                {item.extractor.kind === 'manual' ? 'You' : `${item.extractor.name} ${item.extractor.version} (${item.extractor.kind})`}
                 {item.extractor.model ? `, ${item.extractor.provider ? `${item.extractor.provider} ` : ''}${item.extractor.model}` : ''}
               </dd>
             </div>

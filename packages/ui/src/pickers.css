@@ -5,6 +5,11 @@
   select.ys-select__control:not([multiple], [size])::picker(select) {
     appearance: base-select;
   }
+  /* The words of a choice are a box of their own here, so they are cut off at the arrow and not under it. */
+  select.ys-select__control:not([multiple], [size]) {
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
   .ys-select__control::picker-icon {
     display: none;
   }

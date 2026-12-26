@@ -50,7 +50,7 @@ export function AskLibrary({ query, provider, project }: { query: string; provid
     setText('');
   };
   return (
-    <div className="ys-stack">
+    <div className="ys-stack ys-ask">
       <p className="ys-small ys-muted">
         Searches messages and approved knowledge by meaning, using your provider and project filters. Follow-ups include the previous
         question. Closing clears this session.
