@@ -11,6 +11,7 @@ into a memory you can work from.
 
 ### Added
 
+- YapShelf is in the Chrome Web Store. The website and the README send you there to add it.
 - Saving, automatic saving, highlights and the `/` menu work on the Copilot pages you get when you are signed in
   (`copilot.com/chat/conversation/…`), with the pictures Copilot makes.
 - Links to support, GitHub and the blog in the popup, at the bottom of the sidebar and in Settings.
@@ -176,7 +177,7 @@ into a memory you can work from.
 
 ### Not included yet
 
-- Cloud sync, an HTTP transport for MCP, a Chrome Web Store listing and Firefox. See
+- Cloud sync, an HTTP transport for MCP and Firefox. See
   [docs/roadmap.md](docs/roadmap.md).
 
 ## Before the rename — Threadkeep (never published)

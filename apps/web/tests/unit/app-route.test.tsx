@@ -55,7 +55,7 @@ describe('AppRoute', () => {
     await until(() => container.textContent?.includes('Start your shelf') ?? false, 'the welcome screen');
     expect(container.textContent).toContain('Open an export or backup');
     expect(container.textContent).toContain('Try with demo data');
-    expect(container.querySelector('a[href="/install/"]')).not.toBeNull();
+    expect(container.querySelector('a[href^="https://chromewebstore.google.com/detail/"]')).not.toBeNull();
     expect(container.querySelectorAll('main')).toHaveLength(1);
 
     await act(async () => {

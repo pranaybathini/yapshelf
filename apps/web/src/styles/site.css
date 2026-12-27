@@ -359,6 +359,7 @@ main:focus {
 /* ------------------------------------------------------------------ header */
 
 .brand {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -431,6 +432,25 @@ main:focus {
   height: 44px;
   border-radius: 12px;
   color: var(--ys-text);
+}
+/* On a phone the store button needs the room. The footer has the link to GitHub as well. */
+@media (max-width: 480px) {
+  .site .site-header__actions a.icon-link {
+    display: none;
+  }
+  .site .site-header__actions a.button {
+    padding-inline: 10px;
+    font-size: 0.875rem;
+  }
+  .site-header__inner,
+  .site-header__actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 345px) {
+  .site-header .brand__name {
+    display: none;
+  }
 }
 .icon-link:hover {
   background: color-mix(in srgb, var(--ys-text) 7%, transparent);
@@ -909,6 +929,9 @@ main:focus {
   }
   .toc {
     position: static;
+  }
+  .toc li {
+    break-inside: avoid;
   }
   .toc ul {
     columns: 9.5rem 2;

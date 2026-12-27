@@ -1,3 +1,4 @@
+import { SITE } from '../site/config';
 import type { ReactNode } from 'react';
 import { DecisionHistory } from '../components/diagrams';
 import { LibraryFlow } from '../components/flows/LibraryFlow';
@@ -163,11 +164,13 @@ export default function Features() {
               <p>
                 Gemini, Grok, Perplexity, DeepSeek and Copilot only hand over the messages the page has loaded. Scroll up in a long chat before you save it there.
               </p>
-              <p>The extension is not in the Chrome Web Store yet. Until it is, you install it from source.</p>
+              <p>
+                The extension is free in the Chrome Web Store. The <a href="/install/">install guide</a> takes you from there to your first saved chat.
+              </p>
             </div>
           </div>
-          <a className="button button--primary button--large" href="/install/">
-            Install the extension
+          <a className="button button--primary button--large" href={SITE.chromeWebStoreUrl}>
+            Add to Chrome
           </a>
         </div>
       </section>

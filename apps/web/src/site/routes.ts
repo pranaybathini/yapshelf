@@ -93,7 +93,7 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/install/',
     title: 'Install',
     description:
-      'Install the YapShelf browser extension from source in Chrome or try the web workspace with sample chats. A Chrome Web Store listing is coming soon.',
+      'Add YapShelf to Chrome from the Chrome Web Store, save your first chat and connect your AI apps. You can also try it in the browser or build it from source.',
     section: 'site',
     prerender: 'full',
     load: () => import('../pages/Install'),

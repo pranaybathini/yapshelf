@@ -14,8 +14,8 @@ export const SITE = {
   url: 'https://yapshelf.pranaybathini.com',
   /** The repository. The install guide needs it to be public. */
   githubUrl: 'https://github.com/pranaybathini/yapshelf',
-  /** Not listed yet. When it is, put the listing's address here and the Install page links to it. */
-  chromeWebStoreUrl: undefined as string | undefined,
+  /** The listing in the Chrome Web Store, where every "Add to Chrome" button goes. */
+  chromeWebStoreUrl: 'https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk',
   version: '0.1.0',
 } as const;
 

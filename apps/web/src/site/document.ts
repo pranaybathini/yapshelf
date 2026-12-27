@@ -88,6 +88,7 @@ function structuredData(route: RouteMeta, origin: string): object | undefined {
       name: SITE.name,
       description: SITE.description,
       url: `${origin}/`,
+      installUrl: SITE.chromeWebStoreUrl,
       applicationCategory: 'BrowserApplication',
       operatingSystem: 'Chrome',
       softwareVersion: SITE.version,

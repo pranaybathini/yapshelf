@@ -31,8 +31,8 @@ export default function Home() {
               that belong together and lets any AI app you connect use them.
             </p>
             <div className="actions">
-              <a className="button button--primary button--large" href="/install/">
-                Install the extension
+              <a className="button button--primary button--large" href={SITE.chromeWebStoreUrl}>
+                Add to Chrome
               </a>
               <a className="button button--large" href="/app/">
                 Try the demo
@@ -194,8 +194,8 @@ export default function Home() {
           <h2>Start with the chats you already have</h2>
           <p>Add YapShelf to Chrome and save the chat you have open right now. It is free and there is no account to make.</p>
           <div className="actions">
-            <a className="button button--primary button--large" href="/install/">
-              Install the extension
+            <a className="button button--primary button--large" href={SITE.chromeWebStoreUrl}>
+              Add to Chrome
             </a>
             <a className="button button--large" href="/app/">
               Try the demo

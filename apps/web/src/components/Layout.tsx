@@ -55,8 +55,8 @@ export function SiteHeader() {
           <a className="button button--quiet site-header__try" href="/app/">
             Try it
           </a>
-          <a className="button button--primary" href="/install/">
-            Install
+          <a className="button button--primary" href={SITE.chromeWebStoreUrl}>
+            Add to Chrome
           </a>
           {/* A disclosure works before (and without) JavaScript. */}
           <details className="site-nav site-nav--narrow">
@@ -83,7 +83,8 @@ const FOOTER_GROUPS: { title: string; links: { href: string; label: string }[] }
     links: [
       { href: '/features/', label: 'Features' },
       { href: '/mcp/', label: 'MCP server' },
-      { href: '/install/', label: 'Install' },
+      { href: SITE.chromeWebStoreUrl, label: 'Chrome Web Store' },
+      { href: '/install/', label: 'Install guide' },
       { href: '/app/', label: 'Try it in the browser' },
       { href: '/changelog/', label: 'Changelog' },
     ],

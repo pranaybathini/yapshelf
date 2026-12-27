@@ -43,4 +43,4 @@ You can also take everything out at any time. **Export everything** gives you a 
 
 A pile of saved chats is only a little better than a long history. What makes it useful is being able to [search all of them at once](/blog/search-all-your-ai-chats/), to [see which ones belong together](/blog/see-how-your-chats-connect/) and to [let another AI app read them](/blog/give-claude-and-codex-a-memory/).
 
-The [install guide](/install/) shows how to add YapShelf to your browser.
+You can add YapShelf to your browser from the [Chrome Web Store](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk) and the [install guide](/install/) takes you to your first saved chat.

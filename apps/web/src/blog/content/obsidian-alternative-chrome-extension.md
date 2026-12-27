@@ -55,4 +55,4 @@ It does not try to replace everything. YapShelf runs in Chrome on a computer. Th
 
 ## Try it before you install anything
 
-Open the [demo](/app/) and load the sample chats. You can click through the graph, search and write a note right in the browser. If it feels like the second brain you wanted to have then the [install guide](/install/) shows how to add it to Chrome.
+Open the [demo](/app/) and load the sample chats. You can click through the graph, search and write a note right in the browser. If it feels like the second brain you wanted to have then add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk).

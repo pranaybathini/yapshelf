@@ -39,4 +39,4 @@ Your library stays in your browser on your own computer and there is no account 
 
 ## Try it
 
-The [demo](/app/) runs in your browser with 28 sample chats and nothing to install. When you want this for your own chats the [install guide](/install/) shows how to add YapShelf to Chrome.
+The [demo](/app/) runs in your browser with 28 sample chats and nothing to install. When you want this for your own chats you can add YapShelf from the [Chrome Web Store](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk).

@@ -1,3 +1,4 @@
+import { SITE } from '../../site/config';
 import { DocsLayout } from '../../components/DocsLayout';
 import { LibraryFlow } from '../../components/flows/LibraryFlow';
 
@@ -8,8 +9,8 @@ export default function GettingStarted() {
 
       <h2 id="install">1. Install the extension</h2>
       <p>
-        YapShelf is not on the Chrome Web Store yet. Follow the <a href="/install/">install guide</a> to build it and load it into
-        Chrome. If you only want to look around first, open the <a href="/app/">web workspace</a> and choose <strong>Load demo data</strong>.
+        Add YapShelf from the <a href={SITE.chromeWebStoreUrl}>Chrome Web Store</a> and pin it from the puzzle-piece menu so its button is
+        always in reach. If you only want to look around first, open the <a href="/app/">web workspace</a> and choose <strong>Load demo data</strong>.
       </p>
 
       <h2 id="save">2. Save a conversation</h2>

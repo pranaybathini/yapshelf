@@ -1,7 +1,7 @@
-# Chrome Web Store listing draft
+# Chrome Web Store listing
 
-Draft text for the Chrome Web Store Developer Dashboard. Nothing here has been submitted;
-submitting is the owner's decision. Keep it in step with the manifest
+The text of the [listing](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk)
+as entered in the Chrome Web Store Developer Dashboard. Submitting a change is the owner's decision. Keep it in step with the manifest
 (`apps/extension/wxt.config.ts`), [docs/permissions.md](../permissions.md) and
 [PRIVACY.md](../../PRIVACY.md).
 

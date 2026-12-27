@@ -1,13 +1,13 @@
-import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { TextPage, type Heading } from '../components/Layout';
 import { GITHUB, SITE } from '../site/config';
 
 const HEADINGS: Heading[] = [
-  { id: 'source', title: 'Install from source' },
+  { id: 'store', title: 'Add it to Chrome' },
   { id: 'first-save', title: 'Your first save' },
   { id: 'web', title: 'Or try it without installing' },
   { id: 'mcp', title: 'Connect your AI client' },
+  { id: 'source', title: 'Install from source' },
 ];
 
 export default function Install() {
@@ -16,47 +16,23 @@ export default function Install() {
       title="Install YapShelf"
       intro={
         <p>
-          The extension is built for Chrome. Other Chromium-based browsers that can load unpacked extensions may work but are not
-          tested. For now you install it from source; it takes a few minutes.
+          YapShelf is a free extension for Chrome 120 or newer. Other browsers based on Chromium may work but are not tested.
         </p>
       }
       headings={HEADINGS}
     >
-      {SITE.chromeWebStoreUrl ? (
-        <p>
-          <a className="button button--primary" href={SITE.chromeWebStoreUrl}>
-            Add to Chrome from the Chrome Web Store
-          </a>
-        </p>
-      ) : (
-        <Callout title="Chrome Web Store listing coming soon">
-          <p>YapShelf is not on the Chrome Web Store yet. Until it is, build and load it yourself as described below.</p>
-        </Callout>
-      )}
-
-      <h2 id="source">Install from source</h2>
+      <h2 id="store">Add it to Chrome</h2>
       <ol>
         <li>
-          Install <strong>Node 22</strong> and <strong>pnpm 10</strong>.
-        </li>
-        <li>
-          Get the code and build the extension:
-          <CodeBlock
-            label="Terminal"
-            code={['git clone ' + GITHUB.repo + '.git', 'cd yapshelf', 'pnpm install', 'pnpm --filter @yapshelf/extension build'].join('\n')}
-          />
-        </li>
-        <li>
-          Open <code>chrome://extensions</code> in Chrome and turn on <strong>Developer mode</strong> (top right).
-        </li>
-        <li>
-          Click <strong>Load unpacked</strong> and choose the folder <code>apps/extension/.output/chrome-mv3</code>.
+          Open YapShelf in the <a href={SITE.chromeWebStoreUrl}>Chrome Web Store</a> and choose <strong>Add to Chrome</strong>.
         </li>
         <li>Pin YapShelf from the puzzle-piece menu so its button is always in reach.</li>
+        <li>Reload the chat tabs you already have open.</li>
       </ol>
       <p>
-        To update, pull the latest code, build again and click the reload arrow on YapShelf’s card in{' '}
-        <code>chrome://extensions</code>. Your library is kept.
+        <a className="button button--primary button--large" href={SITE.chromeWebStoreUrl}>
+          Add to Chrome
+        </a>
       </p>
 
       <h2 id="first-save">Your first save</h2>
@@ -79,6 +55,34 @@ export default function Install() {
       <p>
         To let Claude, Codex, Cursor or another AI app read your library, set up the <a href="/docs/mcp/">MCP server</a> after
         installing the extension.
+      </p>
+
+      <h2 id="source">Install from source</h2>
+      <p>
+        You only need this to change the code or to run a version that is not in the store yet. A copy you build has a library of its own,
+        separate from the one of the store version.
+      </p>
+      <ol>
+        <li>
+          Install <strong>Node 22</strong> and <strong>pnpm 10</strong>.
+        </li>
+        <li>
+          Get the code and build the extension:
+          <CodeBlock
+            label="Terminal"
+            code={['git clone ' + GITHUB.repo + '.git', 'cd yapshelf', 'pnpm install', 'pnpm --filter @yapshelf/extension build'].join('\n')}
+          />
+        </li>
+        <li>
+          Open <code>chrome://extensions</code> in Chrome and turn on <strong>Developer mode</strong> (top right).
+        </li>
+        <li>
+          Click <strong>Load unpacked</strong> and choose the folder <code>apps/extension/.output/chrome-mv3</code>.
+        </li>
+      </ol>
+      <p>
+        To update, pull the latest code, build again and click the reload arrow on YapShelf’s card in{' '}
+        <code>chrome://extensions</code>. Your library is kept.
       </p>
     </TextPage>
   );

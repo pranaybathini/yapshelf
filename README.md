@@ -10,12 +10,12 @@ YapShelf is a free Chrome extension that saves your chats from ChatGPT, Claude, 
 on your own computer, shows how they connect and lets your AI apps read them.
 
 [![Licence GPL 3.0](https://img.shields.io/badge/licence-GPL--3.0-2457c5)](LICENSE)
-[![Chrome 120 or newer](https://img.shields.io/badge/Chrome-120%2B-2457c5?logo=googlechrome&logoColor=white)](#install)
+[![Chrome 120 or newer](https://img.shields.io/badge/Chrome-120%2B-2457c5?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk)
 [![Works with MCP](https://img.shields.io/badge/MCP-Claude%20%C2%B7%20Codex%20%C2%B7%20Cursor-2457c5)](apps/mcp/README.md)
 [![No account](https://img.shields.io/badge/account-none-2457c5)](PRIVACY.md)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-c2255c)](https://github.com/sponsors/pranaybathini)
 
-[Try the demo](https://yapshelf.pranaybathini.com/app/) · [Install](#install) · [Guides](https://yapshelf.pranaybathini.com/docs/) · [Blog](https://yapshelf.pranaybathini.com/blog/) · [Support the project](#support-the-project)
+[**Add to Chrome**](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk) · [Try the demo](https://yapshelf.pranaybathini.com/app/) · [Guides](https://yapshelf.pranaybathini.com/docs/) · [Blog](https://yapshelf.pranaybathini.com/blog/) · [Support the project](#support-the-project)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/shots/graph-dark.webp">
@@ -80,7 +80,16 @@ Every change can be undone, new notes wait for your approval and no AI app can d
 
 ## Install
 
-YapShelf is not in the Chrome Web Store yet. You can build it with Node 22 and pnpm 10.
+Add YapShelf from the [Chrome Web Store](https://chromewebstore.google.com/detail/yapshelf-a-second-brain-f/dbkpjkgpkcojiidblafjkhaadjnliajk), pin it and reload the chat tabs you have open.
+
+Then open **Settings → Backup folder** and choose a folder. Chrome deletes the data of an extension when you remove it and this
+folder is how you get your library back.
+
+To look around first, open the [demo](https://yapshelf.pranaybathini.com/app/) and load the 28 sample chats.
+
+### Build it yourself
+
+You need Node 22 and pnpm 10. A copy you build has a library of its own, separate from the one of the store version.
 
 ```sh
 git clone https://github.com/pranaybathini/yapshelf.git
@@ -91,12 +100,6 @@ pnpm --filter @yapshelf/extension build
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the folder `apps/extension/.output/chrome-mv3`.
-3. Pin YapShelf and reload the chat tabs you have open.
-
-Then open **Settings → Backup folder** and choose a folder. Chrome deletes the data of an extension when you remove it and this
-folder is how you get your library back.
-
-To look around first, open the [demo](https://yapshelf.pranaybathini.com/app/) and load the 28 sample chats.
 
 ## Your chats stay with you
 

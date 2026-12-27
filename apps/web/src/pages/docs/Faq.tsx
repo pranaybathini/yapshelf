@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DocsLayout } from '../../components/DocsLayout';
-import { GITHUB } from '../../site/config';
+import { GITHUB, SITE } from '../../site/config';
 
 const FAQ: { q: string; a: ReactNode }[] = [
   {
@@ -77,10 +77,10 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: 'Yes. YapShelf is free software under GPL-3.0-or-later. See the license text in the repository.',
   },
   {
-    q: 'Why is it not on the Chrome Web Store?',
+    q: 'Where do I get it?',
     a: (
       <>
-        The listing is coming soon. Until then, <a href="/install/">install it from source</a>.
+        From the <a href={SITE.chromeWebStoreUrl}>Chrome Web Store</a>. You can also <a href="/install/#source">build it from source</a>.
       </>
     ),
   },

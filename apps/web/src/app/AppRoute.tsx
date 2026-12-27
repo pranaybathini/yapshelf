@@ -1,3 +1,4 @@
+import { SITE } from '../site/config';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import type { WorkspaceBackend } from '@yapshelf/workspace/backend';
 import { AppBar } from './AppShell';
@@ -288,8 +289,8 @@ function Welcome({ busy, onImport, onDemo, onEmpty }: { busy: boolean; onImport:
         <li className="choice">
           <h3>Install the extension</h3>
           <p>Save conversations straight from ChatGPT, Claude, Gemini and others as you go and connect your AI client through MCP.</p>
-          <a className="button" href="/install/">
-            How to install
+          <a className="button" href={SITE.chromeWebStoreUrl}>
+            Add to Chrome
           </a>
         </li>
       </ul>
